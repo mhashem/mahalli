@@ -89,6 +89,7 @@ wait_for 200 /readyz
 same "answers" "$(web --fail https://localhost/api/v1/me https://localhost/api/v1/branches https://localhost/api/v1/users)" "$before"
 
 step "callers wait while the server is replaced"
+docker compose logs --no-log-prefix server >"$work/logs" # they go with the container
 docker compose up --detach --force-recreate --no-deps server &
 replacing=$!
 while kill -0 $replacing 2>/dev/null; do same "during the change" "$(status /healthz)" 200; done
@@ -117,7 +118,7 @@ case $address in *198.51.100.* | *172.30.77.2) echo "the wrong address is counte
 step "logs, and a clean stop"
 docker compose stop server
 same "exit code" "$(docker inspect --format '{{.State.ExitCode}}' "$(server)")" 0
-docker compose logs --no-log-prefix server >"$work/logs"
+docker compose logs --no-log-prefix server >>"$work/logs"
 jq --exit-status --slurp 'length > 50' "$work/logs" >/dev/null
 if grep --quiet '777123\|777 123\|سامي' "$work/logs"; then echo "someone's data is in the logs" >&2; exit 1; fi
 
