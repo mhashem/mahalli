@@ -18,6 +18,12 @@ axum = "0.8.9"
 mahalli-api = { version = "0.1.0", path = "../api" }
 mahalli-store = { version = "0.1.0", path = "../store" }
 mahalli-whatsapp = { version = "0.1.0", path = "../whatsapp" }
+rpassword = "8.0.0"
 tokio = { version = "1.55.0", features = ["full"] }
 tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", features = ["env-filter", "json"] }
+
+[dev-dependencies]
+serde_json = "1.0.157"
+sqlx = { version = "0.9.1", default-features = false, features = ["macros", "migrate", "postgres", "runtime-tokio"] }
+tower = { version = "0.5.3", features = ["util"] }

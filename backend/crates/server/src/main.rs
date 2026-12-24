@@ -1,3 +1,5 @@
+mod admin;
+
 use std::env;
 use std::net::SocketAddr;
 
@@ -9,6 +11,9 @@ use tokio::net::TcpListener;
 async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt().json().init();
     let database_url = env::var("DATABASE_URL").context("DATABASE_URL is not set")?;
+    if admin::run(&database_url).await? {
+        return Ok(());
+    }
     let listen = env::var("LISTEN").unwrap_or_else(|_| "0.0.0.0:8080".into());
 
     let db = mahalli_store::connect(&database_url)

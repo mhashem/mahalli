@@ -79,6 +79,12 @@ async fn the_database_refuses_what_the_rules_forbid(db: PgPool) {
             "insert into events (branch_id, seq, id, at, by_user, body)
              select branch_id, seq, gen_random_uuid(), at, by_user, body from events",
         ),
+        (
+            "subscriptions_discount_has_an_end",
+            "insert into subscriptions (account_id, trial_ends, discount_pct) values
+             ('00000000-0000-0000-0000-0000000000a1', now(), 50)",
+        ),
+        ("launch_offer_check", "update launch_offer set taken = places + 1"),
         ("events_body_check", "update events set body = '{}'"),
     ] {
         let refused = sqlx::raw_sql(sql).execute(&db).await.expect_err(rule);

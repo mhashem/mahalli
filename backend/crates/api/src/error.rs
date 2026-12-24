@@ -23,6 +23,7 @@ pub type Result<T> = std::result::Result<T, ApiError>;
 
 impl ApiError {
     pub const SIGN_IN: Self = Self::Unauthorized("فوت من جديد برقمك وكلمة السر");
+    pub const WRONG_LOGIN: Self = Self::Unauthorized("رقم التلفون أو كلمة السر غلط");
     pub const NOT_YOURS: Self = Self::Forbidden("هيدي بدّها صاحب المحل");
 
     fn parts(&self) -> (StatusCode, &'static str, &'static str) {
@@ -46,6 +47,16 @@ impl ApiError {
         }
     }
 }
+
+/// For the command line, where there is nobody to send a response to.
+impl std::fmt::Display for ApiError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let (_, code, message) = self.parts();
+        write!(f, "{code}: {message}")
+    }
+}
+
+impl std::error::Error for ApiError {}
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
@@ -72,6 +83,8 @@ impl From<StoreError> for ApiError {
             StoreError::IncompleteUser => {
                 Self::BadRequest("الكاشير بدّو رمز من 4 أرقام، وغيرو بدّو رقم تلفون وكلمة سر")
             }
+            StoreError::PlanRetired => Self::Conflict("هالاشتراك وقف، نقّي غيرو"),
+            StoreError::EndlessDiscount => Self::BadRequest("اكتب لأيمتى الحسم"),
             StoreError::PasswordChanged => Self::SIGN_IN,
             StoreError::TooMany { wait } => Self::TooMany { wait },
             StoreError::Database(error) => {

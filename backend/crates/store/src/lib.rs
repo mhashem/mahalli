@@ -5,13 +5,17 @@
 //! steps of a larger transaction take the open connection instead and stay inside the crate.
 pub mod accounts;
 mod actor;
+pub mod admins;
 pub mod attempts;
-mod audit;
+pub mod audit;
 pub mod branches;
 pub mod credentials;
 pub mod devices;
 mod error;
 pub mod events;
+pub mod payments;
+pub mod plans;
+pub mod platform;
 pub mod sessions;
 pub mod subscriptions;
 pub mod users;
