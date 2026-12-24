@@ -28,7 +28,8 @@ start() { # DATABASE_URL, RUST_LOG
     "$work/mahalli" >"$work/log" 2>&1 &
   server=$!
   for _ in $(seq 100); do
-    if curl -s -o /dev/null --max-time 1 "$api/me"; then return; fi
+    # 401: it is there, its database too, and we did not sign in
+    if [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 1 "$api/me")" = 401 ]; then return; fi
     sleep 0.1
   done
   tail -5 "$work/log" >&2
@@ -117,6 +118,9 @@ explain+='&options[auto_explain.log_analyze]=on&options[auto_explain.log_timing]
 start "$DATABASE_URL?$explain" 'off,sqlx::postgres::notice=trace'
 get -o /dev/null "$api/reports/summary?from=$(day '-29 days')&to=$(day today)"
 stop
-jq -r '.fields.message' "$work/log" | grep -A60 -E '^duration' >"$work/plans" || true
+jq -r '.fields.message | select(test("from (day_sales|day_items|expenses)")) | gsub("ANY \\(.\\{[^}]*\\}.::uuid\\[\\]\\)"; "ANY ($1)")' \
+  "$work/log" | grep -v '^Query Parameters' >"$work/plans"
 cat "$work/plans"
-if grep -E 'Seq Scan on (events|sales|sale_lines|day_sales|day_items)' "$work/plans"; then exit 1; fi
+# Fails when there is no plan to look at, and when one reads a table from end to end.
+grep -q 'Index Scan on day_sales_pkey' "$work/plans"
+! grep 'Seq Scan' "$work/plans"

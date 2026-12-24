@@ -18,6 +18,7 @@ The tables that reports read are written only by `store::read_tables`, which let
 - `undone` of a sale that nothing was built on (no later event for the same sale, no count, delivery, new customer or closing after it): the sale is taken off. After any other undo the whole branch is added up again, about 4 seconds for 330,000 events; only that branch waits.
 - `sales.day` and `hour` are in the branch's time zone. `day_sales` and `day_items` hold the sums of the sales that count, so a report reads a few rows a day and never the lines. `sale_lines.amount` is what a line brought after the discount: the lines of a sale add up to its total.
 - `mahalli rebuild [branch-id]` makes these tables again from the events, for one branch or all. It changes nothing when all is well. Run it after a change to `domain::state` or to a branch's time zone.
+- `store::reports` is what the portal's reports and WhatsApp's answers both ask, so they cannot differ. One report is one snapshot: its parts add up while tills go on selling. How fast it is: `docs/performance.md`.
 
 Why: selling offline, taking things back, several devices, and an audit trail are then the same mechanism.
 
