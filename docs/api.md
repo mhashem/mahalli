@@ -1,29 +1,31 @@
 # API
 
-JSON over HTTPS under `/api/v1`. Times are Unix milliseconds, money is integer cents or lira, ids are UUIDs except `itemId`, `customerId` and `saleId`, which tills make. Errors are `{"error":{"code":"...","message":"..."}}`; `message` is Lebanese Arabic and safe to show. Codes: `bad_request` 400, `unauthorized` 401, `forbidden` 403 (the caller's own account, but not allowed), `not_found` 404 (also for anything of another account), `conflict` and `log_changed` 409, `too_many` 429 with `Retry-After`, `internal` 500. Bodies over 2 MB answer 413. Lists page with `?cursor=&limit=` and return `{"items":[],"next":null}`.
+JSON over HTTPS under `/api/v1`. Times are Unix milliseconds, money is integer cents or lira, ids are UUIDs except `itemId`, `customerId` and `saleId`, which tills make. Errors are `{"error":{"code":"...","message":"..."}}`; `message` is Lebanese Arabic and safe to show. Codes: `bad_request` 400, `unauthorized` 401, `forbidden` 403 (the caller's own account, but not allowed), `not_found` 404 (also for anything of another account), `conflict` and `log_changed` 409, `too_large` 413 (bodies over 2 MB), `too_many` 429 with `Retry-After`, `internal` 500. A method that a path does not have answers `not_found`. Lists that grow without end (those with `cursor` below) page with `?cursor=&limit=` and return `{"items":[],"next":null}`; the others are plain arrays.
 
-Auth column: **none**, **user** (session cookie), **device** (bearer), **admin** (platform cookie). `O` owner only, `M` owner or a manager of that branch.
+Auth column: **none**, **user** (session cookie), **device** (bearer), **admin** (platform cookie). `O` owner only, `M` owner or a manager of that branch. Every route but GET also needs the header `X-Mahalli: 1`, or answers `forbidden`; only device routes do without it.
 
 ## Accounts and people
 
 | Method and path | Auth | Body -> answer |
 | --- | --- | --- |
-| POST /signup | none | `{account, name, phone, password, branch:{name, area, rate, openU, openL}}` -> 201 `Me` + cookie. Starts the trial |
-| POST /login | none | `{phone, password}` -> `Me` + cookie |
-| POST /logout | user | -> 204 |
-| GET /me | user | -> `Me = {user:{id,name,role}, account:{id,name}, branches:[Branch], subscription:{status, until}}`, only branches the user may see |
-| POST /me/password | user | `{current, next}` -> 204, ends other sessions |
+| POST /signup | none | `{account, name, phone, password, branch:{name, area, rate, openU, openL}}` -> 201 `Me` + cookie. Starts the trial. A phone in use: `conflict` |
+| POST /login | none | `{phone, password}` -> `Me` + cookie. Unknown phone, wrong password, user turned off and cashier: the same `unauthorized`. Right password of a stopped account: `forbidden` |
+| POST /logout | user | -> 204, the session and its cookie end |
+| GET /me | user | -> `Me = {user:{id,name,role}, account:{id,name}, branches:[Branch], subscription:{status, until}}`, only branches the user may see. `status` is `trial`, `active` or `late`; for `late`, `until` is when it ran out |
+| POST /me/password | user | `{current, next}` -> 204, ends other sessions. Wrong `current`: `forbidden`, counted like a failed login |
 | GET /branches | user | -> `[Branch = {id,name,area,active,timezone,devices,lastSeenAt}]` |
-| POST /branches | user O | `{name, area, rate, openU, openL, copyItemsFrom?}` -> 201 `Branch` |
+| POST /branches | user O | `{name, area, rate, openU, openL, copyItemsFrom?}` -> 201 `Branch`. `copyItemsFrom` is another branch of the account; items come without their counts |
 | PATCH /branches/{id} | user O | `{name?, area?, active?}` -> `Branch` |
 | GET /users | user O | -> `[User = {id,name,role,phone?,active,branchIds,hasPin}]` |
-| POST /users | user O | `{name, role, phone?, password?, pin?, branchIds}` -> 201 `User`. Manager needs phone and password; cashier needs pin |
-| PATCH /users/{id} | user O | any of those plus `active` -> `User`. The last active owner cannot be turned off or demoted: `conflict` |
+| POST /users | user O | `{name, role, phone?, password?, pin?, branchIds}` -> 201 `User`. Manager needs phone and password; cashier needs pin and has no password; owner is like manager, and its `branchIds` stay empty because it reaches every branch |
+| PATCH /users/{id} | user O | any of those plus `active` -> `User`. The last active owner cannot be turned off or demoted: `conflict`. `branchIds` replaces the list. Turning off, becoming a cashier or a new password ends the user's sessions. One's own password is changed only by `/me/password` |
 | GET /branches/{id}/devices | user M | -> `[Device = {id,name,number,lastSeenAt,pending,version,revoked}]` |
 | POST /branches/{id}/devices | user M | `{name}` -> 201 `{device, token}`. The token is shown once |
 | DELETE /devices/{id} | user M | -> 204, the token stops at once |
 
-Pins and passwords never come back. Phones are stored as E.164 (`+961...`) and are unique across the platform.
+Pins and passwords never come back. Phones are stored as E.164 (`+961...`) and are unique across the platform. A name or area is at most 80 characters, a password 8 to 128, a pin 4 digits (Arabic digits are fine).
+
+Login limit, over 15 minutes: 5 failures for a phone, then `too_many` even with the right password; 30 for an address, because phone networks put many people behind one (an IPv6 /64 is one address). Signing in clears the failures of the phone.
 
 ## Till sync
 
@@ -43,9 +45,9 @@ Pins and passwords never come back. Phones are stored as E.164 (`+961...`) and a
 - `events` holds everything after `after`, the caller's own included.
 - `afterId` is the id of the event the till has at `after`, null at 0. When the server's event at `after` has another id, or there is none, its log is not the one the till pulled: it was put back from a backup. It then stores nothing and answers 409 with the code `log_changed`. The till pulls the whole log again from 0, then sends again every event of its own that the new log lacks, in their order. So events can come a second time long after they were accepted, also from a device other than the one that first sent them, when a till was enrolled again.
 - An `undone` is accepted when its event was made by the same device, or by a device of the same branch that is now revoked: a till that was enrolled again may take back what it did before. Otherwise it is rejected.
-- `TillUser = {id, name, role, pinSalt, pinHash}` for the active users of the branch. `pinSalt` (16 random bytes) and `pinHash` (32 bytes) are standard base64 with padding; the hash is PBKDF2-HMAC-SHA256 of the PIN's ASCII digits with 210,000 rounds. To check an implementation: PIN `1234` with salt `AAECAwQFBgcICQoLDA0ODw==` gives `lC7thYbwSqjMSxRTfrArtgG2cXSbb5XAei0iYfg+dac=`.
 - `pending` is how many events still wait on the till after the ones in this call. `version` is the app's version, a string.
 - `seq` starts at 1, only grows within a branch, and an event becomes visible to a pull only when every event with a smaller `seq` is: a till never asks again for what lies before its `after`, except after `log_changed`.
+- `TillUser = {id, name, role, pinSalt, pinHash}` for the active users of the branch that have a pin. Salt (16 bytes) and hash (32) are lower-case hex. The hash is PBKDF2-HMAC-SHA256 with 210,000 rounds of the pin's ASCII digits. To check an implementation: pin `1234` with salt `000102030405060708090a0b0c0d0e0f` gives `942eed8586f04aa8cc4b14537eb02bb601b671749b6f95c07a2d2261f83e75a7`.
 - A late subscription never blocks sync.
 
 ## Reports (from server tables)

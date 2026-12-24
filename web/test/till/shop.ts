@@ -5,8 +5,8 @@ export const RANA = {
   id: 'u-rana',
   name: 'رنا',
   role: 'cashier' as const,
-  pinSalt: 'AAECAwQFBgcICQoLDA0ODw==',
-  pinHash: 'lC7thYbwSqjMSxRTfrArtgG2cXSbb5XAei0iYfg+dac=',
+  pinSalt: '000102030405060708090a0b0c0d0e0f',
+  pinHash: '942eed8586f04aa8cc4b14537eb02bb601b671749b6f95c07a2d2261f83e75a7',
 };
 export const OPENED: ShopEvent = {
   type: 'branchOpened',

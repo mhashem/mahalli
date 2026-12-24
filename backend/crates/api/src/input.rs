@@ -1,0 +1,73 @@
+//! Checks on what people type. Each gives back the clean value or says what to write instead.
+use std::ops::RangeInclusive;
+
+use mahalli_domain::phone::{Phone, ascii_digit};
+
+use crate::error::{ApiError, Result};
+
+const LONGEST_NAME: usize = 80;
+const PASSWORD_LENGTH: RangeInclusive<usize> = 8..=128;
+/// Lira for a dollar, cents and lira: far above any real shop, far below where adding could overflow.
+const RATE: RangeInclusive<i64> = 1..=10_000_000;
+const DRAWER_CENTS: RangeInclusive<i64> = 0..=100_000_000;
+const DRAWER_LIRA: RangeInclusive<i64> = 0..=1_000_000_000_000;
+
+pub fn name(typed: &str) -> Result<String> {
+    let name = text(typed)?;
+    if name.is_empty() {
+        Err(ApiError::BadRequest("اكتب الاسم"))
+    } else {
+        Ok(name)
+    }
+}
+
+/// A line that may be empty.
+pub fn text(typed: &str) -> Result<String> {
+    let text = typed.trim();
+    if text.chars().count() > LONGEST_NAME || text.chars().any(char::is_control) {
+        return Err(ApiError::BadRequest("اكتب شي أقصر، لحد 80 حرف"));
+    }
+    Ok(text.to_owned())
+}
+
+pub fn phone(typed: &str) -> Result<Phone> {
+    Phone::parse(typed).ok_or(ApiError::BadRequest("اكتب رقم التلفون متل 03 123 456"))
+}
+
+pub fn new_password(typed: &str) -> Result<&str> {
+    if PASSWORD_LENGTH.contains(&typed.chars().count()) {
+        Ok(typed)
+    } else {
+        Err(ApiError::BadRequest("كلمة السر بدّها 8 حروف وطالع"))
+    }
+}
+
+/// Four digits, Arabic or not.
+pub fn pin(typed: &str) -> Result<String> {
+    let digits: String = typed.chars().map(ascii_digit).collect();
+    if digits.len() == 4 && digits.bytes().all(|b| b.is_ascii_digit()) {
+        Ok(digits)
+    } else {
+        Err(ApiError::BadRequest("الرمز 4 أرقام"))
+    }
+}
+
+pub fn rate(lira: i64) -> Result<i64> {
+    within(lira, &RATE, "اكتب سعر الدولار بالليرة")
+}
+
+pub fn drawer_cents(cents: i64) -> Result<i64> {
+    within(cents, &DRAWER_CENTS, "اكتب قديش في دولار بالدرج")
+}
+
+pub fn drawer_lira(lira: i64) -> Result<i64> {
+    within(lira, &DRAWER_LIRA, "اكتب قديش في ليرة بالدرج")
+}
+
+fn within(value: i64, allowed: &RangeInclusive<i64>, message: &'static str) -> Result<i64> {
+    if allowed.contains(&value) {
+        Ok(value)
+    } else {
+        Err(ApiError::BadRequest(message))
+    }
+}

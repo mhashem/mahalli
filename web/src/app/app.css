@@ -1,0 +1,32 @@
+.app-splash {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  min-height: 100dvh;
+  padding: 24px;
+  background: var(--sun);
+  text-align: center;
+}
+.app-splash h1 {
+  font-size: 28px;
+  font-weight: 700;
+}
+.app-broken {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 100dvh;
+  padding: 24px;
+  text-align: center;
+}
+.app-broken h1 {
+  font-size: 28px;
+  font-weight: 700;
+}
+.app-broken p {
+  color: var(--text-soft);
+}

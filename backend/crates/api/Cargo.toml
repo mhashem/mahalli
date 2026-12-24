@@ -16,6 +16,7 @@ mahalli-domain = { version = "0.1.0", path = "../domain" }
 mahalli-store = { version = "0.1.0", path = "../store" }
 mahalli-whatsapp = { version = "0.1.0", path = "../whatsapp" }
 rand = "0.10.5"
+ring = "0.17"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 sha2 = "0.11.3"
@@ -26,3 +27,9 @@ tower = "0.5.3"
 tower-http = { version = "0.7.1", features = ["fs", "limit", "trace", "compression-gzip", "compression-br", "set-header", "timeout", "request-id"] }
 tracing = "0.1.45"
 uuid = "1.30.0"
+
+[dev-dependencies]
+futures = "0.3.34"
+sqlx = { version = "0.9.1", default-features = false, features = ["json", "macros", "migrate", "postgres", "runtime-tokio", "time", "uuid"] }
+time = { version = "0.3.55", features = ["macros"] }
+tower = { version = "0.5.3", features = ["util"] }

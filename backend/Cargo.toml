@@ -29,6 +29,11 @@ await_holding_lock = "deny"
 [profile.dev]
 debug = "line-tables-only"
 
+# Password hashing without optimisation takes seconds, and the tests sign in often.
+[profile.dev.package]
+argon2.opt-level = 3
+blake2.opt-level = 3
+
 [profile.release]
 lto = "thin"
 codegen-units = 1

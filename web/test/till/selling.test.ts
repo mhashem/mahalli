@@ -80,6 +80,8 @@ describe('people', () => {
     server.down = true;
     expect(await till.signIn(RANA.id, '4321')).toBe(false);
     expect(till.view.user).toBeNull();
+    expect(await till.signIn(RANA.id, '١٢٣٤')).toBe(true);
+    till.signOut();
     expect(await till.signIn(RANA.id, '1234')).toBe(true);
     expect(till.view.user?.name).toBe('رنا');
     expect(await till.record(saleOf())).toMatchObject({ by: RANA.id });
