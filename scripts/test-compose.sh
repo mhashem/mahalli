@@ -88,6 +88,13 @@ docker compose start server
 wait_for 200 /readyz
 same "answers" "$(web --fail https://localhost/api/v1/me https://localhost/api/v1/branches https://localhost/api/v1/users)" "$before"
 
+step "callers wait while the server is replaced"
+docker compose up --detach --force-recreate --no-deps server &
+replacing=$!
+while kill -0 $replacing 2>/dev/null; do same "during the change" "$(status /healthz)" 200; done
+wait $replacing
+wait_for 200 /readyz
+
 step "the database stops and comes back"
 docker compose stop db
 wait_for 503 /readyz
