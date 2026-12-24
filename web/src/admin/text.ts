@@ -1,6 +1,6 @@
 import { usd } from '../domain/money.ts';
 import { ago, counted, date, daysUntil, WORDS } from '../domain/words.ts';
-import type { Account, AuditRow, Device, Plan, Subscription } from './types.ts';
+import type { Account, AuditRow, Device, Plan, Reason, Subscription } from './types.ts';
 
 /** «تجربة، باقي 14 يوم» */
 export function standing({ status, until }: Subscription): string {
@@ -16,6 +16,10 @@ export const monthly = ({ monthlyCents }: Subscription): string =>
 export function discount({ discount: d }: Subscription): string {
   return d && d.until > Date.now() ? `${d.pct}% لحد ${date(d.until)}` : 'ما في';
 }
+
+/** The colour of what needs us */
+export const bad = (account: Account, reason: Reason): string | undefined =>
+  account.attention.includes(reason) ? 'mh-danger' : undefined;
 
 export const seen = (at: number | null): string => (at === null ? 'ولا مرة' : ago(at));
 
@@ -78,10 +82,14 @@ const FIELDS: Record<string, (value: string, plans: readonly Plan[]) => string> 
   active: (v) => (v === 'true' ? 'رجع يشتغل' : 'توقّف'),
   offer: (v) => (v === 'true' ? 'بعرض البداية' : ''),
 };
+/** These belong to the piece before them: «50% لحد 9/4/2026» */
+const GOES_ON = new Set(['discountUntil', 'months']);
 export function auditDetails({ details }: AuditRow, plans: readonly Plan[]): string {
   const there = Object.entries(FIELDS).filter(([name]) => (details?.[name] ?? null) !== null);
-  const say = there.map(([name, words]) => words(String(details?.[name]), plans));
-  return say.filter(Boolean).join(' ');
+  const say = there.map(
+    ([name, words]) => (GOES_ON.has(name) ? ' ' : '، ') + words(String(details?.[name]), plans),
+  );
+  return say.join('').replace(/^[، ]+|[، ]+$/g, '');
 }
 export const auditBy = ({ by }: AuditRow): string =>
   by ? (by.admin ? `${by.name} من الإدارة` : by.name) : 'من السيرفر';

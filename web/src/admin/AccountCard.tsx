@@ -11,7 +11,7 @@ import { counted, date, WORDS } from '../domain/words.ts';
 import { Button, Card, Facts, ListRow, Money } from '../ui/index.ts';
 import { PaySheet } from './PaySheet.tsx';
 import { TermsSheet } from './TermsSheet.tsx';
-import { deviceLine, discount, monthly, phone, seen, standing } from './text.ts';
+import { bad, deviceLine, discount, monthly, phone, seen, standing } from './text.ts';
 import type { Branch, Detail, Payment } from './types.ts';
 
 interface AccountCardProps {
@@ -79,9 +79,9 @@ function Main({ account: a, onBack, onChange, onPaid }: MainProps) {
           { label: 'التلفون', value: <bdi>{phone(a.phone)}</bdi> },
           { label: 'الفروع', value: counted(a.branches, WORDS.branch) },
           { label: 'الأشخاص', value: counted(a.users, WORDS.person) },
-          { label: 'آخر اتصال', value: seen(a.lastSeenAt) },
-          { label: 'عمليات ناطرة عنده', value: a.pending },
-          { label: 'الاشتراك', value: standing(a.subscription) },
+          { label: 'آخر اتصال', value: <span className={bad(a, 'offline')}>{seen(a.lastSeenAt)}</span> },
+          { label: 'عمليات ناطرة عنده', value: <span className={bad(a, 'unsent')}>{a.pending}</span> },
+          { label: 'الاشتراك', value: <span className={bad(a, 'late')}>{standing(a.subscription)}</span> },
           { label: 'الخطة', value: a.subscription.plan?.name ?? 'بلا خطة' },
           { label: 'الحسم', value: discount(a.subscription) },
           { label: 'المتوقّع بالشهر', value: <Money>{monthly(a.subscription)}</Money> },

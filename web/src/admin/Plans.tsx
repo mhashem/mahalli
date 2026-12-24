@@ -24,7 +24,7 @@ export function Plans({ overview }: { overview: Fetched<Overview> }) {
       <Loaded from={overview}>{(o) => <KpiStrip light items={numbers(o)} />}</Loaded>
       <div className="adm-two">
         <Late onChange={overview.reload} />
-        <div className="adm-stack">
+        <div className="adm-stack adm-stack--cards">
           <PlanList onChange={overview.reload} />
           <LaunchOffer />
         </div>

@@ -107,4 +107,5 @@ Each door is its own chunk under `assets/till`, `assets/owner` or `assets/admin`
 
 - `test/ui.test.tsx` and `test/app.test.tsx`: what they do. `e2e/gallery.spec.ts`: how they look and feel. A new component in `src/ui/index.ts` must have a `Show` in `src/gallery`, or the test says so.
 - The test of an amount between Arabic words compares two pictures taken in the same browser, so there is no picture in the repository to keep up to date.
+- `e2e/server/test.ts` is for tests against the real server: `import { expect, test } from './server/test.ts'`. Each test gets the real program (built once with cargo) on a port and an empty database of its own, and `page` opens the built app on it. `signUp({account, name, phone})` gives an owner who calls the api, `admin` a platform admin; both have `get` and `send`. `server.sql()` is for what no route can do, such as time that passed, and `server.stop()` and `start()` cut it and bring it back. It needs PostgreSQL, `psql` and cargo; `DATABASE_URL` says which PostgreSQL.
 - `E2E_PORT=4181 ./gate.sh e2e` uses another port, and that port plus 1000 for the gallery. Build first.

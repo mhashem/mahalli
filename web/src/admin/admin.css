@@ -7,8 +7,13 @@
   padding: 24px;
   overflow-y: auto;
 }
+/* the page walks; what is in it keeps its height */
+.adm-page > * {
+  flex-shrink: 0;
+}
 .adm-head {
   display: flex;
+  min-height: 52px;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
@@ -37,6 +42,9 @@
   flex-direction: column;
   gap: 10px;
   min-width: 0;
+}
+.adm-stack--cards {
+  gap: 16px;
 }
 .adm-filters {
   display: flex;
@@ -87,6 +95,10 @@
   justify-content: space-between;
   gap: 10px;
 }
+/* it takes the focus so that a screen reader starts here; nobody can tap or tab to it */
+.adm-one__head h2:focus-visible {
+  outline: 0;
+}
 .adm-one__head h2 {
   font-size: 22px;
   font-weight: 700;
@@ -114,14 +126,12 @@
   gap: 0 10px;
 }
 @media (max-width: 1239.98px) {
-  .adm-split:has(.adm-one) {
-    display: block;
-  }
-  .adm-split:has(.adm-one) .adm-split__list,
-  .adm-page:has(.adm-one) .adm-filters {
+  /* no room for both: the card takes the place of the list and its search */
+  .adm-behind {
     display: none;
   }
   .adm-one {
+    flex: 1;
     position: static;
     width: auto;
     max-height: none;
