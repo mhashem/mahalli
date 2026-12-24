@@ -1,0 +1,111 @@
+{
+  "monthly": [
+    {
+      "name": "base, branches and users",
+      "plan": { "baseCents": 1000, "perBranchCents": 500, "perUserCents": 150 },
+      "branches": 2,
+      "users": 3,
+      "discount": null,
+      "now": 1767225600000,
+      "cents": 2450
+    },
+    {
+      "name": "no branch and no user",
+      "plan": { "baseCents": 1000, "perBranchCents": 500, "perUserCents": 150 },
+      "branches": 0,
+      "users": 0,
+      "discount": null,
+      "now": 1767225600000,
+      "cents": 1000
+    },
+    {
+      "name": "half off",
+      "plan": { "baseCents": 1000, "perBranchCents": 500, "perUserCents": 150 },
+      "branches": 1,
+      "users": 1,
+      "discount": { "pct": 50, "until": 1767225600001 },
+      "now": 1767225600000,
+      "cents": 825
+    },
+    {
+      "name": "the discount is over at its last moment",
+      "plan": { "baseCents": 1000, "perBranchCents": 500, "perUserCents": 150 },
+      "branches": 1,
+      "users": 1,
+      "discount": { "pct": 50, "until": 1767225600000 },
+      "now": 1767225600000,
+      "cents": 1650
+    },
+    {
+      "name": "a half cent goes up",
+      "plan": { "baseCents": 1005, "perBranchCents": 0, "perUserCents": 0 },
+      "branches": 1,
+      "users": 1,
+      "discount": { "pct": 50, "until": 1767312000000 },
+      "now": 1767225600000,
+      "cents": 503
+    },
+    {
+      "name": "less than half a cent goes down",
+      "plan": { "baseCents": 1003, "perBranchCents": 0, "perUserCents": 0 },
+      "branches": 1,
+      "users": 1,
+      "discount": { "pct": 20, "until": 1767312000000 },
+      "now": 1767225600000,
+      "cents": 802
+    },
+    {
+      "name": "all off",
+      "plan": { "baseCents": 1000, "perBranchCents": 500, "perUserCents": 150 },
+      "branches": 4,
+      "users": 9,
+      "discount": { "pct": 100, "until": 1767312000000 },
+      "now": 1767225600000,
+      "cents": 0
+    }
+  ],
+  "status": [
+    {
+      "name": "in the trial",
+      "trialEnds": 1767312000000,
+      "paidUntil": null,
+      "now": 1767225600000,
+      "status": "trial"
+    },
+    {
+      "name": "the trial ends this moment, nothing paid",
+      "trialEnds": 1767225600000,
+      "paidUntil": null,
+      "now": 1767225600000,
+      "status": "late"
+    },
+    {
+      "name": "paid during the trial",
+      "trialEnds": 1767312000000,
+      "paidUntil": 1770681600000,
+      "now": 1767225600000,
+      "status": "trial"
+    },
+    {
+      "name": "paid",
+      "trialEnds": 1767139200000,
+      "paidUntil": 1767225600001,
+      "now": 1767225600000,
+      "status": "active"
+    },
+    {
+      "name": "paid until this moment",
+      "trialEnds": 1767139200000,
+      "paidUntil": 1767225600000,
+      "now": 1767225600000,
+      "status": "late"
+    },
+    {
+      "name": "long late",
+      "trialEnds": 1759449600000,
+      "paidUntil": 1762041600000,
+      "now": 1767225600000,
+      "status": "late"
+    }
+  ]
+}
