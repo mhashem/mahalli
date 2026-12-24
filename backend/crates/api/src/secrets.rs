@@ -75,11 +75,40 @@ pub async fn hash_pin(pin: String) -> Result<Pin> {
 
 /// Runs work that would hold up every other request on a thread of its own.
 async fn slowly<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Result<T> {
-    let _turn = HASHING.acquire().await.map_err(internal)?;
+    let turn = HASHING.acquire().await.map_err(internal)?;
+    let work = move || {
+        // Held here and not by the request: a caller who hangs up does not stop the work.
+        let _turn = turn;
+        work()
+    };
     tokio::task::spawn_blocking(work).await.map_err(internal)
 }
 
 fn internal(error: impl std::fmt::Display) -> ApiError {
     tracing::error!(%error, "hashing");
     ApiError::Internal
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+    use std::time::Duration;
+
+    use super::slowly;
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_caller_who_hangs_up_still_holds_a_place() {
+        static RUNNING: AtomicUsize = AtomicUsize::new(0);
+        static MOST: AtomicUsize = AtomicUsize::new(0);
+        for _ in 0..20 {
+            let call = tokio::spawn(slowly(|| {
+                MOST.fetch_max(RUNNING.fetch_add(1, SeqCst) + 1, SeqCst);
+                std::thread::sleep(Duration::from_millis(100));
+                RUNNING.fetch_sub(1, SeqCst);
+            }));
+            tokio::time::sleep(Duration::from_millis(5)).await;
+            call.abort();
+        }
+        assert!((1..=4).contains(&MOST.load(SeqCst)), "{MOST:?} at once");
+    }
 }
