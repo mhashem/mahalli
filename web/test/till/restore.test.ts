@@ -38,6 +38,28 @@ describe('a server put back from an older backup', () => {
     }
   });
 
+  it('also when the same event lands on the same place in another log', async () => {
+    const server = new FakeServer();
+    server.enroll('t1');
+    server.add(OPENED);
+    const d = await newTill(server, { token: 't4' });
+    const [a, b] = [await newTill(server), await newTill(server, { token: 't2' })];
+    const made = [];
+    for (const till of [a, b, a]) {
+      made.push(...(await sell(till, 1)));
+      await till.syncNow();
+    }
+    await b.syncNow();
+    server.restore(1);
+    made.push(...(await sell(d, 1)));
+    await d.syncNow();
+    await a.syncNow(); // opened, d1, a1, a2: the last is where b saw it before
+    expect(server.events()[3]?.id).toBe(made[2]);
+    for (const till of [b, a, d]) await till.syncNow();
+    expect(ids(server.events()).toSorted()).toEqual(['opened', ...made].toSorted());
+    for (const till of [a, b, d]) expect(till.view.state).toEqual(fold(server.events()));
+  });
+
   it('also when it has grown past the till again', async () => {
     const server = new FakeServer();
     const [a, b] = [await newTill(server), await newTill(server, { token: 't2' })];

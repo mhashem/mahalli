@@ -3,12 +3,12 @@ import type { ShopEvent, User } from '../../src/domain/events.ts';
 interface Body {
   events: ShopEvent[];
   after: number;
-  afterId: string | null;
+  afterMark: string | null;
   pending: number;
   version: string;
 }
 interface Branch {
-  log: { seq: number; event: ShopEvent }[];
+  log: { seq: number; mark: string; event: ShopEvent }[];
   /** How often each event id was sent, so a test can see a double that the server hid. */
   sent: Map<string, number>;
 }
@@ -63,7 +63,7 @@ export class FakeServer {
   }
   add(event: ShopEvent, branchId = 'b1'): void {
     const { log } = this.branch(branchId);
-    log.push({ seq: log.length + 1, event });
+    log.push({ seq: log.length + 1, mark: crypto.randomUUID(), event }); // a new mark each time it is stored
   }
 
   /** Puts back a backup from when the branch had `length` events. */
@@ -79,8 +79,8 @@ export class FakeServer {
     if (!id) return refuse(401, 'unauthorized');
     if (body.events.length > 500) return refuse(400, 'bad_request');
     this.calls.push(body);
-    const last = this.branch(id).log[body.after - 1]?.event.id ?? null;
-    if (body.after > 0 && last !== body.afterId) return refuse(409, 'log_changed');
+    const last = this.branch(id).log[body.after - 1]?.mark ?? null;
+    if (body.after > 0 && last !== body.afterMark) return refuse(409, 'log_changed');
     return { status: 200, body: this.sync(id, token, body) };
   }
 

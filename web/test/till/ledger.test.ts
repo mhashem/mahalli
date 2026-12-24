@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Body, ShopEvent } from '../../src/domain/events.ts';
 import { fold } from '../../src/domain/state.ts';
 import { Book } from '../../src/data/book.ts';
-import { Database } from '../../src/data/database.ts';
+import { Database, result } from '../../src/data/database.ts';
 import { buriedIn, compact, emptyBase, stateOf, type Base, type Own } from '../../src/data/ledger.ts';
 import { TillStore, type Answer, type Batch, type Snapshot } from '../../src/data/store.ts';
 import { breadSaved, saleOf } from './shop.ts';
@@ -15,7 +15,10 @@ const limits = { keep: 3, max: 5 };
 const sales = (n: number) => Array.from({ length: n }, (_, i) => event(`e${i + 1}`));
 const more = (base: Base, events: ShopEvent[]): Base => {
   const start = base.tail.at(-1)?.seq ?? base.checkpoint.seq;
-  return { ...base, tail: [...base.tail, ...events.map((e, i) => ({ seq: start + i + 1, event: e }))] };
+  return {
+    ...base,
+    tail: [...base.tail, ...events.map((e, i) => ({ seq: start + i + 1, mark: e.id, event: e }))],
+  };
 };
 
 describe('compact', () => {
@@ -48,7 +51,7 @@ const device = { id: 'd', name: 'كاشير', number: 1, branchId: 'b1', token: 
 const answer = (events: ShopEvent[]): Answer => ({
   accepted: [],
   rejected: [],
-  events: events.map((e, i) => ({ seq: i + 1, event: e })),
+  events: events.map((e, i) => ({ seq: i + 1, mark: e.id, event: e })),
   more: false,
   people: [],
   branch: { name: 'محل' },
@@ -86,6 +89,25 @@ async function heldBook() {
   };
   return { store, book, read: reading.promise, release: release.resolve };
 }
+
+it('shows nothing of the old shop after the disk was emptied under an open tab', async () => {
+  const name = newDisk();
+  const db = new Database(name);
+  const store = new TillStore(db);
+  await store.enroll(device);
+  const { event: sold } = await store.append('b1', 'u', saleOf());
+  const book = new Book(store, limits);
+  await store.take((await store.batch(500)) as Batch, answer([sold]));
+  await store.append('b1', 'u', saleOf());
+  await book.refresh();
+  expect(book.state.sales).toHaveLength(2);
+  await db.close();
+  await result(indexedDB.deleteDatabase(name));
+  await store.enroll({ ...device, branchId: 'b2' });
+  await book.refresh();
+  expect(book.state.sales).toEqual([]);
+  expect(book.own).toEqual([]);
+});
 
 describe('a sale during a refresh', () => {
   it('stays when the refresh had read the disk before it', async () => {

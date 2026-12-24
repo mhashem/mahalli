@@ -105,7 +105,8 @@ test('a full disk refuses the sale with a clear message and keeps the others', a
 test('100,000 events: ready in 1.5 s, a sale in 30 ms', async ({ page, site }) => {
   test.setTimeout(120_000);
   await visit(page, site);
-  for (let i = 0; i < 100_000; i++) site.server.add(OPENED); // the server is as far as the till: they sync meanwhile
+  for (let i = 0; i < 100_000; i++) site.server.add(OPENED);
+  site.server.branch().log.forEach((x) => (x.mark = `m${x.seq}`)); // the server is as far as the till: they sync meanwhile
   await page.evaluate(() => window.shop.seed(100_000));
   await page.evaluate(() => window.shop.till.start()); // makes the checkpoint
   await expect

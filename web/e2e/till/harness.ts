@@ -19,6 +19,7 @@ async function seed(count: number): Promise<void> {
     const batch = await store.batch(1);
     const events = Array.from({ length: 5000 }, (_, i) => ({
       seq: from + i + 1,
+      mark: `m${from + i + 1}`,
       event: sale(crypto.randomUUID(), from + i),
     }));
     if (batch) await store.take(batch, { accepted: [], rejected: [], more: false, events, ...directory });
