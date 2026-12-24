@@ -1,53 +1,62 @@
-use std::env;
-use std::net::SocketAddr;
+//! mahalli: the program. It reads its settings, wires the parts together and stops cleanly.
+mod app;
+mod caller;
+mod config;
+mod database;
+mod headers;
+mod health;
+mod jobs;
+mod metrics;
+mod rebuild;
+mod requests;
+mod run;
+mod web;
 
-use anyhow::{Context, bail};
-use mahalli_api::{AppState, Clock};
-use mahalli_store::{PgPool, read_tables};
-use tokio::net::TcpListener;
-use uuid::Uuid;
+use std::env;
+use std::process::ExitCode;
+
+use config::Config;
+use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
-async fn main() -> anyhow::Result<()> {
-    tracing_subscriber::fmt().json().init();
-    let database_url = env::var("DATABASE_URL").context("DATABASE_URL is not set")?;
-    let db = mahalli_store::connect(&database_url)
-        .await
-        .context("cannot prepare the database")?;
-    let args: Vec<String> = env::args().skip(1).collect();
-    match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
-        [] => serve(db).await,
-        ["rebuild"] => rebuild(&db, read_tables::branches(&db).await?).await,
-        ["rebuild", branch] => rebuild(&db, vec![branch.parse().context("not a branch id")?]).await,
-        _ => bail!("usage: mahalli [rebuild [branch-id]]"),
+async fn main() -> ExitCode {
+    let done = match env::args().nth(1).as_deref() {
+        None => serve().await,
+        Some("health") => ask_health().await,
+        Some("rebuild") => rebuild::run().await.map_err(|error| format!("{error:#}")),
+        Some(_) => Err("usage: mahalli [health | rebuild [branch-id]]".into()),
+    };
+    match done {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(why) => {
+            eprintln!("{why}");
+            ExitCode::FAILURE
+        }
     }
 }
 
-/// Makes the tables that reports read again from the events. It can run while the server does.
-async fn rebuild(db: &PgPool, branches: Vec<Uuid>) -> anyhow::Result<()> {
-    for branch in branches {
-        read_tables::rebuild(db, branch)
-            .await
-            .with_context(|| format!("cannot rebuild branch {branch}"))?;
-        tracing::info!(%branch, "rebuilt");
-    }
-    Ok(())
+async fn serve() -> Result<(), String> {
+    let config =
+        Config::read(setting).map_err(|wrong| format!("Wrong settings:\n  {}", wrong.join("\n  ")))?;
+    let level = EnvFilter::try_from_env("RUST_LOG").unwrap_or_else(|_| EnvFilter::new("info"));
+    tracing_subscriber::fmt()
+        .json()
+        .with_span_list(false)
+        .with_env_filter(level)
+        .init();
+    run::run(config).await.map_err(|error| {
+        tracing::error!(error = format!("{error:#}"), "cannot go on");
+        format!("mahalli stopped: {error:#}")
+    })
 }
 
-async fn serve(db: PgPool) -> anyhow::Result<()> {
-    let listen = env::var("LISTEN").unwrap_or_else(|_| "0.0.0.0:8080".into());
-    let behind_proxy = env::var("BEHIND_PROXY").is_ok_and(|v| v == "true");
-    let app = mahalli_api::app(AppState {
-        db,
-        clock: Clock::system(),
-        behind_proxy,
-    });
+/// For the health check of the container, whose image has nothing else that could ask.
+async fn ask_health() -> Result<(), String> {
+    let address = config::internal_address(setting)?;
+    health::ask(address).await.map_err(|error| error.to_string())
+}
 
-    let listener = TcpListener::bind(&listen)
-        .await
-        .with_context(|| format!("cannot listen on {listen}"))?;
-    tracing::info!(%listen, "ready");
-    // The address of the caller is what the login limit counts by.
-    axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await?;
-    Ok(())
+/// Compose passes a setting that nobody filled in as an empty one.
+fn setting(name: &str) -> Option<String> {
+    env::var(name).ok().filter(|value| !value.is_empty())
 }
