@@ -167,3 +167,28 @@ fn subscriptions_follow_the_cases() {
         assert_eq!(status(c.trial_ends, c.paid_until, c.now), c.status, "{}", c.name);
     }
 }
+
+/// The till looks before it writes, so it must refuse exactly what `check` refuses.
+#[test]
+fn takes_and_refuses_the_same_as_the_till() {
+    #[derive(Deserialize)]
+    struct Case {
+        name: String,
+        body: Value,
+        refused: Option<String>,
+    }
+    let cases = fixture::<Vec<Case>>("limits");
+    assert!(cases.len() > 40);
+    for Case {
+        name,
+        mut body,
+        refused,
+    } in cases
+    {
+        body["id"] = "00000000-0000-4000-8000-000000000001".into();
+        body["by"] = "00000000-0000-4000-8000-000000000002".into();
+        body["at"] = 0.into();
+        let answer = check::read(&body, 0);
+        assert_eq!(answer.is_err(), refused.is_some(), "{name}: {answer:?}");
+    }
+}

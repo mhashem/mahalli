@@ -29,6 +29,7 @@ const NO_IDS: &[(&str, &str)] = &[
     ("POST", "/me/password"),
     ("GET", "/branches"),
     ("GET", "/users"),
+    ("GET", "/device"),
 ];
 
 const AIMED: &[Aimed] = &[
