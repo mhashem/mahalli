@@ -67,13 +67,13 @@ impl Dice {
             .iter()
             .map(|(qty, price)| json!({ "itemId": self.one_of('i', 4), "name": "n", "qty": qty, "price": price, "cost": price / 2 }))
             .collect();
-        json!({ "type": "sold", "saleId": self.one_of('s', 25), "no": self.int(900, 2000), "lines": lines,
+        json!({ "type": "sold", "saleId": self.one_of('s', 15), "no": self.int(900, 2000), "lines": lines,
                 "discount": discount, "total": total, "rate": rate, "pay": pay, "customerId": customer,
                 "paidU": paid.u, "paidL": paid.l, "backU": back.u, "backL": back.l })
     }
 
     fn body(&mut self) -> Value {
-        match self.int(1, 40) {
+        match self.int(1, 45) {
             1..=4 => {
                 let id = self.one_of('i', 4);
                 item(&id, self.int(1, 900))
@@ -102,7 +102,7 @@ impl Dice {
                 json!({ "type": "optionsSet", "options": { "print": self.chance(50), "cashierDiscount": self.chance(50),
                     "blindCount": self.chance(50) } })
             }
-            21..=25 => json!({ "type": "refunded", "saleId": self.one_of('s', 25) }),
+            21..=30 => json!({ "type": "refunded", "saleId": self.one_of('s', 15) }),
             _ => self.sale(),
         }
     }
@@ -164,7 +164,8 @@ async fn read_tables_say_what_the_events_add_up_to(db: PgPool) {
         .await;
     assert!(undone > 500, "only {undone} were taken back");
     let sales = "select count(*) from sales where refunded and $1::uuid is not null";
-    assert!(world.count(sales).await > 100);
+    let refunded = world.count(sales).await;
+    assert!(refunded > 100, "only {refunded} were refunded");
 }
 
 #[test]

@@ -145,7 +145,7 @@ async fn after_a_backup_is_put_back_nothing_is_lost_or_doubled(db: PgPool) {
     other.sync(&theirs).await;
     till.post(till.body(&own[10..])).await.refused(409, "log_changed");
     let mut lying = till.body(&[]);
-    lying["afterId"] = Value::Null;
+    lying["afterMark"] = Value::Null;
     till.post(lying).await.refused(409, "log_changed");
 
     till.log.clear();
@@ -159,6 +159,30 @@ async fn after_a_backup_is_put_back_nothing_is_lost_or_doubled(db: PgPool) {
     all.sort();
     assert_eq!(ids, all);
     assert_eq!(server.count("select count(*) from sales").await, 31);
+}
+
+#[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
+async fn the_same_event_on_the_same_number_after_a_backup_is_still_another_list(db: PgPool) {
+    let server = Server::new(db);
+    let owner = server.owner("03 000 001").await;
+    let branch = owner.first_branch().await;
+    let mut till = Till::enrol(&server, &owner, &branch).await;
+    let sales: Vec<Value> = (0..3).map(|n| sale(&server, n)).collect();
+    till.sync(&sales).await;
+    let mut up_to_date = Till::enrol(&server, &owner, &branch).await;
+    up_to_date.sync(&[]).await;
+    assert_eq!(up_to_date.log, till.log, "every till gets the same marks");
+
+    restore(&server, 1).await;
+    let swapped = [&sale(&server, 9), &sales[1], &sales[2]].map(Clone::clone);
+    let mut other = Till::enrol(&server, &owner, &branch).await;
+    other.sync(&swapped).await;
+    // Number 4 is the same sale again, but number 2 is not.
+    assert_eq!(other.ids()[3], till.ids()[3]);
+    till.post(till.body(&[])).await.refused(409, "log_changed");
+    till.log.clear();
+    till.sync(&sales).await;
+    assert_eq!(till.log.len(), 5);
 }
 
 #[sqlx::test(migrator = "mahalli_store::MIGRATOR")]

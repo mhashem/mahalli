@@ -1,6 +1,6 @@
 //! Tills. Each is enrolled to one branch and known by the SHA-256 of its token.
 use serde_json::json;
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -107,4 +107,22 @@ pub async fn find(db: &PgPool, token_hash: &[u8; 32]) -> Result<Option<Till>> {
     .fetch_optional(db)
     .await?;
     Ok(till)
+}
+
+/// Keeps what a till says about itself when it syncs.
+pub(crate) async fn seen(
+    conn: &mut PgConnection,
+    id: Uuid,
+    now: OffsetDateTime,
+    pending: i32,
+    version: &str,
+) -> Result<()> {
+    sqlx::query("update devices set last_seen_at = $2, pending = $3, version = $4 where id = $1")
+        .bind(id)
+        .bind(now)
+        .bind(pending)
+        .bind(version)
+        .execute(conn)
+        .await?;
+    Ok(())
 }

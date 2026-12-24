@@ -12,6 +12,7 @@ mod input;
 mod router;
 mod secrets;
 mod state;
+mod sync;
 mod users;
 
 use axum::Router;
@@ -30,6 +31,7 @@ pub fn routes() -> Routes {
         .merge(branches::routes())
         .merge(users::routes())
         .merge(devices::routes())
+        .merge(sync::routes())
 }
 
 pub fn app(state: AppState) -> Router {

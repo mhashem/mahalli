@@ -26,7 +26,7 @@ impl<'a> Till<'a> {
     pub fn body(&self, events: &[Value]) -> Value {
         let last = self.log.last();
         json!({ "events": events, "after": last.map_or(json!(0), |x| x["seq"].clone()),
-                "afterId": last.map(|x| &x["event"]["id"]), "pending": 0, "version": "1.0" })
+                "afterMark": last.map(|x| &x["mark"]), "pending": 0, "version": "1.0" })
     }
 
     /// One call as it is, without learning from the answer.

@@ -88,7 +88,7 @@ impl World {
         let call = Call {
             incoming,
             after: 0,
-            after_id: None,
+            after_mark: None,
             pending: 0,
             version: String::new(),
             now: OffsetDateTime::now_utc(),

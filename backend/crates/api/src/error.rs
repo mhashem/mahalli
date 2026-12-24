@@ -14,8 +14,12 @@ pub enum ApiError {
     Forbidden(&'static str),
     NotFound,
     Conflict(&'static str),
+    /// A till's copy of the events is of another list than ours: it pulls all of it again.
+    LogChanged,
     TooLarge,
-    TooMany { wait: Duration },
+    TooMany {
+        wait: Duration,
+    },
     Internal,
 }
 
@@ -32,6 +36,7 @@ impl ApiError {
             Self::Forbidden(message) => (StatusCode::FORBIDDEN, "forbidden", message),
             Self::NotFound => (StatusCode::NOT_FOUND, "not_found", "ما لقيناها"),
             Self::Conflict(message) => (StatusCode::CONFLICT, "conflict", message),
+            Self::LogChanged => (StatusCode::CONFLICT, "log_changed", "عم نرجّع نجيب كل شي من الأول"),
             Self::TooLarge => (StatusCode::PAYLOAD_TOO_LARGE, "too_large", "كتير كبير، ابعت أقل"),
             Self::TooMany { .. } => (
                 StatusCode::TOO_MANY_REQUESTS,
@@ -73,6 +78,7 @@ impl From<StoreError> for ApiError {
                 Self::BadRequest("الكاشير بدّو رمز من 4 أرقام، وغيرو بدّو رقم تلفون وكلمة سر")
             }
             StoreError::PasswordChanged => Self::SIGN_IN,
+            StoreError::LogChanged => Self::LogChanged,
             StoreError::TooMany { wait } => Self::TooMany { wait },
             StoreError::Database(error) => {
                 tracing::error!(%error, "database");

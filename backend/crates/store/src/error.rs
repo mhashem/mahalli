@@ -22,6 +22,9 @@ pub enum Error {
     /// Between the check of a password and its use, someone changed it or turned the user off.
     #[error("the password that was checked no longer holds")]
     PasswordChanged,
+    /// What a till says it had last is not there: the database was put back from a backup.
+    #[error("the branch's list of events is not the one the till pulled")]
+    LogChanged,
     #[error("too many attempts")]
     TooMany { wait: Duration },
     #[error(transparent)]

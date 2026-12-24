@@ -1,5 +1,5 @@
-//! What the server takes from a till. It looks at one event alone, so it can only refuse what can never be right;
-//! whether an undo may happen depends on other events and is the caller's to decide.
+//! What the server takes from a till. It looks at one event alone, so it can only refuse what can never be right, or
+//! put off what is too early; whether an undo may happen depends on other events and is the caller's to decide.
 
 use std::ops::RangeInclusive;
 
@@ -25,14 +25,17 @@ pub const MAX_NAME: usize = 200;
 /// How far ahead a till's clock may be.
 pub const MAX_AHEAD_MS: i64 = 86_400_000;
 
-/// Why an event can never be taken. The text is for logs and the till's list of refused events, in English.
+/// Why an event is not taken: never, or for [`Rejection::Ahead`] not yet. The text is for logs and the till's list of refused events, in English.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum Rejection {
     /// Also an unknown type, and an amount that is not whole.
     #[error("shape: {0}")]
     Shape(String),
-    #[error("time: before 1970 or more than a day ahead")]
+    #[error("time: before 1970")]
     Time,
+    /// The one reason that passes: its time comes. An event has it only when nothing else is wrong.
+    #[error("time: more than a day ahead")]
+    Ahead,
     #[error("{0}: too long, empty, or holds a zero character")]
     Text(&'static str),
     #[error("{0}: out of range")]
@@ -49,15 +52,24 @@ pub enum Rejection {
     Debtor,
 }
 
+/// Reads one event from its JSON text. Text that is not JSON, such as half an emoji, is a bad shape too.
+pub fn read_text(json: &str, now: i64) -> Result<ShopEvent, Rejection> {
+    let value: Value = serde_json::from_str(json).map_err(|e| Rejection::Shape(e.to_string()))?;
+    read(&value, now)
+}
+
 /// Reads one event as a till sent it and checks it. `now` is the server's clock in Unix milliseconds.
 pub fn read(json: &Value, now: i64) -> Result<ShopEvent, Rejection> {
     let event = ShopEvent::deserialize(json).map_err(|e| Rejection::Shape(e.to_string()))?;
-    if !(0..=now + MAX_AHEAD_MS).contains(&event.at) {
+    if event.at < 0 {
         return Err(Rejection::Time);
     }
     limits(&event.body).into_iter().try_for_each(Limit::check)?;
     if let Body::Sold(sold) = &event.body {
         check_sold(sold)?;
+    }
+    if event.at > now + MAX_AHEAD_MS {
+        return Err(Rejection::Ahead);
     }
     Ok(event)
 }

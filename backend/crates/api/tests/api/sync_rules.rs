@@ -156,7 +156,7 @@ async fn a_till_learns_who_can_sign_in_there(db: PgPool) {
     let cashier = &people[1];
     assert_eq!(cashier.as_object().unwrap().len(), 5);
     let same: bool = sqlx::query_scalar(
-        "select pin_salt = decode($2, 'base64') and pin_hash = decode($3, 'base64') from users where id = $1::uuid",
+        "select pin_salt = decode($2, 'hex') and pin_hash = decode($3, 'hex') from users where id = $1::uuid",
     )
     .bind(id)
     .bind(cashier["pinSalt"].as_str().unwrap())
