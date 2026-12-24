@@ -97,7 +97,8 @@ export async function pin(page: Page, digits = '1234'): Promise<void> {
 export async function signIn(page: Page, name = OWNER.name): Promise<void> {
   await page.getByRole('button', { name, exact: true }).click();
   await pin(page);
-  await expect(page.getByRole('banner')).toBeVisible();
+  // working the PIN out takes long on purpose, and longer on a busy machine
+  await expect(page.getByRole('banner')).toBeVisible({ timeout: 15_000 });
 }
 /** A till with someone at it, ready to sell. */
 export async function openShop(page: Page, site: Site, name?: string): Promise<void> {
