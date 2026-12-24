@@ -3,6 +3,7 @@ import type { ShopEvent, User } from '../../src/domain/events.ts';
 interface Body {
   events: ShopEvent[];
   after: number;
+  afterId: string | null;
   pending: number;
   version: string;
 }
@@ -35,6 +36,9 @@ export class FakeServer {
   /** Its time is too far ahead for now. */
   ahead: (e: ShopEvent) => boolean = () => false;
 
+  /** Which device made an event: an undone is for the same one, or for one that is revoked. */
+  private readonly makers = new Map<string, string>();
+
   private gate: { arrived: () => void; open: Promise<void> } | null = null;
 
   /** Holds the next call before the server looks at it. */
@@ -62,17 +66,30 @@ export class FakeServer {
     log.push({ seq: log.length + 1, event });
   }
 
+  /** Puts back a backup from when the branch had `length` events. */
+  restore(length: number, branchId = 'b1'): void {
+    this.branch(branchId).log.splice(length);
+  }
+
   handle(authorization: string | null, body: Body): Reply {
     const reply = this.replies.shift();
     if (reply) return reply;
-    const id = this.tokens.get(authorization?.replace('Bearer ', '') ?? '');
+    const token = authorization?.replace('Bearer ', '') ?? '';
+    const id = this.tokens.get(token);
     if (!id) return refuse(401, 'unauthorized');
     if (body.events.length > 500) return refuse(400, 'bad_request');
     this.calls.push(body);
-    return { status: 200, body: this.sync(id, body) };
+    const last = this.branch(id).log[body.after - 1]?.event.id ?? null;
+    if (body.after > 0 && last !== body.afterId) return refuse(409, 'log_changed');
+    return { status: 200, body: this.sync(id, token, body) };
   }
 
-  private sync(id: string, body: Body) {
+  private mayTakeBack(token: string, eventId: string): boolean {
+    const maker = this.makers.get(eventId);
+    return maker !== undefined && (maker === token || !this.tokens.has(maker));
+  }
+
+  private sync(id: string, token: string, body: Body) {
     const { log, sent } = this.branch(id);
     const known = new Set(log.map((x) => x.event.id));
     const accepted: string[] = [];
@@ -84,11 +101,15 @@ export class FakeServer {
         retry.push(event.id);
         continue;
       }
-      if (this.bad(event)) {
+      const foreign = event.type === 'undone' && !this.mayTakeBack(token, event.eventId);
+      if (this.bad(event) || foreign) {
         rejected.push({ id: event.id, reason: 'bad' });
         continue;
       }
-      if (!known.has(event.id)) this.add(event, id);
+      if (!known.has(event.id)) {
+        this.add(event, id);
+        this.makers.set(event.id, token);
+      }
       known.add(event.id);
       accepted.push(event.id);
     }

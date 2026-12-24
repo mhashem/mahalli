@@ -199,4 +199,51 @@ describe('moving a till', () => {
     await till.syncNow();
     expect(till.view.state).toMatchObject({ shop: 'محل', rate: 90000 });
   });
+
+  it('signs out in every tab, because the person belongs to the old branch', async () => {
+    const server = new FakeServer();
+    server.enroll('t2', 'b2');
+    const disk = newDisk();
+    const here = await newTill(server, { disk });
+    const there = await openTab(server, disk);
+    await there.signIn(RANA.id, '1234');
+    await here.enroll({ ...other, branchId: 'b1' }); // the same branch changes nothing
+    expect(here.view.user).toEqual(RANA);
+    await here.enroll(other);
+    expect(here.view.user).toBeNull();
+    await expect.poll(() => there.view.user).toBeNull();
+    await expect(there.record(saleOf())).rejects.toMatchObject({ code: 'no_user' });
+  });
+
+  it('says to enroll for the old branch first when its token was stopped and sales wait', async () => {
+    const server = new FakeServer();
+    const till = await newTill(server);
+    server.tokens.clear();
+    server.enroll('t2', 'b2');
+    await till.record(saleOf());
+    await till.syncNow();
+    expect(till.view.connection.status).toBe('refused');
+    await expect(till.enroll(other)).rejects.toMatchObject({
+      code: 'unsent_refused',
+      message: expect.stringContaining('«محل التجربة»') as string,
+    });
+    server.enroll('t3');
+    await till.enroll({ ...other, id: 'd3', branchId: 'b1', token: 't3' });
+    await expect.poll(() => till.view.connection.pending).toBe(0);
+    await till.enroll(other);
+    expect(till.view.device?.branchId).toBe('b2');
+  });
+
+  it('can still take back its last sale after it was enrolled again for the same branch', async () => {
+    const server = new FakeServer();
+    const till = await newTill(server);
+    await till.record(saleOf());
+    await till.syncNow();
+    server.tokens.clear();
+    server.enroll('t3');
+    await till.enroll({ ...other, id: 'd3', branchId: 'b1', token: 't3' });
+    expect(await till.undo()).toBe(true);
+    await till.syncNow();
+    expect(till.view).toMatchObject({ rejected: [], state: { sales: [] }, connection: { pending: 0 } });
+  });
 });

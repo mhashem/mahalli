@@ -66,14 +66,20 @@ class Shop {
     const pair = this.tabs[at]!;
     const tab = this.roll(2);
     const till = pair[tab]!;
-    const what = this.roll(12);
+    const what = this.roll(13);
     if (what < 6) this.made.push((await till.record(this.body())).id);
     else if (what < 8) await till.undo();
     else if (what < 11) await this.sync(till);
+    else if (what < 12) this.restore();
     else {
       await closeTab(till);
       pair[tab] = await this.openAgain(this.disks[at]!);
     }
+  }
+
+  /** Now and then the server loses its newest events. */
+  private restore(): void {
+    if (this.roll(3) === 0) this.server.restore(Math.max(1, this.server.events().length - this.roll(15)));
   }
 
   private async sync(till: Till): Promise<void> {
