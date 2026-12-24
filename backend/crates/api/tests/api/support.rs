@@ -7,6 +7,7 @@ use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Request, header};
+use axum::response::Response;
 use mahalli_api::{AppState, Clock};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -179,6 +180,23 @@ impl Client<'_> {
     }
 
     pub async fn send(&self, method: &str, path: &str, body: Body) -> Reply {
+        let (parts, body) = self.open(method, path, body).await.into_parts();
+        let bytes = to_bytes(body, usize::MAX).await.unwrap();
+        let body = if bytes.is_empty() {
+            Value::Null
+        } else {
+            // A file is given as its text.
+            serde_json::from_slice(&bytes).unwrap_or_else(|_| String::from_utf8(bytes.into()).unwrap().into())
+        };
+        Reply {
+            status: parts.status.as_u16(),
+            headers: parts.headers,
+            body,
+        }
+    }
+
+    /// The answer before its body is read.
+    pub async fn open(&self, method: &str, path: &str, body: Body) -> Response {
         let mut request = Request::builder().method(method).uri(format!("/api/v1{path}"));
         for (name, value) in &self.headers {
             request = request.header(*name, value);
@@ -188,19 +206,7 @@ impl Client<'_> {
             .extension(ConnectInfo(SocketAddr::new(self.address, 1)))
             .body(body)
             .unwrap();
-        let response = self.server.router.clone().oneshot(request).await.unwrap();
-        let (parts, body) = response.into_parts();
-        let bytes = to_bytes(body, usize::MAX).await.unwrap();
-        let body = if bytes.is_empty() {
-            Value::Null
-        } else {
-            serde_json::from_slice(&bytes).unwrap()
-        };
-        Reply {
-            status: parts.status.as_u16(),
-            headers: parts.headers,
-            body,
-        }
+        self.server.router.clone().oneshot(request).await.unwrap()
     }
 
     /// The id of the first branch this user sees.

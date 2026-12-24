@@ -3,9 +3,12 @@
 #![allow(clippy::unwrap_used)]
 
 mod accounts;
+mod attention;
 mod branches;
 mod devices;
 mod login_limit;
+mod reports;
+mod reports_csv;
 mod requests;
 mod route_table;
 mod secrets;
