@@ -22,6 +22,7 @@ Auth column: **none**, **user** (session cookie), **device** (bearer), **admin**
 | GET /branches/{id}/devices | user M | -> `[Device = {id,name,number,lastSeenAt,pending,version,revoked}]` |
 | POST /branches/{id}/devices | user M | `{name}` -> 201 `{device, token}`. The token is shown once |
 | DELETE /devices/{id} | user M | -> 204, the token stops at once |
+| GET /device | device | -> `{id, name, number, branchId}`: the till that asks. A new till has nothing but its token, from the QR `<PUBLIC_URL>/#enroll=<token>` |
 
 Pins and passwords never come back. Phones are stored as E.164 (`+961...`) and are unique across the platform. A name or area is at most 80 characters, a password 8 to 128, a pin 4 digits (Arabic digits are fine).
 
@@ -36,7 +37,7 @@ Login limit, over 15 minutes: 5 failures for a phone, then `too_many` even with 
 - At most 500 events up and 1000 down per call; `more` says to call again.
 - An event id seen before counts as accepted and changes nothing. A rejected event is one the server can never take (bad shape, unknown type, amounts that do not add up); the till keeps it aside and goes on.
 - `retry` names events refused only for now, because their `at` is too far ahead of the server's clock. They stay in the till's queue, count as `pending` and are sent again with every sync; what comes after them is not held up. An `undone` whose event is in `retry` belongs there too.
-- What the server refuses, from one event alone (`domain::check`). The till must keep to the same limits when people type, because a refused sale never reaches the reports:
+- What the server refuses, from one event alone (`domain::check`, and `web/src/domain/limits.ts` with the same `fixtures/limits.json`). The till must keep to the same limits when people type, because a refused sale never reaches the reports:
   - amounts are whole numbers from 0 to 100,000,000 cents or 1,000,000,000,000 lira; a rate is a whole number from 1 to 10,000,000; a count is 0 to 1,000,000, and 1 or more on a sale's line; an invoice number is 1 to 1,000,000,000;
   - names and kinds have at most 200 characters, ids 1 to 64, barcodes at most 64, and none holds a zero character; an event's `id`, `by` and `eventId` are UUIDs;
   - a sale has 1 to 500 lines, its total is the lines less the discount (a half cent goes up), cash covers it and the change is exact, a card or a debt has no cash, and a debt has a customer;

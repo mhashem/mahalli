@@ -1,0 +1,252 @@
+.sell {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.shelf {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.shelf__top {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 20px 0;
+}
+.shelf__tools {
+  display: flex;
+  gap: 8px;
+}
+.shelf__tools .mh-search {
+  flex: 1;
+}
+.shelf__mic {
+  flex: none;
+  width: var(--control);
+  padding: 0;
+}
+.shelf__scan {
+  flex: none;
+  padding: 0 16px;
+  font-size: 15px;
+}
+.shelf__items {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 20px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+/* a big shop: the browser draws only the tiles one can see */
+.shelf__items .mh-tile {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 124px;
+}
+.shelf__bar {
+  display: none;
+}
+.sell__side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: var(--cart-panel);
+  min-width: 0;
+  padding: 16px 20px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  background: var(--surface);
+}
+.sell__side > * {
+  flex: none;
+}
+.sell__pair {
+  display: flex;
+  gap: 8px;
+}
+.sell__pair .mh-btn {
+  flex: 1;
+  min-width: 0;
+  padding: 0 8px;
+}
+.sell__narrow {
+  display: none;
+}
+
+.invoice__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.invoice__head .mh-btn {
+  padding: 0 14px;
+  font-weight: 500;
+}
+.invoice__customer {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  overflow: hidden;
+  text-align: start;
+}
+.sell__side > .invoice__lines {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 120px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.invoice__empty {
+  margin: auto;
+  color: var(--text-muted);
+}
+.invoice__discount {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 15px;
+}
+.invoice__discount .mh-chips {
+  flex: 1;
+  color: var(--text);
+}
+.invoice__total {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 17px;
+}
+.invoice__total .mh-amount {
+  color: var(--text);
+}
+
+.pay__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+}
+.pay__head .mh-btn {
+  color: var(--text);
+}
+/* the design has one gap down the whole panel */
+.sell__side .mh-keys {
+  gap: 12px;
+}
+.sell__side .mh-keys__row + .mh-keys__ask {
+  margin-top: 0;
+}
+.pay__total {
+  color: var(--text);
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.pay__change {
+  padding: 14px 16px;
+  border-radius: var(--radius-tile);
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+}
+.pay__change p {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.pay__change b {
+  color: var(--text);
+  font-size: 23px;
+  font-weight: 700;
+  text-align: end;
+}
+.sell__side .mh-btn--done {
+  min-height: 64px;
+  font-size: 21px;
+}
+.given__amount {
+  display: block;
+  text-align: center;
+}
+.given__problem {
+  min-height: 24px;
+  color: var(--danger);
+  font-weight: 500;
+  text-align: center;
+}
+
+.sell__side > .done {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: auto;
+  color: var(--text-muted);
+  font-size: 20px;
+}
+.done h2 {
+  color: var(--text);
+  font-size: 27px;
+  font-weight: 700;
+}
+.sell__side > .done__space {
+  flex: none;
+  margin-bottom: auto;
+}
+.new-item {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+@media (max-width: 819.98px) {
+  .sell__wide {
+    display: none;
+  }
+  .sell__narrow {
+    display: revert;
+  }
+  .mh-btn.sell__narrow {
+    display: inline-flex;
+  }
+  .shelf__top {
+    padding-inline: 14px;
+  }
+  .shelf__items {
+    padding-inline: 14px;
+  }
+  .sell__side {
+    flex: 1;
+    width: auto;
+    padding-inline: 14px;
+  }
+  .sell[data-open='true'] .shelf,
+  .sell[data-open='false'] .sell__side {
+    display: none;
+  }
+  .shelf__bar {
+    display: block;
+    flex: none;
+    padding: 10px 14px;
+    background: var(--surface);
+  }
+  .shelf__bar .mh-btn--main {
+    justify-content: space-between;
+  }
+  .shelf__bar .mh-btn {
+    min-height: 64px;
+    padding: 0 20px;
+    font-size: 18px;
+  }
+}

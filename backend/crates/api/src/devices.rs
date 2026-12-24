@@ -5,7 +5,7 @@ use mahalli_store::devices;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::auth::SignedIn;
+use crate::auth::{self, SignedIn};
 use crate::branches::millis;
 use crate::error::Result;
 use crate::extract::{Id, Input};
@@ -18,6 +18,7 @@ pub fn routes() -> Routes {
         .get("/branches/{id}/devices", Auth::User, list)
         .post("/branches/{id}/devices", Auth::User, enrol)
         .delete("/devices/{id}", Auth::User, revoke)
+        .get("/device", Auth::Device, own)
 }
 
 #[derive(Serialize)]
@@ -78,6 +79,26 @@ async fn enrol(
             token,
         }),
     ))
+}
+
+/// What a till must know about itself. It starts with nothing but its token.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Own {
+    id: Uuid,
+    name: String,
+    number: i32,
+    branch_id: Uuid,
+}
+
+async fn own(State(app): State<AppState>, till: auth::Device) -> Result<Json<Own>> {
+    let device = devices::own(&app.db, till.device_id).await?;
+    Ok(Json(Own {
+        id: device.id,
+        name: device.name,
+        number: device.number,
+        branch_id: till.branch_id,
+    }))
 }
 
 async fn revoke(State(app): State<AppState>, who: SignedIn, Id(device): Id) -> Result<StatusCode> {
