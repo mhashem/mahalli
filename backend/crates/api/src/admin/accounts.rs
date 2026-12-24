@@ -14,6 +14,7 @@ use crate::branches::millis;
 use crate::devices::Device;
 use crate::error::Result;
 use crate::extract::{Id, Input, Params};
+use crate::input;
 use crate::page::{self, Page};
 use crate::router::{Auth, Routes};
 use crate::state::AppState;
@@ -114,11 +115,12 @@ async fn list(
     Params(search): Params<Search>,
 ) -> Result<Json<Page<Account>>> {
     let size = page::size(search.limit)?;
-    let typed = search.q.as_deref().map(str::trim).filter(|q| !q.is_empty());
+    let typed = search.q.as_deref().map(input::text).transpose()?;
+    let typed = typed.filter(|q| !q.is_empty());
     let wanted = Wanted {
         id: None,
-        name: typed.map(str::to_owned),
-        phone: typed.and_then(phone::part),
+        phone: typed.as_deref().and_then(phone::part),
+        name: typed,
         filter: search.filter.map(Filter::from),
         after: search.cursor,
         limit: Some(size + 1),

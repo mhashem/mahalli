@@ -298,7 +298,7 @@ async fn pages_hold_every_account_once_and_come_quickly(db: PgPool) {
         println!("{path}: {best:?}");
         assert!(best < Duration::from_millis(250), "{path} took {best:?}");
     }
-    for bad in ["cursor=x", "limit=0", "limit=201"] {
+    for bad in ["cursor=x", "limit=0", "limit=201", "q=%00"] {
         admin
             .get(&format!("/admin/accounts?{bad}"))
             .await

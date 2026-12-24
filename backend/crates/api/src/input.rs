@@ -81,10 +81,12 @@ pub fn percent(pct: i32) -> Result<i32> {
     within(pct, &PERCENT, "الحسم من 0 لـ 100")
 }
 
-/// A moment in Unix milliseconds.
+/// A moment in Unix milliseconds, from 1970 on: the database cannot hold every one that Rust can.
 pub fn moment(millis: i64) -> Result<OffsetDateTime> {
+    const WRONG: &str = "التاريخ مش مظبوط";
+    let millis = within(millis, &(0..=i64::MAX), WRONG)?;
     OffsetDateTime::from_unix_timestamp_nanos(i128::from(millis) * 1_000_000)
-        .map_err(|_| ApiError::BadRequest("التاريخ مش مظبوط"))
+        .map_err(|_| ApiError::BadRequest(WRONG))
 }
 
 fn within<T: PartialOrd>(value: T, allowed: &RangeInclusive<T>, message: &'static str) -> Result<T> {
