@@ -1,0 +1,82 @@
+use std::time::Duration;
+
+use axum::Json;
+use axum::http::{HeaderName, StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use mahalli_store::Error as StoreError;
+use serde_json::json;
+
+/// Every refusal the API gives. The texts are shown to people as they are: see `design/voice.md`.
+#[derive(Debug)]
+pub enum ApiError {
+    BadRequest(&'static str),
+    Unauthorized(&'static str),
+    Forbidden(&'static str),
+    NotFound,
+    Conflict(&'static str),
+    TooLarge,
+    TooMany { wait: Duration },
+    Internal,
+}
+
+pub type Result<T> = std::result::Result<T, ApiError>;
+
+impl ApiError {
+    pub const SIGN_IN: Self = Self::Unauthorized("فوت من جديد برقمك وكلمة السر");
+    pub const NOT_YOURS: Self = Self::Forbidden("هيدي بدّها صاحب المحل");
+
+    fn parts(&self) -> (StatusCode, &'static str, &'static str) {
+        match self {
+            Self::BadRequest(message) => (StatusCode::BAD_REQUEST, "bad_request", message),
+            Self::Unauthorized(message) => (StatusCode::UNAUTHORIZED, "unauthorized", message),
+            Self::Forbidden(message) => (StatusCode::FORBIDDEN, "forbidden", message),
+            Self::NotFound => (StatusCode::NOT_FOUND, "not_found", "ما لقيناها"),
+            Self::Conflict(message) => (StatusCode::CONFLICT, "conflict", message),
+            Self::TooLarge => (StatusCode::PAYLOAD_TOO_LARGE, "too_large", "كتير كبير، ابعت أقل"),
+            Self::TooMany { .. } => (
+                StatusCode::TOO_MANY_REQUESTS,
+                "too_many",
+                "جرّبت كتير، نطور شوي وارجع جرّب",
+            ),
+            Self::Internal => (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal",
+                "صار غلط من عنّا، جرّب بعد شوي",
+            ),
+        }
+    }
+}
+
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response {
+        let (status, code, message) = self.parts();
+        let body = Json(json!({ "error": { "code": code, "message": message } }));
+        match self {
+            Self::TooMany { wait } => (status, [retry_after(wait)], body).into_response(),
+            _ => (status, body).into_response(),
+        }
+    }
+}
+
+fn retry_after(wait: Duration) -> (HeaderName, String) {
+    (header::RETRY_AFTER, wait.as_secs().max(1).to_string())
+}
+
+impl From<StoreError> for ApiError {
+    fn from(error: StoreError) -> Self {
+        match error {
+            StoreError::NotFound => Self::NotFound,
+            StoreError::Forbidden => Self::Forbidden("هالفرع مش معطى إلك"),
+            StoreError::PhoneTaken => Self::Conflict("هالرقم مستعمل، جرّب رقم تاني"),
+            StoreError::LastOwner => Self::Conflict("لازم يضل في صاحب محل واحد عالقليلة"),
+            StoreError::IncompleteUser => {
+                Self::BadRequest("الكاشير بدّو رمز من 4 أرقام، وغيرو بدّو رقم تلفون وكلمة سر")
+            }
+            StoreError::TooMany { wait } => Self::TooMany { wait },
+            StoreError::Database(error) => {
+                tracing::error!(%error, "database");
+                Self::Internal
+            }
+        }
+    }
+}

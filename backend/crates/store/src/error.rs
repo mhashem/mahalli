@@ -1,0 +1,35 @@
+use std::time::Duration;
+
+pub type Result<T> = std::result::Result<T, Error>;
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    /// It is not there, or it is another account's: the caller must not learn which.
+    #[error("not found")]
+    NotFound,
+    /// The caller's own account has it, but this user may not reach it.
+    #[error("not allowed for this user")]
+    Forbidden,
+    #[error("another user has this phone")]
+    PhoneTaken,
+    #[error("an account keeps at least one active owner")]
+    LastOwner,
+    /// A portal user without phone or password, or a cashier without a pin or with a password.
+    #[error("the user lacks what the role needs")]
+    IncompleteUser,
+    #[error("too many attempts")]
+    TooMany { wait: Duration },
+    #[error(transparent)]
+    Database(sqlx::Error),
+}
+
+/// Rules that the schema keeps come back as the error they mean, so they are written once.
+impl From<sqlx::Error> for Error {
+    fn from(error: sqlx::Error) -> Self {
+        match error.as_database_error().and_then(|e| e.constraint()) {
+            Some("users_phone_key") => Self::PhoneTaken,
+            Some("users_portal_needs_password" | "users_cashier_has_pin_only") => Self::IncompleteUser,
+            _ => Self::Database(error),
+        }
+    }
+}

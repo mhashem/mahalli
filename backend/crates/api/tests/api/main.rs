@@ -1,4 +1,7 @@
 //! Drives the whole API through `mahalli_api::app`, without a port, each test on its own database.
+// Clippy allows these inside `#[test]` functions only, and helpers are outside them.
+#![allow(clippy::unwrap_used)]
+
 mod accounts;
 mod branches;
 mod devices;

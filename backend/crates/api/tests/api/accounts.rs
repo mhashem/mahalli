@@ -18,7 +18,10 @@ async fn signup_opens_the_account_its_first_branch_and_the_trial(db: PgPool) {
     assert_eq!(me["user"]["role"], "owner");
     assert_eq!(me["account"]["name"], "دكان الحي");
     let trial_ends = server.now_ms() + i64::try_from(DAY.as_millis()).unwrap() * 14;
-    assert_eq!(me["subscription"], json!({ "status": "trial", "until": trial_ends }));
+    assert_eq!(
+        me["subscription"],
+        json!({ "status": "trial", "until": trial_ends })
+    );
     let branch = &me["branches"][0];
     assert_eq!(
         *branch,
@@ -41,8 +44,14 @@ async fn the_first_event_of_a_branch_says_its_rate_and_opening_drawer(db: PgPool
     .fetch_one(&server.db)
     .await
     .unwrap();
-    assert_eq!((branch, seq), (me["branches"][0]["id"].as_str().unwrap().to_owned(), 1));
-    assert_eq!((by, at), (me["user"]["id"].as_str().unwrap().to_owned(), server.now_ms()));
+    assert_eq!(
+        (branch, seq),
+        (me["branches"][0]["id"].as_str().unwrap().to_owned(), 1)
+    );
+    assert_eq!(
+        (by, at),
+        (me["user"]["id"].as_str().unwrap().to_owned(), server.now_ms())
+    );
     assert_eq!(
         body,
         json!({ "type": "branchOpened", "name": "الفرع الأول", "rate": 89_500, "openU": 5_000, "openL": 2_000_000 })
@@ -54,7 +63,13 @@ async fn the_session_cookie_is_out_of_reach_of_scripts_and_other_sites(db: PgPoo
     let server = Server::new(db);
     let reply = server.guest().post("/signup", signup("03 000 001")).await;
     let cookie = reply.headers["set-cookie"].to_str().unwrap();
-    for part in ["HttpOnly", "Secure", "SameSite=Strict", "Path=/", "Max-Age=2592000"] {
+    for part in [
+        "HttpOnly",
+        "Secure",
+        "SameSite=Strict",
+        "Path=/",
+        "Max-Age=2592000",
+    ] {
         assert!(cookie.contains(part), "{part} is missing");
     }
 }
@@ -64,6 +79,7 @@ async fn signup_refuses_what_it_cannot_use_and_leaves_nothing_behind(db: PgPool)
     let server = Server::new(db);
     for (pointer, bad) in [
         ("/account", json!("  ")),
+        ("/account", json!("a\u{0}b")),
         ("/name", json!("x".repeat(81))),
         ("/phone", json!("12")),
         ("/password", json!("short")),
@@ -77,7 +93,11 @@ async fn signup_refuses_what_it_cannot_use_and_leaves_nothing_behind(db: PgPool)
     ] {
         let mut body = signup("03 000 001");
         *body.pointer_mut(pointer).unwrap() = bad;
-        server.guest().post("/signup", body).await.refused(400, "bad_request");
+        server
+            .guest()
+            .post("/signup", body)
+            .await
+            .refused(400, "bad_request");
     }
     assert_eq!(server.count("select count(*) from accounts").await, 0);
 }
@@ -86,7 +106,11 @@ async fn signup_refuses_what_it_cannot_use_and_leaves_nothing_behind(db: PgPool)
 async fn one_phone_opens_one_account_however_it_is_typed(db: PgPool) {
     let server = Server::new(db);
     server.owner("03 000 001").await;
-    server.guest().post("/signup", signup("+961 3 000001")).await.refused(409, "conflict");
+    server
+        .guest()
+        .post("/signup", signup("+961 3 000001"))
+        .await
+        .refused(409, "conflict");
     assert_eq!(server.count("select count(*) from accounts").await, 1);
 }
 
@@ -109,7 +133,11 @@ async fn login_does_not_say_whether_the_phone_exists(db: PgPool) {
     let unknown = server.guest().login("03 000 002", "not the password").await;
     wrong.refused(401, "unauthorized");
     assert_eq!((wrong.status, wrong.body), (unknown.status, unknown.body));
-    server.guest().login("12", PASSWORD).await.refused(400, "bad_request");
+    server
+        .guest()
+        .login("12", PASSWORD)
+        .await
+        .refused(400, "bad_request");
 }
 
 #[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
@@ -119,7 +147,11 @@ async fn a_cashier_cannot_open_the_portal(db: PgPool) {
     let mut body = cashier(&[&owner.first_branch().await]);
     body["phone"] = json!("03 000 002");
     owner.create("/users", body).await;
-    server.guest().login("03 000 002", "1234").await.refused(401, "unauthorized");
+    server
+        .guest()
+        .login("03 000 002", "1234")
+        .await
+        .refused(401, "unauthorized");
 }
 
 #[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
@@ -130,7 +162,12 @@ async fn logout_ends_this_session_only(db: PgPool) {
 
     let reply = here.post("/logout", json!({})).await;
     assert_eq!(reply.status, 204);
-    assert!(reply.headers["set-cookie"].to_str().unwrap().contains("Max-Age=0"));
+    assert!(
+        reply.headers["set-cookie"]
+            .to_str()
+            .unwrap()
+            .contains("Max-Age=0")
+    );
     here.get("/me").await.refused(401, "unauthorized");
     assert_eq!(elsewhere.get("/me").await.status, 200);
 }
@@ -166,11 +203,17 @@ async fn a_new_password_ends_the_other_sessions(db: PgPool) {
     let elsewhere = server.sign_in("03 000 001", PASSWORD).await;
 
     let next = "another long password";
-    let reply = here.post("/me/password", json!({ "current": PASSWORD, "next": next })).await;
+    let reply = here
+        .post("/me/password", json!({ "current": PASSWORD, "next": next }))
+        .await;
     assert_eq!(reply.status, 204);
     assert_eq!(here.get("/me").await.status, 200);
     elsewhere.get("/me").await.refused(401, "unauthorized");
-    server.guest().login("03 000 001", PASSWORD).await.refused(401, "unauthorized");
+    server
+        .guest()
+        .login("03 000 001", PASSWORD)
+        .await
+        .refused(401, "unauthorized");
     server.sign_in("03 000 001", next).await;
 }
 
@@ -179,8 +222,14 @@ async fn a_new_password_needs_the_current_one(db: PgPool) {
     let server = Server::new(db);
     let owner = server.owner("03 000 001").await;
     let change = |current: &str, next: &str| json!({ "current": current, "next": next });
-    owner.post("/me/password", change("not it at all", "another long one")).await.refused(403, "forbidden");
-    owner.post("/me/password", change(PASSWORD, "short")).await.refused(400, "bad_request");
+    owner
+        .post("/me/password", change("not it at all", "another long one"))
+        .await
+        .refused(403, "forbidden");
+    owner
+        .post("/me/password", change(PASSWORD, "short"))
+        .await
+        .refused(400, "bad_request");
     server.sign_in("03 000 001", PASSWORD).await;
 }
 
@@ -188,23 +237,39 @@ async fn a_new_password_needs_the_current_one(db: PgPool) {
 async fn a_stopped_account_cannot_sign_in(db: PgPool) {
     let server = Server::new(db);
     let owner = server.owner("03 000 001").await;
-    sqlx::query("update accounts set active = false").execute(&server.db).await.unwrap();
+    sqlx::query("update accounts set active = false")
+        .execute(&server.db)
+        .await
+        .unwrap();
 
     owner.get("/me").await.refused(401, "unauthorized");
-    server.guest().login("03 000 001", PASSWORD).await.refused(403, "forbidden");
-    server.guest().login("03 000 001", "not the password").await.refused(401, "unauthorized");
+    server
+        .guest()
+        .login("03 000 001", PASSWORD)
+        .await
+        .refused(403, "forbidden");
+    server
+        .guest()
+        .login("03 000 001", "not the password")
+        .await
+        .refused(401, "unauthorized");
 }
 
 #[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
 async fn me_shows_a_manager_only_the_given_branches(db: PgPool) {
     let server = Server::new(db);
     let owner = server.owner("03 000 001").await;
-    let given = owner.create("/branches", crate::support::branch("الفرع الثاني")).await;
+    let given = owner
+        .create("/branches", crate::support::branch("الفرع الثاني"))
+        .await;
     owner.create("/users", manager("03 000 002", &[&given])).await;
 
     let me = server.sign_in("03 000 002", PASSWORD).await.get("/me").await.body;
     assert_eq!(me["user"]["role"], "manager");
     assert_eq!(me["branches"].as_array().unwrap().len(), 1);
     assert_eq!(me["branches"][0]["id"], given);
-    assert_eq!(owner.get("/me").await.body["branches"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        owner.get("/me").await.body["branches"].as_array().unwrap().len(),
+        2
+    );
 }

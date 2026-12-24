@@ -8,7 +8,8 @@ Everything that happens at a till is an event (`web/src/domain/events.ts`): `sol
 
 - The till writes the event to IndexedDB, then shows the result. The network is not involved.
 - A background sync sends new events in order and pulls the ones other devices of the same branch made.
-- The server stores an event once, by `(branch_id, id)`, gives it the branch's next `seq`, and in the same transaction updates the tables that reports read.
+- The server stores an event once, by `(branch_id, id)`, gives it the branch's next `seq` (kept in the branch row, which stays locked until commit), and in the same transaction updates the tables that reports read.
+- The server writes a new branch's first events itself: `branchOpened`, then an `itemSaved` for each copied item. The first till learns them by its first sync.
 - State on a till is `fold(server events in seq order, then own unsent events)`.
 
 Why: selling offline, taking things back, several devices, and an audit trail are then the same mechanism.
@@ -43,13 +44,19 @@ Items belong to a branch, because prices and stock differ. A new branch can star
 
 Handlers are thin: check who asks, call store, map to a response. SQL lives only in `store`.
 
+- A handler's first arguments say who may call it: `SignedIn`, `Owner`, `Device`. Routes are added through `Routes`, which keeps a list; `tests/api/route_table.rs` fails until a new route is in its table, with another account's ids.
+- A store function that touches an account's data takes an `Actor`, made only from a session, and gets the account from it. A branch id from a request goes through `branches::check_access`.
+- A change and its audit row are one transaction. Rules live in the schema where they can; `store::Error` turns a broken constraint into its meaning.
+- "Now" comes from `AppState.clock`, so tests move time by hand.
+- Migrations are named `<issue><nn>_<what>.sql` (`0201_accounts.sql` is the first of #2), so branches written side by side do not take the same number.
+
 ## Web layers
 
 `domain` (pure) <- `data` (IndexedDB, sync, api client) <- `ui` (design-system components, no data) and `app` hooks <- `till`, `owner`, `admin` (screens). `till`, `owner` and `admin` never import each other and load as separate chunks. `ui` imports nothing of ours.
 
 ## Identity
 
-- Owners and managers sign in with phone and password (argon2id). The session is a random 256-bit token in an `HttpOnly; Secure; SameSite=Strict` cookie; only its SHA-256 is stored. State-changing requests also need the header `X-Mahalli: 1`.
+- Owners and managers sign in with phone and password (argon2id). The session is a random 256-bit token in an `HttpOnly; Secure; SameSite=Strict` cookie; only its SHA-256 is stored. It lasts 30 days. State-changing requests also need the header `X-Mahalli: 1`.
 - A device has its own random token, sent as `Authorization: Bearer`, stored as SHA-256, scoped to one branch and revocable.
 - At the till people pick their name and type a 4-digit PIN. It is checked on the device (PBKDF2-SHA256, 210,000 rounds, per-user salt) so it works offline. It says who is selling; it does not protect data from someone who owns the device, and the server never trusts it for access.
 - Platform admins are in their own table with their own cookie.

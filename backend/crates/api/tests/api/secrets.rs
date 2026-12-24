@@ -17,7 +17,10 @@ async fn whole_database(db: &PgPool) -> String {
     let mut all = String::new();
     for table in tables {
         let sql = format!("select coalesce(string_agg(t::text, ' '), '') from \"{table}\" t");
-        let rows: String = sqlx::query_scalar(sqlx::AssertSqlSafe(sql)).fetch_one(db).await.unwrap();
+        let rows: String = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+            .fetch_one(db)
+            .await
+            .unwrap();
         all.push_str(&rows);
     }
     all
@@ -43,7 +46,10 @@ async fn a_stolen_database_holds_no_password_pin_or_token(db: PgPool) {
         assert!(secret.len() >= 16);
         // bytea prints as hex, so a token kept as raw bytes would show as itself, and as text hex-encoded
         assert!(!database.contains(secret), "a secret is stored as it is");
-        assert!(!database.contains(&hex::encode(secret)), "a secret is stored as its bytes");
+        assert!(
+            !database.contains(&hex::encode(secret)),
+            "a secret is stored as its bytes"
+        );
     }
     let hashes: Vec<String> =
         sqlx::query_scalar("select password_hash from users where password_hash is not null")
@@ -51,8 +57,15 @@ async fn a_stolen_database_holds_no_password_pin_or_token(db: PgPool) {
             .await
             .unwrap();
     assert_eq!(hashes.len(), 2);
-    assert!(hashes.iter().all(|h| h.starts_with("$argon2id$v=19$m=19456,t=2,p=1$")));
-    assert_ne!(hashes[0], hashes[1], "the same password has another salt for each user");
+    assert!(
+        hashes
+            .iter()
+            .all(|h| h.starts_with("$argon2id$v=19$m=19456,t=2,p=1$"))
+    );
+    assert_ne!(
+        hashes[0], hashes[1],
+        "the same password has another salt for each user"
+    );
     let (salt, hash): (Vec<u8>, Vec<u8>) =
         sqlx::query_as("select pin_salt, pin_hash from users where id = $1::uuid")
             .bind(&cashier)
@@ -70,7 +83,11 @@ async fn an_unknown_phone_costs_as_much_work_as_a_wrong_password(db: PgPool) {
         let mut best = Duration::MAX;
         for _ in 0..4 {
             let start = Instant::now();
-            server.guest().login(phone, "not the password").await.refused(401, "unauthorized");
+            server
+                .guest()
+                .login(phone, "not the password")
+                .await
+                .refused(401, "unauthorized");
             best = best.min(start.elapsed());
         }
         best

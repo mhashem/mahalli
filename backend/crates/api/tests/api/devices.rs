@@ -21,11 +21,17 @@ async fn tills_of_a_branch_are_enrolled_numbered_and_listed(db: PgPool) {
         json!({ "id": device["id"], "name": "الكاسة", "number": 1, "lastSeenAt": null,
                 "pending": 0, "version": null, "revoked": false })
     );
-    assert_eq!(owner.post(&path, json!({ "name": "تانية" })).await.body["device"]["number"], 2);
+    assert_eq!(
+        owner.post(&path, json!({ "name": "تانية" })).await.body["device"]["number"],
+        2
+    );
     let listed = owner.get(&path).await.body;
     assert_eq!((listed.as_array().unwrap().len(), &listed[0]), (2, device));
     assert_eq!(owner.get("/branches").await.body[0]["devices"], 2);
-    owner.post(&path, json!({ "name": "" })).await.refused(400, "bad_request");
+    owner
+        .post(&path, json!({ "name": "" }))
+        .await
+        .refused(400, "bad_request");
 }
 
 #[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
@@ -35,7 +41,12 @@ async fn tills_enrolled_at_once_get_different_numbers(db: PgPool) {
     let branch = owner.first_branch().await;
     futures::future::join_all((0..6).map(|_| owner.enrol(&branch))).await;
     let listed = owner.get(&format!("/branches/{branch}/devices")).await.body;
-    let numbers: Vec<i64> = listed.as_array().unwrap().iter().map(|d| d["number"].as_i64().unwrap()).collect();
+    let numbers: Vec<i64> = listed
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| d["number"].as_i64().unwrap())
+        .collect();
     assert_eq!(numbers, [1, 2, 3, 4, 5, 6]);
 }
 
@@ -45,7 +56,9 @@ fn who_is_calling(server: Server) -> Server {
 }
 
 fn till<'a>(server: &'a Server, token: &str) -> Client<'a> {
-    server.guest().with_header("authorization", &format!("Bearer {token}"))
+    server
+        .guest()
+        .with_header("authorization", &format!("Bearer {token}"))
 }
 
 #[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
@@ -59,11 +72,21 @@ async fn a_token_opens_its_branch_until_it_is_revoked(db: PgPool) {
     assert_eq!(till(&tills, &token).get("/who").await.body["branch"], branch);
 
     assert_eq!(owner.delete(&format!("/devices/{id}")).await.status, 204);
-    assert_eq!(owner.delete(&format!("/devices/{id}")).await.status, 204, "twice is the same as once");
-    till(&tills, &token).get("/who").await.refused(401, "unauthorized");
+    assert_eq!(
+        owner.delete(&format!("/devices/{id}")).await.status,
+        204,
+        "twice is the same as once"
+    );
+    till(&tills, &token)
+        .get("/who")
+        .await
+        .refused(401, "unauthorized");
     assert_eq!(till(&tills, &other).get("/who").await.status, 200);
     let listed = owner.get(&format!("/branches/{branch}/devices")).await.body;
-    assert_eq!((&listed[0]["revoked"], &listed[1]["revoked"]), (&json!(true), &json!(false)));
+    assert_eq!(
+        (&listed[0]["revoked"], &listed[1]["revoked"]),
+        (&json!(true), &json!(false))
+    );
     assert_eq!(owner.get("/branches").await.body[0]["devices"], 1);
 }
 
@@ -83,7 +106,10 @@ async fn a_till_of_a_stopped_account_still_gets_in(db: PgPool) {
     let server = Server::new(db.clone());
     let owner = server.owner("03 000 001").await;
     let (_, token) = owner.enrol(&owner.first_branch().await).await;
-    sqlx::query("update accounts set active = false").execute(&db).await.unwrap();
+    sqlx::query("update accounts set active = false")
+        .execute(&db)
+        .await
+        .unwrap();
     let tills = who_is_calling(Server::new(db));
     assert_eq!(till(&tills, &token).get("/who").await.status, 200);
 }
@@ -102,6 +128,12 @@ async fn a_manager_handles_the_tills_of_given_branches_only(db: PgPool) {
     assert_eq!(manager.delete(&format!("/devices/{own_till}")).await.status, 204);
     let path = format!("/branches/{other}/devices");
     manager.get(&path).await.refused(403, "forbidden");
-    manager.post(&path, json!({ "name": "x" })).await.refused(403, "forbidden");
-    manager.delete(&format!("/devices/{foreign_till}")).await.refused(403, "forbidden");
+    manager
+        .post(&path, json!({ "name": "x" }))
+        .await
+        .refused(403, "forbidden");
+    manager
+        .delete(&format!("/devices/{foreign_till}"))
+        .await
+        .refused(403, "forbidden");
 }

@@ -23,8 +23,13 @@ struct Aimed {
 const OPEN: &[(&str, &str)] = &[("POST", "/signup"), ("POST", "/login")];
 
 /// Routes that take no id at all: they can only ever speak about the caller.
-const NO_IDS: &[(&str, &str)] =
-    &[("POST", "/logout"), ("GET", "/me"), ("POST", "/me/password"), ("GET", "/branches"), ("GET", "/users")];
+const NO_IDS: &[(&str, &str)] = &[
+    ("POST", "/logout"),
+    ("GET", "/me"),
+    ("POST", "/me/password"),
+    ("GET", "/branches"),
+    ("GET", "/users"),
+];
 
 const AIMED: &[Aimed] = &[
     Aimed {
@@ -39,7 +44,10 @@ const AIMED: &[Aimed] = &[
         route: ("PATCH", "/branches/{id}"),
         call: |t| (format!("/branches/{}", t.branch), json!({ "name": "x" })),
     },
-    Aimed { route: ("POST", "/users"), call: |t| ("/users".into(), cashier(&[&t.branch])) },
+    Aimed {
+        route: ("POST", "/users"),
+        call: |t| ("/users".into(), cashier(&[&t.branch])),
+    },
     Aimed {
         route: ("PATCH", "/users/{id}"),
         call: |t| (format!("/users/{}", t.user), json!({ "active": false })),
@@ -52,20 +60,35 @@ const AIMED: &[Aimed] = &[
         route: ("POST", "/branches/{id}/devices"),
         call: |t| (format!("/branches/{}/devices", t.branch), json!({ "name": "x" })),
     },
-    Aimed { route: ("DELETE", "/devices/{id}"), call: |t| (format!("/devices/{}", t.device), Value::Null) },
+    Aimed {
+        route: ("DELETE", "/devices/{id}"),
+        call: |t| (format!("/devices/{}", t.device), Value::Null),
+    },
 ];
 
 #[test]
 fn every_route_is_in_a_table() {
     let aimed: Vec<_> = AIMED.iter().map(|a| a.route).collect();
     let tables: BTreeSet<_> = [OPEN, NO_IDS, &aimed].concat().into_iter().collect();
-    let real: BTreeSet<_> = routes().list().iter().map(|r| (r.method.as_str(), r.path)).collect();
+    let routes = routes();
+    let real: BTreeSet<_> = routes
+        .list()
+        .iter()
+        .map(|r| (r.method.as_str(), r.path))
+        .collect();
     assert_eq!(real, tables);
 
-    let open: BTreeSet<_> =
-        routes().list().iter().filter(|r| r.auth == Auth::Open).map(|r| (r.method.as_str(), r.path)).collect();
-    assert_eq!(open, OPEN.iter().copied().collect(), "a route without sign-in is a decision, written here");
-    assert!(NO_IDS.iter().all(|(_, path)| !path.contains('{')), "a path with an id belongs in AIMED");
+    let open = routes.list().iter().filter(|r| r.auth == Auth::Open);
+    let open: BTreeSet<_> = open.map(|r| (r.method.as_str(), r.path)).collect();
+    assert_eq!(
+        open,
+        OPEN.iter().copied().collect(),
+        "a route without sign-in is a decision, written here"
+    );
+    assert!(
+        NO_IDS.iter().all(|(_, path)| !path.contains('{')),
+        "a path with an id belongs in AIMED"
+    );
 }
 
 #[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
@@ -73,12 +96,18 @@ async fn without_a_session_every_route_answers_401(db: PgPool) {
     let server = Server::new(db);
     let guests = [
         server.guest(),
-        server.guest().with_header("cookie", "mahalli_session=made-up").with_header("authorization", "Bearer x"),
+        server
+            .guest()
+            .with_header("cookie", "mahalli_session=made-up")
+            .with_header("authorization", "Bearer x"),
     ];
     for route in routes().list().iter().filter(|r| r.auth != Auth::Open) {
         let path = route.path.replace("{id}", "00000000-0000-4000-8000-000000000000");
         for guest in &guests {
-            guest.call(route.method.as_str(), &path, &json!({})).await.refused(401, "unauthorized");
+            guest
+                .call(route.method.as_str(), &path, &json!({}))
+                .await
+                .refused(401, "unauthorized");
         }
     }
 }
@@ -94,8 +123,15 @@ async fn an_id_of_another_account_is_not_found(db: PgPool) {
         branch,
     };
     let everything = async || {
-        let devices = victim.get(&format!("/branches/{}/devices", theirs.branch)).await.body;
-        [victim.get("/me").await.body, victim.get("/users").await.body, devices]
+        let devices = victim
+            .get(&format!("/branches/{}/devices", theirs.branch))
+            .await
+            .body;
+        [
+            victim.get("/me").await.body,
+            victim.get("/users").await.body,
+            devices,
+        ]
     };
     let before = everything().await;
 
@@ -103,10 +139,17 @@ async fn an_id_of_another_account_is_not_found(db: PgPool) {
     for aimed in AIMED {
         let (path, body) = (aimed.call)(&theirs);
         let reply = stranger.call(aimed.route.0, &path, &body).await;
-        assert_eq!((reply.status, &reply.body["error"]["code"]), (404, &json!("not_found")), "{:?}", aimed.route);
+        assert_eq!(
+            (reply.status, &reply.body["error"]["code"]),
+            (404, &json!("not_found")),
+            "{:?}",
+            aimed.route
+        );
     }
     assert_eq!(everything().await, before);
     let own = stranger.get("/users").await.id_at("/0/id");
-    let reply = stranger.patch(&format!("/users/{own}"), json!({ "branchIds": [theirs.branch] })).await;
+    let reply = stranger
+        .patch(&format!("/users/{own}"), json!({ "branchIds": [theirs.branch] }))
+        .await;
     reply.refused(404, "not_found");
 }

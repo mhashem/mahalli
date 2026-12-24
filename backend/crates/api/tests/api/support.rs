@@ -27,22 +27,38 @@ impl Server {
     pub fn new(db: PgPool) -> Self {
         let now = Arc::new(Mutex::new(START));
         let state = Self::state(&db, &now);
-        Self { router: mahalli_api::app(state), now, db }
+        Self {
+            router: mahalli_api::app(state),
+            now,
+            db,
+        }
     }
 
     fn state(db: &PgPool, now: &Arc<Mutex<OffsetDateTime>>) -> AppState {
         let now = now.clone();
-        AppState { db: db.clone(), clock: Clock::new(move || *now.lock().unwrap()), behind_proxy: false }
+        AppState {
+            db: db.clone(),
+            clock: Clock::new(move || *now.lock().unwrap()),
+            behind_proxy: false,
+        }
     }
 
     /// The same server with its own routes, to test an extractor alone.
     pub fn with_router(self, build: impl FnOnce(AppState) -> Router) -> Self {
         let state = Self::state(&self.db, &self.now);
-        Self { router: build(state), ..self }
+        Self {
+            router: build(state),
+            ..self
+        }
     }
 
     pub fn behind_proxy(self) -> Self {
-        self.with_router(|state| mahalli_api::app(AppState { behind_proxy: true, ..state }))
+        self.with_router(|state| {
+            mahalli_api::app(AppState {
+                behind_proxy: true,
+                ..state
+            })
+        })
     }
 
     pub fn pass(&self, time: Duration) {
@@ -55,7 +71,11 @@ impl Server {
     }
 
     pub fn guest(&self) -> Client<'_> {
-        Client { server: self, headers: vec![("x-mahalli", "1".into())], address: Ipv4Addr::LOCALHOST.into() }
+        Client {
+            server: self,
+            headers: vec![("x-mahalli", "1".into())],
+            address: Ipv4Addr::LOCALHOST.into(),
+        }
     }
 
     /// Opens an account and stays signed in as its owner.
@@ -119,7 +139,7 @@ impl Client<'_> {
         self
     }
 
-    pub fn from_address(mut self, address: &str) -> Self {
+    pub fn at_address(mut self, address: &str) -> Self {
         self.address = address.parse().unwrap();
         self
     }
@@ -141,7 +161,8 @@ impl Client<'_> {
     }
 
     pub async fn login(&self, phone: &str, password: &str) -> Reply {
-        self.post("/login", json!({ "phone": phone, "password": password })).await
+        self.post("/login", json!({ "phone": phone, "password": password }))
+            .await
     }
 
     pub async fn call(&self, method: &str, path: &str, body: &Value) -> Reply {
@@ -161,8 +182,16 @@ impl Client<'_> {
         let response = self.server.router.clone().oneshot(request).await.unwrap();
         let (parts, body) = response.into_parts();
         let bytes = to_bytes(body, usize::MAX).await.unwrap();
-        let body = if bytes.is_empty() { Value::Null } else { serde_json::from_slice(&bytes).unwrap() };
-        Reply { status: parts.status.as_u16(), headers: parts.headers, body }
+        let body = if bytes.is_empty() {
+            Value::Null
+        } else {
+            serde_json::from_slice(&bytes).unwrap()
+        };
+        Reply {
+            status: parts.status.as_u16(),
+            headers: parts.headers,
+            body,
+        }
     }
 
     /// The id of the first branch this user sees.
@@ -179,7 +208,12 @@ impl Client<'_> {
 
     /// Enrols a till and gives back its id and token.
     pub async fn enrol(&self, branch: &str) -> (String, String) {
-        let reply = self.post(&format!("/branches/{branch}/devices"), json!({ "name": "الكاسة" })).await;
+        let reply = self
+            .post(
+                &format!("/branches/{branch}/devices"),
+                json!({ "name": "الكاسة" }),
+            )
+            .await;
         assert_eq!(reply.status, 201, "{}", reply.body);
         (reply.id_at("/device/id"), reply.id_at("/token"))
     }
@@ -194,13 +228,26 @@ pub struct Reply {
 
 impl Reply {
     pub fn id_at(&self, pointer: &str) -> String {
-        self.body.pointer(pointer).and_then(Value::as_str).unwrap().to_owned()
+        self.body
+            .pointer(pointer)
+            .and_then(Value::as_str)
+            .unwrap()
+            .to_owned()
     }
 
     /// Fails unless this is the refusal named by `code`, in the shape every error has.
     #[track_caller]
     pub fn refused(&self, status: u16, code: &str) {
-        assert_eq!((self.status, &self.body["error"]["code"]), (status, &json!(code)), "{}", self.body);
-        assert!(self.body["error"]["message"].as_str().is_some_and(|m| !m.is_empty()));
+        assert_eq!(
+            (self.status, &self.body["error"]["code"]),
+            (status, &json!(code)),
+            "{}",
+            self.body
+        );
+        assert!(
+            self.body["error"]["message"]
+                .as_str()
+                .is_some_and(|m| !m.is_empty())
+        );
     }
 }

@@ -36,7 +36,10 @@ async fn the_database_refuses_what_the_rules_forbid(db: PgPool) {
         ),
         ("users_phone_check", "update users set phone = '03000001'"),
         ("users_role_check", "update users set role = 'admin'"),
-        ("users_portal_needs_password", "update users set password_hash = null"),
+        (
+            "users_portal_needs_password",
+            "update users set password_hash = null",
+        ),
         ("users_portal_needs_password", "update users set phone = null"),
         ("users_cashier_has_pin_only", "update users set role = 'cashier'"),
         ("users_pin_check", "update users set pin_salt = sha256('s')"),
@@ -57,7 +60,10 @@ async fn the_database_refuses_what_the_rules_forbid(db: PgPool) {
             "insert into sessions (token_hash, user_id, expires_at) values
              ('raw token', '00000000-0000-0000-0000-0000000000c1', now())",
         ),
-        ("devices_token_hash_check", "update devices set token_hash = 'raw token'"),
+        (
+            "devices_token_hash_check",
+            "update devices set token_hash = 'raw token'",
+        ),
         (
             "devices_branch_id_number_key",
             "insert into devices (branch_id, name, number, token_hash) values
