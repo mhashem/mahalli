@@ -270,6 +270,10 @@ async fn a_report_says_what_the_events_add_up_to(db: PgPool) {
         person.name.as_deref()
     };
     assert_eq!(people.map(name), [Some("owner"), Some("rana"), None, None]);
+    let invoices = reports::invoices(&world.db, &world.actor, None, days, None, 100)
+        .await
+        .unwrap();
+    assert!(invoices.iter().all(|x| x.by.name.as_deref() == name(x.by.id)));
 }
 
 #[sqlx::test]

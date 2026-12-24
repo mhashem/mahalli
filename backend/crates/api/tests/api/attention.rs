@@ -162,6 +162,13 @@ async fn a_drawer_that_was_short_is_named_for_7_days(db: PgPool) {
     let owner = server.owner("03 000 001").await;
     let id = owner.first_branch().await;
     let sami = owner.get("/me").await.id_at("/user/id");
+    // Someone of another account, whose name is not ours to show
+    let stranger = server
+        .owner("03 000 002")
+        .await
+        .get("/me")
+        .await
+        .id_at("/user/id");
     let mut till = Till::enrol(&server, &owner, &id).await;
     let short = |at: i64, by: Value, u: i64, l: i64| {
         json!({ "kind": "short_drawer", "branchId": id, "branchName": "الفرع الأول", "at": at, "by": by,
@@ -174,13 +181,13 @@ async fn a_drawer_that_was_short_is_named_for_7_days(db: PgPool) {
     let start = server.now_ms();
     server.pass(DAY);
     let mut second = closed(&server, 5000, 1_900_000);
-    second["by"] = json!(NOBODY);
+    second["by"] = json!(stranger);
     let good = [closed(&server, 5000, 1_900_000), closed(&server, 5100, 1_900_000)];
     till.sync(&[&[second], &good[..]].concat()).await;
     let first = short(start, json!({ "id": sami, "name": "سامي" }), -500, 0);
     let second = short(
         server.now_ms(),
-        json!({ "id": NOBODY, "name": null }),
+        json!({ "id": stranger, "name": null }),
         500,
         -100_000,
     );

@@ -165,26 +165,33 @@ async fn low_stock(conn: &mut PgConnection, branches: &[Uuid]) -> Result<Alert<L
     read(conn, query.bind(branches).bind(NAMED)).await
 }
 
-/// `settled` is the last move after which the customer owed nothing.
+/// `settled` is the last move after which the customer owed nothing. It takes all their moves to find, so it comes
+/// after the quick look at the last payment, which leaves few customers.
 async fn debts(
     conn: &mut PgConnection,
     branches: &[Uuid],
     unpaid_since: OffsetDateTime,
 ) -> Result<Alert<Debt>> {
     let query = sqlx::query_as(
-        "select count(*) over () as total, b.id as branch_id, b.name as branch_name, c.id, c.name, c.balance, m.since
+        "select count(*) over () as total, b.id as branch_id, b.name as branch_name, c.id, c.name, c.balance,
+           greatest(paid.at, owes.at) as since
          from branches b join customers c on c.branch_id = b.id
+           left join lateral (
+             select at from customer_moves where branch_id = b.id and customer_id = c.id and amount < 0
+             order by seq desc limit 1
+           ) paid on true
            cross join lateral (
-             select greatest(max(at) filter (where amount < 0), min(at) filter (where seq > settled)) as since
+             select min(at) as at
              from (
-               select at, amount, seq, coalesce(max(seq) filter (where balance <= 0) over (), 0) as settled
+               select at, seq, max(seq) filter (where balance <= 0) over () as settled
                from (
-                 select at, amount, seq, sum(amount) over (order by seq) as balance
+                 select at, seq, sum(amount) over (order by seq) as balance
                  from customer_moves where branch_id = b.id and customer_id = c.id
                ) each_move
              ) with_settled
-           ) m
-         where b.id = any($1) and c.balance > 0 and m.since <= $3
+             where seq > coalesce(settled, 0)
+           ) owes
+         where b.id = any($1) and c.balance > 0 and (paid.at is null or paid.at <= $3) and owes.at <= $3
          order by c.balance desc, b.id, c.seq limit $2",
     );
     read(conn, query.bind(branches).bind(NAMED).bind(unpaid_since)).await
