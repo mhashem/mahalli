@@ -1,0 +1,108 @@
+.mh-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: var(--space-3);
+}
+.mh-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  min-height: 124px;
+  padding: 14px;
+  border-radius: var(--radius-tile);
+  background: var(--surface);
+  text-align: start;
+}
+.mh-tile--bakery {
+  background: var(--cat-bakery);
+}
+.mh-tile--dairy {
+  background: var(--cat-dairy);
+}
+.mh-tile--drinks {
+  background: var(--cat-drinks);
+}
+.mh-tile--food {
+  background: var(--cat-food);
+}
+.mh-tile--clean {
+  background: var(--cat-clean);
+}
+.mh-tile__name {
+  padding-inline-end: 26px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.mh-tile__foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 6px;
+}
+.mh-tile__price {
+  font-size: 18px;
+  font-weight: 700;
+}
+.mh-tile__left {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-soft);
+}
+.mh-tile__left--low {
+  color: var(--danger);
+}
+.mh-tile__qty {
+  position: absolute;
+  top: 10px;
+  inset-inline-end: 10px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 7px;
+  border-radius: 14px;
+  background: var(--action);
+  color: var(--on-ink);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 28px;
+  text-align: center;
+}
+
+.mh-line {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-button);
+  background: var(--surface-sunken);
+}
+.mh-line__text {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.mh-line__text .mh-meta {
+  display: block;
+  font-weight: 400;
+}
+.mh-line__qty {
+  min-width: 24px;
+  font-size: 18px;
+  font-weight: 600;
+  text-align: center;
+}
+.mh-step {
+  flex: none;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  padding: 0;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  font-size: 22px;
+}

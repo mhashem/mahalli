@@ -119,7 +119,7 @@
   --radius-card: 18px;
   --radius-pill: 22px;
   --radius-sheet: 28px;
-  --touch-min: 44px;
+  --touch-min: 48px; /* the design says 44 or more; issue 8 asks for 48 */
   --control: 52px;
   --main-button: 68px;
   --nav-rail: 108px;

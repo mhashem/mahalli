@@ -1,0 +1,24 @@
+:is(.mh-btn, .mh-key, .mh-pad__key, .mh-chip, .mh-tile, .mh-step, .mh-person):enabled {
+  transition: transform 0.08s ease-out;
+}
+:is(.mh-btn, .mh-key, .mh-pad__key, .mh-chip, .mh-tile, .mh-step, .mh-person):enabled:not(
+    [aria-disabled]
+  ):active {
+  transform: scale(0.97);
+}
+.mh-switch i::after {
+  transition: margin 0.12s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mh *,
+  .mh *::after,
+  .mh ::backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
+  :is(.mh-btn, .mh-key, .mh-pad__key, .mh-chip, .mh-tile, .mh-step, .mh-person):enabled:not(
+      [aria-disabled]
+    ):active {
+    transform: none;
+  }
+}

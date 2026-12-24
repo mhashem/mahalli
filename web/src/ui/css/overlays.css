@@ -1,0 +1,117 @@
+.mh-modal {
+  border: 0;
+  padding: 0;
+  max-width: none;
+  max-height: none;
+  background: var(--surface);
+  color: var(--text);
+  overflow: hidden;
+}
+.mh-modal::backdrop {
+  background: rgb(20 32 43 / 55%);
+}
+.mh-modal__body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-height: inherit;
+  padding: 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.mh-modal__body:focus-visible {
+  outline-offset: -3px;
+}
+.mh-modal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.mh-sheet {
+  inset: auto 0 0;
+  width: 100%;
+  max-height: calc(100dvh - 40px);
+  margin: 0;
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  animation: mh-rise 0.22s ease-out;
+}
+.mh-sheet .mh-modal__body {
+  padding-bottom: calc(20px + env(safe-area-inset-bottom));
+}
+/* where the invoice is on a tablet: at the left, full height */
+@media (min-width: 820px) {
+  .mh-sheet {
+    inset-block: 0;
+    inset-inline: auto 0;
+    width: var(--cart-panel);
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    border-start-start-radius: var(--radius-sheet);
+    border-end-start-radius: var(--radius-sheet);
+    animation-name: mh-slide;
+  }
+  .mh-sheet .mh-modal__body {
+    height: 100%;
+  }
+}
+.mh-dialog {
+  width: min(440px, calc(100vw - 28px));
+  max-height: calc(100dvh - 40px);
+  margin: auto;
+  border-radius: var(--radius-sheet);
+  animation: mh-appear 0.16s ease-out;
+}
+@keyframes mh-rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes mh-slide {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes mh-appear {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+.mh-toast {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: fit-content;
+  padding: 12px 20px;
+  border-radius: var(--radius-button);
+  background: var(--ink);
+  color: var(--on-ink);
+  font-weight: 500;
+}
+.mh-toast button {
+  --focus: var(--sun);
+  flex: none;
+  min-height: var(--touch-min);
+  padding: 0 16px;
+  border-radius: 10px;
+  background: var(--sun);
+  color: var(--on-sun);
+  font-size: 15px;
+  font-weight: 700;
+}
+.mh-toasts {
+  position: fixed;
+  z-index: 10;
+  inset-inline: 16px;
+  top: calc(78px + env(safe-area-inset-top));
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.mh-toasts > * {
+  pointer-events: auto;
+  animation: mh-appear 0.16s ease-out;
+}

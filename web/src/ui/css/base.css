@@ -1,0 +1,107 @@
+.mh {
+  --focus: var(--action);
+  margin: 0;
+  background: var(--ground);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.45;
+  -webkit-text-size-adjust: 100%;
+}
+:where(.mh, .mh *, .mh *::before, .mh *::after) {
+  box-sizing: border-box;
+}
+:where(.mh) :where(h1, h2, h3, p, dl, dd, fieldset) {
+  margin: 0;
+}
+:where(.mh) :where(fieldset) {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+:where(.mh) :where(button, input) {
+  font: inherit;
+  color: inherit;
+}
+:where(.mh) button {
+  border: 0;
+  cursor: pointer;
+  /* a fast second tap is a second tap, not a zoom */
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+:where(.mh) button:disabled {
+  cursor: default;
+}
+:where(.mh) a {
+  color: var(--action);
+}
+.mh :focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.mh-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.mh-money {
+  white-space: nowrap;
+}
+
+/* The type scale of design/tokens.json */
+.mh-amount-hero {
+  font-size: 58px;
+  line-height: 64px;
+  font-weight: 700;
+}
+.mh-amount {
+  font-size: 40px;
+  line-height: 46px;
+  font-weight: 700;
+}
+.mh-amount-kpi {
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 700;
+}
+.mh-question {
+  font-size: clamp(34px, 5vw, 52px);
+  line-height: 1.25;
+  font-weight: 700;
+}
+.mh-title {
+  font-size: 21px;
+  line-height: 30px;
+  font-weight: 700;
+}
+.mh-section {
+  font-size: 20px;
+  line-height: 29px;
+  font-weight: 700;
+}
+.mh-meta {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+.mh-danger {
+  color: var(--danger);
+}
+
+.mh-icon {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.mh-logo {
+  display: block;
+  flex: none;
+}

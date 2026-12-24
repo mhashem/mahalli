@@ -1,0 +1,93 @@
+.mh-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.mh-field label {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-soft);
+}
+.mh-input {
+  width: 100%;
+  min-width: 0;
+  height: var(--control);
+  padding: 0 14px;
+  border: 1.5px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  font-size: 17px;
+  font-weight: 600;
+}
+/* a phone number and a password start on the left; the box still lines up with the Arabic ones */
+.mh-input:is([type='tel'], [type='password']) {
+  direction: ltr;
+  text-align: right;
+}
+.mh-input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.mh-input:disabled {
+  background: var(--surface-sunken);
+  color: var(--disabled);
+}
+.mh-input--big {
+  height: 60px;
+  padding: 0 16px;
+  border-radius: var(--radius-button);
+  font-size: 24px;
+}
+.mh-field__note {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+.mh-field__note--error {
+  font-weight: 500;
+  color: var(--danger);
+}
+.mh-search {
+  padding: 0 16px;
+  border-radius: var(--radius-button);
+  font-size: 16px;
+  font-weight: 400;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.mh-search::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.mh-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--control);
+  padding: 0;
+  background: none;
+  text-align: start;
+}
+.mh-switch i {
+  flex: none;
+  width: 54px;
+  height: 32px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--control-border);
+}
+.mh-switch i::after {
+  content: '';
+  display: block;
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background: var(--surface);
+}
+.mh-switch[aria-checked='true'] i {
+  background: var(--ok);
+}
+.mh-switch[aria-checked='true'] i::after {
+  margin-inline-start: 22px;
+}
