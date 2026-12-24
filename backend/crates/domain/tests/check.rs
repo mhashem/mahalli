@@ -238,6 +238,28 @@ fn refuses_text_over_its_limit() {
     );
 }
 
+/// Each text of an item and of a sale, so that a field left out of the limits shows.
+#[test]
+fn refuses_too_long_a_text_in_each_field_of_an_item_and_a_sale() {
+    let info = json!({"id": "i", "name": "", "cat": "food", "price": 1, "cost": 1, "min": 1, "barcode": ""});
+    let item = event(json!({"type": "itemSaved", "item": info}));
+    let sale = with(sale(), json!({"customerId": "c1"}));
+    for (good, path, field) in [
+        (&item, "/item/id", "id"),
+        (&item, "/item/name", "name"),
+        (&item, "/item/barcode", "barcode"),
+        (&sale, "/saleId", "saleId"),
+        (&sale, "/customerId", "customerId"),
+        (&sale, "/lines/1/itemId", "itemId"),
+        (&sale, "/lines/1/name", "name"),
+    ] {
+        assert_taken(good);
+        let mut bad = good.clone();
+        *bad.pointer_mut(path).unwrap() = json!("x".repeat(check::MAX_NAME + 1));
+        assert_eq!(refused(&bad), Rejection::Text(field), "{path}");
+    }
+}
+
 #[test]
 fn refuses_text_that_the_database_cannot_hold_and_an_empty_id() {
     let spent = event(json!({"type": "spent", "kind": "a\u{0}b", "amount": 1}));
