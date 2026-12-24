@@ -159,6 +159,40 @@ describe('refusals', () => {
     await expect.poll(() => till.view.connection.status).toBe('online');
   });
 
+  it('keeps what is too far ahead in time, sends what comes after it, and sends it when its time is right', async () => {
+    const server = new FakeServer();
+    const disk = newDisk();
+    const till = await newTill(server, { disk });
+    server.down = true;
+    const early = new Set<string>();
+    for (let i = 0; i < 500; i++) early.add((await till.record(saleOf())).id); // a full call
+    await till.undo(); // goes with the next call: the server would refuse it, not knowing the sale
+    const good = await till.record(saleOf());
+    server.ahead = (e) => early.has(e.id);
+    server.bad = (e) => e.type === 'undone' && !server.events().some((x) => x.id === e.eventId);
+    server.down = false;
+    await till.syncNow();
+    expect(ids(server.events())).toEqual([good.id]);
+    expect(till.view.connection).toMatchObject({ status: 'online', pending: 501 });
+    expect(till.view.rejected).toEqual([]);
+    expect(till.view.state.sales).toHaveLength(500);
+    server.ahead = () => false;
+    await till.syncNow();
+    expect(server.events()).toHaveLength(502);
+    expect(till.view.connection.pending).toBe(0);
+    expect(till.view.state.sales).toHaveLength(500);
+  });
+
+  it('goes on trying after a 401 that is not from our server', async () => {
+    const server = new FakeServer();
+    const till = await newTill(server);
+    server.replies.push({ status: 401, body: 'a proxy' });
+    await till.syncNow();
+    expect(till.view.connection.status).toBe('offline');
+    await till.syncNow();
+    expect(till.view.connection.status).toBe('online');
+  });
+
   it('takes a page that is not ours for no network', async () => {
     const server = new FakeServer();
     const till = await newTill(server);

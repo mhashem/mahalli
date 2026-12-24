@@ -30,4 +30,8 @@ export class ApiError extends Error {
     this.code = code;
     this.retryAfter = retryAfter;
   }
+  /** Our server does not know this token. A 401 from anything in between must not stop the sync for good. */
+  get isRefusal(): boolean {
+    return this.status === 401 && this.code === 'unauthorized';
+  }
 }

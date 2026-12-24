@@ -181,4 +181,22 @@ describe('moving a till', () => {
     expect(till.view.state.shop).toBeNull();
     expect(till.view.device?.branchId).toBe('b2');
   });
+
+  it('misses nothing when an answer from before comes after it left and came back', async () => {
+    const server = new FakeServer();
+    server.enroll('t2', 'b2');
+    const till = await newTill(server);
+    server.add(OPENED);
+    await till.syncNow();
+    server.add({ ...OPENED, id: 'later', type: 'rateSet', rate: 90000 });
+    const slow = server.pause();
+    const syncing = till.syncNow();
+    await slow.arrived;
+    await till.enroll(other);
+    await till.enroll({ ...other, branchId: 'b1', token: 't1' });
+    slow.goOn();
+    await syncing;
+    await till.syncNow();
+    expect(till.view.state).toMatchObject({ shop: 'محل', rate: 90000 });
+  });
 });

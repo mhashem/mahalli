@@ -29,10 +29,11 @@ Pins and passwords never come back. Phones are stored as E.164 (`+961...`) and a
 
 | Method and path | Auth | Body -> answer |
 | --- | --- | --- |
-| POST /sync | device | `{events:[ShopEvent], after:seq, pending, version}` -> `{accepted:[id], rejected:[{id, reason}], events:[{seq, event}], more, people:[TillUser], branch:{name}, subscription:{status}}` |
+| POST /sync | device | `{events:[ShopEvent], after:seq, pending, version}` -> `{accepted:[id], rejected:[{id, reason}], retry:[id], events:[{seq, event}], more, people:[TillUser], branch:{name}, subscription:{status}}` |
 
 - At most 500 events up and 1000 down per call; `more` says to call again.
 - An event id seen before counts as accepted and changes nothing. A rejected event is one the server can never take (bad shape, unknown type, amounts that do not add up); the till keeps it aside and goes on.
+- `retry` names events refused only for now, because their `at` is too far ahead of the server's clock. They stay in the till's queue, count as `pending` and are sent again with every sync; what comes after them is not held up. An `undone` whose event is in `retry` belongs there too.
 - `events` holds everything after `after`, the caller's own included.
 - `TillUser = {id, name, role, pinSalt, pinHash}` for the active users of the branch. `pinSalt` (16 random bytes) and `pinHash` (32 bytes) are standard base64 with padding; the hash is PBKDF2-HMAC-SHA256 of the PIN's ASCII digits with 210,000 rounds. To check an implementation: PIN `1234` with salt `AAECAwQFBgcICQoLDA0ODw==` gives `lC7thYbwSqjMSxRTfrArtgG2cXSbb5XAei0iYfg+dac=`.
 - `pending` is how many events still wait on the till after the ones in this call. `version` is the app's version, a string.

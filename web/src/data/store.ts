@@ -43,12 +43,16 @@ export interface Batch {
   device: Device;
   after: number;
   events: ShopEvent[];
-  /** How many still wait after these. */
+  /** How many the server lacks after these. */
   pending: number;
+  /** How many of those can go in the next call of this round. */
+  left: number;
 }
 export interface Answer {
   accepted: string[];
   rejected: { id: string; reason: string }[];
+  /** Refused for now, because their time is too far ahead: they stay in the outbox. */
+  retry?: string[];
   events: Stored[];
   more: boolean;
   people: User[];
@@ -155,15 +159,25 @@ export class TillStore {
     return typeof seq === 'number' && seq > ((await read(tx, 'cursor')) ?? 0) - keep;
   }
 
-  /** What to send next, the oldest first. Null when this browser is not a till. */
-  batch(limit: number): Promise<Batch | null> {
+  /**
+   * What to send next, the oldest first. Null when this browser is not a till. `held` are the ids the server
+   * put off in this round: they must not stop what comes after them, except the taking back of one of them.
+   */
+  batch(limit: number, held: ReadonlySet<string> = new Set()): Promise<Batch | null> {
     return this.db.run(['meta', 'outbox'], 'readonly', async (tx) => {
       const device = await read(tx, 'device');
       if (!device) return null;
       const unsent = (await all<Own>(tx, 'outbox')).filter((x) => !x.accepted).map((x) => x.event);
-      const events = fitting(unsent, limit);
+      const free = unsent.filter((e) => !held.has(e.type === 'undone' ? e.eventId : e.id) && !held.has(e.id));
+      const events = fitting(free, limit);
       const after = (await read(tx, 'cursor')) ?? 0;
-      return { device, after, events, pending: unsent.length - events.length };
+      return {
+        device,
+        after,
+        events,
+        pending: unsent.length - events.length,
+        left: free.length - events.length,
+      };
     });
   }
 
@@ -175,6 +189,7 @@ export class TillStore {
     return this.db.run(['meta', 'log', 'outbox', 'aside'], 'readwrite', async (tx) => {
       if ((await read(tx, 'device'))?.branchId !== batch.device.branchId) return;
       const cursor = (await read(tx, 'cursor')) ?? 0;
+      if (batch.after > cursor) return; // the till left the branch and came back meanwhile: this would leave a gap
       const fresh = answer.events.filter((x) => x.seq > cursor);
       for (const x of fresh) tx.objectStore('log').put(x);
       await this.settle(tx, answer);

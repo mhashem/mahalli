@@ -96,7 +96,7 @@ export class Syncer {
   }
 
   private failed(e: unknown): number | null {
-    if (e instanceof ApiError && e.status === 401) {
+    if (e instanceof ApiError && e.isRefusal) {
       this.failures = 0;
       this.stopped = true;
       this.parts.onStatus('refused');

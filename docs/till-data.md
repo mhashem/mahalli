@@ -44,6 +44,7 @@ IndexedDB `mahalli`: `log` (the server's events by `seq`), `outbox` (own events 
 
 - **One transaction for each step.** IndexedDB makes overlapping transactions wait, across tabs too. So numbers are given once, and an own event moves from `outbox` to `log` in one step: it always counts exactly once.
 - **Accepted is not arrived.** An accepted event stays in `outbox`, marked, until it comes down in its place. It is not sent again.
+- **Too early is not refused.** What the server puts in `retry` stays in `outbox` and is passed over for the rest of that sync, so it holds up nothing but its own `undone`.
 - **One tab syncs at a time** (Web Lock). Where there are no locks an event may be sent twice; the server's ids make that harmless.
 - **The disk is the truth.** After a write a tab tells the others through a `BroadcastChannel`, and they read what is new (`book.ts`). A sale made while such a read runs is kept, by its `n`.
 - **Waiting.** After a failure: 1 s, doubled up to 60 s, half of it by chance, and fewer events each time so that a slow line gets through. At once on `online` and when the page is shown.

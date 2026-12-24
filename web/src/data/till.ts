@@ -209,17 +209,20 @@ export class Till {
   }
 
   private async sync(limit: number, signal: AbortSignal): Promise<void> {
+    const held = new Set<string>();
     let more = true;
     while (more) {
-      const batch = await this.store.batch(limit);
+      const batch = await this.store.batch(limit, held);
       if (!batch) return;
       const answer = await this.ask(batch, signal);
       await this.store.take(batch, answer);
       this.tellTabs();
       await this.book.refresh();
       this.publish();
-      const moved = answer.events.length + answer.accepted.length + answer.rejected.length > 0;
-      more = moved && (answer.more || batch.pending > 0);
+      const { accepted, rejected, retry = [], events } = answer;
+      for (const id of retry) held.add(id);
+      const moved = events.length + accepted.length + rejected.length + retry.length > 0;
+      more = moved && (answer.more || batch.left > 0);
     }
   }
 
@@ -234,7 +237,7 @@ export class Till {
         fetch: this.send,
       });
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) this.refusedToken = device.token;
+      if (e instanceof ApiError && e.isRefusal) this.refusedToken = device.token;
       throw e;
     }
   }

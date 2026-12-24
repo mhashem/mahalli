@@ -32,6 +32,8 @@ export class FakeServer {
   /** Answer the next calls with these instead. */
   readonly replies: Reply[] = [];
   bad: (e: ShopEvent) => boolean = () => false;
+  /** Its time is too far ahead for now. */
+  ahead: (e: ShopEvent) => boolean = () => false;
 
   private gate: { arrived: () => void; open: Promise<void> } | null = null;
 
@@ -75,8 +77,13 @@ export class FakeServer {
     const known = new Set(log.map((x) => x.event.id));
     const accepted: string[] = [];
     const rejected: { id: string; reason: string }[] = [];
+    const retry: string[] = [];
     for (const event of body.events) {
       sent.set(event.id, (sent.get(event.id) ?? 0) + 1);
+      if (this.ahead(event) || (event.type === 'undone' && retry.includes(event.eventId))) {
+        retry.push(event.id);
+        continue;
+      }
       if (this.bad(event)) {
         rejected.push({ id: event.id, reason: 'bad' });
         continue;
@@ -89,6 +96,7 @@ export class FakeServer {
     return {
       accepted,
       rejected,
+      retry,
       events: after.slice(0, this.pageDown),
       more: after.length > this.pageDown,
       people: this.people,
