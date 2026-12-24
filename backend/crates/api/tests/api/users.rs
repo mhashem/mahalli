@@ -2,10 +2,10 @@ use futures::future::join;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use crate::support::{PASSWORD, Server, cashier, manager};
+use crate::support::{NEXT, PASSWORD, Server, cashier, manager};
 
 fn owner_body(phone: &str) -> Value {
-    json!({ "name": "شريك", "role": "owner", "phone": phone, "password": PASSWORD, "branchIds": [] })
+    json!({ "name": "شريك", "role": "owner", "phone": phone, "password": *PASSWORD, "branchIds": [] })
 }
 
 #[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
@@ -56,7 +56,7 @@ async fn each_role_needs_its_own_way_in(db: PgPool) {
         without(cashier(&[]), "pin"),
         with(cashier(&[]), "pin", json!("123")),
         with(cashier(&[]), "pin", json!("12a4")),
-        with(cashier(&[]), "password", json!(PASSWORD)),
+        with(cashier(&[]), "password", json!(*PASSWORD)),
     ] {
         owner.post("/users", bad).await.refused(400, "bad_request");
     }
@@ -129,10 +129,10 @@ async fn a_new_role_brings_its_own_needs(db: PgPool) {
         .patch(&ali, json!({ "role": "manager" }))
         .await
         .refused(400, "bad_request");
-    let raise = json!({ "role": "manager", "phone": "03 000 002", "password": PASSWORD });
+    let raise = json!({ "role": "manager", "phone": "03 000 002", "password": *PASSWORD });
     assert_eq!(owner.patch(&ali, raise).await.status, 200);
 
-    let ali_in = server.sign_in("03 000 002", PASSWORD).await;
+    let ali_in = server.sign_in("03 000 002", &PASSWORD).await;
     assert_eq!(
         owner.patch(&ali, json!({ "role": "cashier" })).await.body["role"],
         "cashier"
@@ -140,7 +140,7 @@ async fn a_new_role_brings_its_own_needs(db: PgPool) {
     ali_in.get("/me").await.refused(401, "unauthorized");
     server
         .guest()
-        .login("03 000 002", PASSWORD)
+        .login("03 000 002", &PASSWORD)
         .await
         .refused(401, "unauthorized");
 }
@@ -153,7 +153,7 @@ async fn turning_a_user_off_ends_their_sessions(db: PgPool) {
         "/users/{}",
         owner.create("/users", manager("03 000 002", &[])).await
     );
-    let manager = server.sign_in("03 000 002", PASSWORD).await;
+    let manager = server.sign_in("03 000 002", &PASSWORD).await;
     assert_eq!(manager.get("/me").await.status, 200);
 
     assert_eq!(
@@ -163,12 +163,12 @@ async fn turning_a_user_off_ends_their_sessions(db: PgPool) {
     manager.get("/me").await.refused(401, "unauthorized");
     server
         .guest()
-        .login("03 000 002", PASSWORD)
+        .login("03 000 002", &PASSWORD)
         .await
         .refused(401, "unauthorized");
     owner.patch(&path, json!({ "active": true })).await;
     manager.get("/me").await.refused(401, "unauthorized");
-    server.sign_in("03 000 002", PASSWORD).await;
+    server.sign_in("03 000 002", &PASSWORD).await;
 }
 
 #[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
@@ -179,12 +179,10 @@ async fn a_password_set_by_the_owner_ends_the_sessions_of_the_user(db: PgPool) {
         "/users/{}",
         owner.create("/users", manager("03 000 002", &[])).await
     );
-    let manager = server.sign_in("03 000 002", PASSWORD).await;
-    owner
-        .patch(&path, json!({ "password": "another long password" }))
-        .await;
+    let manager = server.sign_in("03 000 002", &PASSWORD).await;
+    owner.patch(&path, json!({ "password": *NEXT })).await;
     manager.get("/me").await.refused(401, "unauthorized");
-    server.sign_in("03 000 002", "another long password").await;
+    server.sign_in("03 000 002", &NEXT).await;
 }
 
 #[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
@@ -193,7 +191,7 @@ async fn ones_own_password_changes_only_with_the_current_one(db: PgPool) {
     let owner = server.owner("03 000 001").await;
     let own = format!("/users/{}", owner.get("/me").await.id_at("/user/id"));
     owner
-        .patch(&own, json!({ "password": "another long password" }))
+        .patch(&own, json!({ "password": *NEXT }))
         .await
         .refused(400, "bad_request");
     assert_eq!(owner.patch(&own, json!({ "pin": "1234" })).await.status, 200);
@@ -232,7 +230,7 @@ async fn two_owners_leaving_at_once_leave_one_behind(db: PgPool) {
     let server = Server::new(db);
     let first = server.owner("03 000 001").await;
     let partner = first.create("/users", owner_body("03 000 002")).await;
-    let second = server.sign_in("03 000 002", PASSWORD).await;
+    let second = server.sign_in("03 000 002", &PASSWORD).await;
     let own = first.get("/me").await.id_at("/user/id");
     let (own, partner) = (format!("/users/{own}"), format!("/users/{partner}"));
     let off = json!({ "active": false });
@@ -249,7 +247,7 @@ async fn a_manager_cannot_see_or_change_people(db: PgPool) {
     let user = owner
         .create("/users", manager("03 000 002", &[&owner.first_branch().await]))
         .await;
-    let manager = server.sign_in("03 000 002", PASSWORD).await;
+    let manager = server.sign_in("03 000 002", &PASSWORD).await;
     manager.get("/users").await.refused(403, "forbidden");
     manager
         .post("/users", cashier(&[]))

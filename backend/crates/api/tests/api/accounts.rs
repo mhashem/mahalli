@@ -3,7 +3,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use crate::support::{PASSWORD, Server, cashier, manager, signup};
+use crate::support::{NEXT, PASSWORD, Server, WRONG, cashier, manager, signup};
 
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
@@ -122,7 +122,7 @@ async fn login_knows_the_phone_in_every_form(db: PgPool) {
     let server = Server::new(db);
     let me = server.owner("03 123 456").await.get("/me").await.body;
     for typed in ["03 123 456", "+961 3 123456", "009613123456", "٠٣ ١٢٣ ٤٥٦"] {
-        let reply = server.guest().login(typed, PASSWORD).await;
+        let reply = server.guest().login(typed, &PASSWORD).await;
         assert_eq!((reply.status, &reply.body), (200, &me), "{typed}");
         assert_eq!(server.guest().with_cookie(&reply).get("/me").await.status, 200);
     }
@@ -132,13 +132,13 @@ async fn login_knows_the_phone_in_every_form(db: PgPool) {
 async fn login_does_not_say_whether_the_phone_exists(db: PgPool) {
     let server = Server::new(db);
     server.owner("03 000 001").await;
-    let wrong = server.guest().login("03 000 001", "not the password").await;
-    let unknown = server.guest().login("03 000 002", "not the password").await;
+    let wrong = server.guest().login("03 000 001", &WRONG).await;
+    let unknown = server.guest().login("03 000 002", &WRONG).await;
     wrong.refused(401, "unauthorized");
     assert_eq!((wrong.status, wrong.body), (unknown.status, unknown.body));
     server
         .guest()
-        .login("12", PASSWORD)
+        .login("12", &PASSWORD)
         .await
         .refused(400, "bad_request");
 }
@@ -149,10 +149,11 @@ async fn a_cashier_cannot_open_the_portal(db: PgPool) {
     let owner = server.owner("03 000 001").await;
     let mut body = cashier(&[&owner.first_branch().await]);
     body["phone"] = json!("03 000 002");
+    let pin = body["pin"].as_str().unwrap().to_owned();
     owner.create("/users", body).await;
     server
         .guest()
-        .login("03 000 002", "1234")
+        .login("03 000 002", &pin)
         .await
         .refused(401, "unauthorized");
 }
@@ -161,7 +162,7 @@ async fn a_cashier_cannot_open_the_portal(db: PgPool) {
 async fn logout_ends_this_session_only(db: PgPool) {
     let server = Server::new(db);
     let here = server.owner("03 000 001").await;
-    let elsewhere = server.sign_in("03 000 001", PASSWORD).await;
+    let elsewhere = server.sign_in("03 000 001", &PASSWORD).await;
 
     let reply = here.post("/logout", json!({})).await;
     assert_eq!(reply.status, 204);
@@ -203,18 +204,18 @@ async fn the_subscription_runs_from_trial_to_active_to_late(db: PgPool) {
 async fn a_new_password_ends_the_other_sessions(db: PgPool) {
     let server = Server::new(db);
     let here = server.owner("03 000 001").await;
-    let elsewhere = server.sign_in("03 000 001", PASSWORD).await;
+    let elsewhere = server.sign_in("03 000 001", &PASSWORD).await;
 
-    let next = "another long password";
+    let next: &str = &NEXT;
     let reply = here
-        .post("/me/password", json!({ "current": PASSWORD, "next": next }))
+        .post("/me/password", json!({ "current": *PASSWORD, "next": next }))
         .await;
     assert_eq!(reply.status, 204);
     assert_eq!(here.get("/me").await.status, 200);
     elsewhere.get("/me").await.refused(401, "unauthorized");
     server
         .guest()
-        .login("03 000 001", PASSWORD)
+        .login("03 000 001", &PASSWORD)
         .await
         .refused(401, "unauthorized");
     server.sign_in("03 000 001", next).await;
@@ -226,14 +227,14 @@ async fn a_new_password_needs_the_current_one(db: PgPool) {
     let owner = server.owner("03 000 001").await;
     let change = |current: &str, next: &str| json!({ "current": current, "next": next });
     owner
-        .post("/me/password", change("not it at all", "another long one"))
+        .post("/me/password", change(&WRONG, &NEXT))
         .await
         .refused(403, "forbidden");
     owner
-        .post("/me/password", change(PASSWORD, "short"))
+        .post("/me/password", change(&PASSWORD, "short"))
         .await
         .refused(400, "bad_request");
-    server.sign_in("03 000 001", PASSWORD).await;
+    server.sign_in("03 000 001", &PASSWORD).await;
 }
 
 #[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
@@ -248,12 +249,12 @@ async fn a_stopped_account_cannot_sign_in(db: PgPool) {
     owner.get("/me").await.refused(401, "unauthorized");
     server
         .guest()
-        .login("03 000 001", PASSWORD)
+        .login("03 000 001", &PASSWORD)
         .await
         .refused(403, "forbidden");
     server
         .guest()
-        .login("03 000 001", "not the password")
+        .login("03 000 001", &WRONG)
         .await
         .refused(401, "unauthorized");
 }
@@ -267,7 +268,12 @@ async fn me_shows_a_manager_only_the_given_branches(db: PgPool) {
         .await;
     owner.create("/users", manager("03 000 002", &[&given])).await;
 
-    let me = server.sign_in("03 000 002", PASSWORD).await.get("/me").await.body;
+    let me = server
+        .sign_in("03 000 002", &PASSWORD)
+        .await
+        .get("/me")
+        .await
+        .body;
     assert_eq!(me["user"]["role"], "manager");
     assert_eq!(me["branches"].as_array().unwrap().len(), 1);
     assert_eq!(me["branches"][0]["id"], given);

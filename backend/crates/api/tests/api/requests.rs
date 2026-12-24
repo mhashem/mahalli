@@ -21,7 +21,7 @@ async fn a_change_needs_our_header_so_another_site_cannot_send_it(db: PgPool) {
         .await
         .refused(403, "forbidden");
     guest
-        .login("03 000 001", PASSWORD)
+        .login("03 000 001", &PASSWORD)
         .await
         .refused(403, "forbidden");
 }

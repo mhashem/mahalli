@@ -122,7 +122,7 @@ async fn a_manager_handles_the_tills_of_given_branches_only(db: PgPool) {
     let other = owner.create("/branches", branch("فرع تاني")).await;
     let (foreign_till, _) = owner.enrol(&other).await;
     owner.create("/users", manager("03 000 002", &[&given])).await;
-    let manager = server.sign_in("03 000 002", PASSWORD).await;
+    let manager = server.sign_in("03 000 002", &PASSWORD).await;
 
     let (own_till, _) = manager.enrol(&given).await;
     assert_eq!(manager.delete(&format!("/devices/{own_till}")).await.status, 204);

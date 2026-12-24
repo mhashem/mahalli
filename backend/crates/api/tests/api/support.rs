@@ -1,6 +1,6 @@
 //! What every API test starts from: a server with a clock we move by hand, and clients that call it.
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
 use axum::Router;
@@ -14,8 +14,17 @@ use time::OffsetDateTime;
 use time::macros::datetime;
 use tower::ServiceExt;
 
-pub const PASSWORD: &str = "a long enough password";
+/// Made anew for each run, so no password is written in the code.
+pub static PASSWORD: LazyLock<String> = LazyLock::new(made_up);
+pub static WRONG: LazyLock<String> = LazyLock::new(made_up);
+/// What a password is changed to.
+pub static NEXT: LazyLock<String> = LazyLock::new(made_up);
+
 const START: OffsetDateTime = datetime!(2026-01-01 08:00 UTC);
+
+fn made_up() -> String {
+    hex::encode(rand::random::<[u8; 12]>())
+}
 
 pub struct Server {
     router: Router,
@@ -98,7 +107,7 @@ impl Server {
 
 pub fn signup(phone: &str) -> Value {
     json!({
-        "account": "دكان الحي", "name": "سامي", "phone": phone, "password": PASSWORD,
+        "account": "دكان الحي", "name": "سامي", "phone": phone, "password": *PASSWORD,
         "branch": branch("الفرع الأول"),
     })
 }
@@ -108,7 +117,7 @@ pub fn branch(name: &str) -> Value {
 }
 
 pub fn manager(phone: &str, branches: &[&str]) -> Value {
-    json!({ "name": "رنا", "role": "manager", "phone": phone, "password": PASSWORD, "branchIds": branches })
+    json!({ "name": "رنا", "role": "manager", "phone": phone, "password": *PASSWORD, "branchIds": branches })
 }
 
 pub fn cashier(branches: &[&str]) -> Value {

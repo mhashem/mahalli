@@ -137,7 +137,7 @@ async fn a_manager_sees_given_branches_and_cannot_change_them(db: PgPool) {
     let given = owner.first_branch().await;
     owner.create("/branches", branch("فرع تاني")).await;
     owner.create("/users", manager("03 000 002", &[&given])).await;
-    let manager = server.sign_in("03 000 002", PASSWORD).await;
+    let manager = server.sign_in("03 000 002", &PASSWORD).await;
 
     let seen = manager.get("/branches").await.body;
     assert_eq!(seen.as_array().unwrap().len(), 1);
@@ -161,7 +161,7 @@ async fn taking_a_branch_from_a_manager_holds_from_the_next_request(db: PgPool) 
     let user = owner
         .create("/users", manager("03 000 002", &[&first, &second]))
         .await;
-    let manager = server.sign_in("03 000 002", PASSWORD).await;
+    let manager = server.sign_in("03 000 002", &PASSWORD).await;
     let devices = format!("/branches/{second}/devices");
     assert_eq!(manager.get(&devices).await.status, 200);
 

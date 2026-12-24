@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 use serde_json::json;
 use sqlx::PgPool;
 
-use crate::support::{PASSWORD, Server, cashier, manager};
+use crate::support::{PASSWORD, Server, WRONG, cashier, manager};
 
 /// Every row of every table as text, the way someone with a stolen backup reads it.
 async fn whole_database(db: &PgPool) -> String {
@@ -30,7 +30,7 @@ async fn whole_database(db: &PgPool) -> String {
 async fn a_stolen_database_holds_no_password_pin_or_token(db: PgPool) {
     let server = Server::new(db);
     let owner = server.owner("03 000 001").await;
-    let signed_in = server.guest().login("03 000 001", PASSWORD).await;
+    let signed_in = server.guest().login("03 000 001", &PASSWORD).await;
     let cookie = signed_in.headers["set-cookie"].to_str().unwrap();
     let session = cookie.split(['=', ';']).nth(1).unwrap();
     let branch = owner.first_branch().await;
@@ -42,7 +42,7 @@ async fn a_stolen_database_holds_no_password_pin_or_token(db: PgPool) {
 
     let database = whole_database(&server.db).await;
     assert!(database.contains("+9613000001"), "the dump sees the tables");
-    for secret in [PASSWORD, session, &device] {
+    for secret in [PASSWORD.as_str(), session, &device] {
         assert!(secret.len() >= 16);
         // bytea prints as hex, so a token kept as raw bytes would show as itself, and as text hex-encoded
         assert!(!database.contains(secret), "a secret is stored as it is");
@@ -85,7 +85,7 @@ async fn an_unknown_phone_costs_as_much_work_as_a_wrong_password(db: PgPool) {
             let start = Instant::now();
             server
                 .guest()
-                .login(phone, "not the password")
+                .login(phone, &WRONG)
                 .await
                 .refused(401, "unauthorized");
             best = best.min(start.elapsed());
