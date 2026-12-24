@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+use mahalli_domain::access::Denied;
+
 pub type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Debug, thiserror::Error)]
@@ -30,6 +32,15 @@ impl From<sqlx::Error> for Error {
             Some("users_phone_key") => Self::PhoneTaken,
             Some("users_portal_needs_password" | "users_cashier_has_pin_only") => Self::IncompleteUser,
             _ => Self::Database(error),
+        }
+    }
+}
+
+impl From<Denied> for Error {
+    fn from(denied: Denied) -> Self {
+        match denied {
+            Denied::NotFound => Self::NotFound,
+            Denied::Forbidden => Self::Forbidden,
         }
     }
 }

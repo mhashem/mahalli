@@ -1,4 +1,4 @@
-use mahalli_domain::permissions::Role;
+use mahalli_domain::access::Role;
 use serde_json::json;
 use sqlx::{PgConnection, PgExecutor, PgPool};
 use uuid::Uuid;

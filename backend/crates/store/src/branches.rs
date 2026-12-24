@@ -1,3 +1,4 @@
+use mahalli_domain::access::{self, Member, Role};
 use serde_json::{Value, json};
 use sqlx::{PgConnection, PgExecutor, PgPool};
 use time::OffsetDateTime;
@@ -54,7 +55,7 @@ async fn select(db: impl PgExecutor<'_>, actor: &Actor, only: Option<Uuid>) -> R
     )
     .bind(actor.account_id)
     .bind(actor.user_id)
-    .bind(actor.role.reaches_branch(false))
+    .bind(actor.role == Role::Owner)
     .bind(only)
     .fetch_all(db)
     .await?;
@@ -64,20 +65,24 @@ async fn select(db: impl PgExecutor<'_>, actor: &Actor, only: Option<Uuid>) -> R
 /// Stops with `NotFound` for a branch of another account and `Forbidden` for one not given to this user.
 /// Everything that takes a branch id from a request goes through here first.
 pub async fn check_access(db: impl PgExecutor<'_>, actor: &Actor, branch_id: Uuid) -> Result<()> {
-    let given: Option<bool> = sqlx::query_scalar(
-        "select exists (select from user_branches g where g.user_id = $3 and g.branch_id = b.id)
-         from branches b where b.id = $1 and b.account_id = $2",
+    let found: Option<(Uuid, Vec<Uuid>)> = sqlx::query_as(
+        "select b.account_id, array(select g.branch_id from user_branches g where g.user_id = $2)
+         from branches b where b.id = $1",
     )
     .bind(branch_id)
-    .bind(actor.account_id)
     .bind(actor.user_id)
     .fetch_optional(db)
     .await?;
-    match given {
-        None => Err(Error::NotFound),
-        Some(given) if actor.role.reaches_branch(given) => Ok(()),
-        Some(_) => Err(Error::Forbidden),
-    }
+    let (account, given) = found.ok_or(Error::NotFound)?;
+    let member = Member {
+        account: actor.account_id,
+        role: actor.role,
+        branches: given,
+    };
+    Ok(member.may_see(access::Branch {
+        account,
+        id: branch_id,
+    })?)
 }
 
 pub async fn create(

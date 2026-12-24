@@ -3,11 +3,12 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::{HeaderName, StatusCode, header};
 use axum::response::IntoResponse;
-use mahalli_domain::permissions::Role;
+use mahalli_domain::access::Role;
+use mahalli_domain::subscription::{Status, status};
 use mahalli_store::accounts::{self, NewAccount};
 use mahalli_store::attempts::{self, Limit};
 use mahalli_store::credentials::{self, Credentials};
-use mahalli_store::subscriptions::Status;
+use mahalli_store::subscriptions;
 use mahalli_store::{Actor, sessions};
 use serde::{Deserialize, Serialize};
 use time::Duration;
@@ -58,19 +59,27 @@ struct AccountInMe {
 
 #[derive(Serialize)]
 struct Subscription {
-    status: &'static str,
+    status: Status,
     until: i64,
+}
+
+impl Subscription {
+    /// Where it stands at `now` and until when; for a late one, since when.
+    fn at(terms: subscriptions::Subscription, now: i64) -> Self {
+        let trial_ends = millis(terms.trial_ends);
+        let paid_until = terms.paid_until.map(millis);
+        let status = status(trial_ends, paid_until, now);
+        let until = match status {
+            Status::Trial => trial_ends,
+            Status::Active | Status::Late => paid_until.unwrap_or(trial_ends).max(trial_ends),
+        };
+        Self { status, until }
+    }
 }
 
 async fn look_up_me(app: &AppState, actor: &Actor) -> Result<Json<Me>> {
     let profile = accounts::profile(&app.db, actor).await?;
     let branches = mahalli_store::branches::list(&app.db, actor).await?;
-    let (status, until) = profile.subscription.status(app.clock.now());
-    let status = match status {
-        Status::Trial => "trial",
-        Status::Active => "active",
-        Status::Late => "late",
-    };
     Ok(Json(Me {
         user: UserInMe {
             id: actor.user_id,
@@ -82,10 +91,7 @@ async fn look_up_me(app: &AppState, actor: &Actor) -> Result<Json<Me>> {
             name: profile.account_name,
         },
         branches: branches.into_iter().map(Branch::from).collect(),
-        subscription: Subscription {
-            status,
-            until: millis(until),
-        },
+        subscription: Subscription::at(profile.subscription, millis(app.clock.now())),
     }))
 }
 

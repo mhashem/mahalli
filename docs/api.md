@@ -35,6 +35,12 @@ Login limit, over 15 minutes: 5 failures for a phone, then `too_many` even with 
 
 - At most 500 events up and 1000 down per call; `more` says to call again.
 - An event id seen before counts as accepted and changes nothing. A rejected event is one the server can never take (bad shape, unknown type, amounts that do not add up); the till keeps it aside and goes on.
+- What the server refuses, from one event alone (`domain::check`). The till must keep to the same limits when people type, because a refused sale never reaches the reports:
+  - amounts are whole numbers from 0 to 100,000,000 cents or 1,000,000,000,000 lira; a rate is a whole number from 1 to 10,000,000; a count is 0 to 1,000,000, and 1 or more on a sale's line; an invoice number is 1 to 1,000,000,000;
+  - names and kinds have at most 200 characters, ids 1 to 64, barcodes at most 64, and none holds a zero character; an event's `id`, `by` and `eventId` are UUIDs;
+  - a sale has 1 to 500 lines, its total is the lines less the discount (a half cent goes up), cash covers it and the change is exact, a card or a debt has no cash, and a debt has a customer;
+  - `at` is at most 1 day ahead of the server. However old is fine: a till can be offline for long.
+- `reason` is a short English text for logs, such as `total: not the lines less the discount`. It is not for the cashier.
 - `events` holds everything after `after`, the caller's own included.
 - `TillUser = {id, name, role, pinSalt, pinHash}` for the active users of the branch that have a pin. Salt (16 bytes) and hash (32) are lower-case hex.
 - A late subscription never blocks sync.

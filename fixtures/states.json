@@ -1,0 +1,1114 @@
+[
+  {
+    "name": "nothing happened yet",
+    "events": [],
+    "state": {
+      "shop": null,
+      "rate": 0,
+      "options": {
+        "print": false,
+        "cashierDiscount": true,
+        "blindCount": true
+      },
+      "items": [],
+      "customers": [],
+      "sales": [],
+      "spent": [],
+      "suppliers": [],
+      "drawer": {
+        "openU": 0,
+        "openL": 0,
+        "salesU": 0,
+        "salesL": 0,
+        "debts": 0,
+        "out": 0
+      },
+      "shifts": [],
+      "lastNo": 1000
+    }
+  },
+  {
+    "name": "an edit changes the price and never the count",
+    "events": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "at": 1767225600000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "branchOpened",
+        "name": "محل",
+        "rate": 89500,
+        "openU": 10000,
+        "openL": 3000000
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "at": 1767225660000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "itemSaved",
+        "item": {
+          "id": "bread",
+          "name": "خبز",
+          "cat": "food",
+          "price": 75,
+          "cost": 60,
+          "min": 5,
+          "barcode": ""
+        }
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "at": 1767225720000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "stockCounted",
+        "itemId": "bread",
+        "qty": 30
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000004",
+        "at": 1767225780000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "stockReceived",
+        "itemId": "bread",
+        "qty": 12
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000005",
+        "at": 1767225840000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "itemSaved",
+        "item": {
+          "id": "bread",
+          "name": "خبز",
+          "cat": "food",
+          "price": 80,
+          "cost": 60,
+          "min": 5,
+          "barcode": ""
+        }
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000006",
+        "at": 1767225900000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "rateSet",
+        "rate": 90000
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "at": 1767225960000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "optionsSet",
+        "options": {
+          "print": true,
+          "cashierDiscount": false,
+          "blindCount": false
+        }
+      }
+    ],
+    "state": {
+      "shop": "محل",
+      "rate": 90000,
+      "options": {
+        "print": true,
+        "cashierDiscount": false,
+        "blindCount": false
+      },
+      "items": [
+        {
+          "id": "bread",
+          "name": "خبز",
+          "cat": "food",
+          "price": 80,
+          "cost": 60,
+          "min": 5,
+          "barcode": "",
+          "stock": 42
+        }
+      ],
+      "customers": [],
+      "sales": [],
+      "spent": [],
+      "suppliers": [],
+      "drawer": {
+        "openU": 10000,
+        "openL": 3000000,
+        "salesU": 0,
+        "salesL": 0,
+        "debts": 0,
+        "out": 0
+      },
+      "shifts": [],
+      "lastNo": 1000
+    }
+  },
+  {
+    "name": "a sale moves the shelf, below zero if it must, and the drawer",
+    "events": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "at": 1767225600000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "branchOpened",
+        "name": "محل",
+        "rate": 89500,
+        "openU": 10000,
+        "openL": 3000000
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "at": 1767225660000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "itemSaved",
+        "item": {
+          "id": "bread",
+          "name": "خبز",
+          "cat": "food",
+          "price": 75,
+          "cost": 60,
+          "min": 5,
+          "barcode": ""
+        }
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "at": 1767225720000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "itemSaved",
+        "item": {
+          "id": "milk",
+          "name": "لبنة",
+          "cat": "food",
+          "price": 190,
+          "cost": 155,
+          "min": 5,
+          "barcode": ""
+        }
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000004",
+        "at": 1767225780000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "stockCounted",
+        "itemId": "bread",
+        "qty": 1
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000005",
+        "at": 1767225840000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "sold",
+        "saleId": "s1",
+        "no": 1001,
+        "discount": 5,
+        "rate": 89500,
+        "pay": "usd",
+        "customerId": null,
+        "paidU": 2000,
+        "paidL": 0,
+        "backU": 1600,
+        "backL": 69000,
+        "lines": [
+          {
+            "itemId": "bread",
+            "name": "خبز",
+            "qty": 2,
+            "price": 75,
+            "cost": 60
+          },
+          {
+            "itemId": "milk",
+            "name": "لبنة",
+            "qty": 1,
+            "price": 190,
+            "cost": 155
+          }
+        ],
+        "total": 323
+      }
+    ],
+    "state": {
+      "shop": "محل",
+      "rate": 89500,
+      "options": {
+        "print": false,
+        "cashierDiscount": true,
+        "blindCount": true
+      },
+      "items": [
+        {
+          "id": "bread",
+          "name": "خبز",
+          "cat": "food",
+          "price": 75,
+          "cost": 60,
+          "min": 5,
+          "barcode": "",
+          "stock": -1
+        },
+        {
+          "id": "milk",
+          "name": "لبنة",
+          "cat": "food",
+          "price": 190,
+          "cost": 155,
+          "min": 5,
+          "barcode": "",
+          "stock": null
+        }
+      ],
+      "customers": [],
+      "sales": [
+        {
+          "id": "00000000-0000-4000-8000-000000000005",
+          "at": 1767225840000,
+          "by": "00000000-0000-4000-8000-000000000900",
+          "type": "sold",
+          "saleId": "s1",
+          "no": 1001,
+          "discount": 5,
+          "rate": 89500,
+          "pay": "usd",
+          "customerId": null,
+          "paidU": 2000,
+          "paidL": 0,
+          "backU": 1600,
+          "backL": 69000,
+          "lines": [
+            {
+              "itemId": "bread",
+              "name": "خبز",
+              "qty": 2,
+              "price": 75,
+              "cost": 60
+            },
+            {
+              "itemId": "milk",
+              "name": "لبنة",
+              "qty": 1,
+              "price": 190,
+              "cost": 155
+            }
+          ],
+          "total": 323,
+          "refunded": false
+        }
+      ],
+      "spent": [],
+      "suppliers": [],
+      "drawer": {
+        "openU": 10000,
+        "openL": 3000000,
+        "salesU": 400,
+        "salesL": -69000,
+        "debts": 0,
+        "out": 0
+      },
+      "shifts": [],
+      "lastNo": 1001
+    }
+  },
+  {
+    "name": "debts: sold, paid, refunded once however often it is asked",
+    "events": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "at": 1767225600000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "branchOpened",
+        "name": "محل",
+        "rate": 89500,
+        "openU": 10000,
+        "openL": 3000000
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "at": 1767225660000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "itemSaved",
+        "item": {
+          "id": "milk",
+          "name": "لبنة",
+          "cat": "food",
+          "price": 190,
+          "cost": 155,
+          "min": 5,
+          "barcode": ""
+        }
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "at": 1767225720000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "stockCounted",
+        "itemId": "milk",
+        "qty": 7
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000004",
+        "at": 1767225780000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "customerSaved",
+        "customerId": "c1",
+        "name": "أبو حسن"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000005",
+        "at": 1767225840000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "sold",
+        "saleId": "s1",
+        "no": 1001,
+        "discount": 0,
+        "rate": 89500,
+        "pay": "debt",
+        "customerId": "c1",
+        "paidU": 0,
+        "paidL": 0,
+        "backU": 0,
+        "backL": 0,
+        "lines": [
+          {
+            "itemId": "milk",
+            "name": "لبنة",
+            "qty": 2,
+            "price": 190,
+            "cost": 155
+          }
+        ],
+        "total": 380
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000006",
+        "at": 1767225900000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "debtPaid",
+        "customerId": "c1",
+        "amount": 100
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "at": 1767225960000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "sold",
+        "saleId": "s2",
+        "no": 1002,
+        "discount": 0,
+        "rate": 89500,
+        "pay": "debt",
+        "customerId": "c1",
+        "paidU": 0,
+        "paidL": 0,
+        "backU": 0,
+        "backL": 0,
+        "lines": [
+          {
+            "itemId": "milk",
+            "name": "لبنة",
+            "qty": 1,
+            "price": 190,
+            "cost": 155
+          }
+        ],
+        "total": 190
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000008",
+        "at": 1767226020000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "refunded",
+        "saleId": "s2"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000009",
+        "at": 1767226080000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "refunded",
+        "saleId": "s2"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000010",
+        "at": 1767226140000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "customerSaved",
+        "customerId": "c1",
+        "name": "أبو حسن الكبير"
+      }
+    ],
+    "state": {
+      "shop": "محل",
+      "rate": 89500,
+      "options": {
+        "print": false,
+        "cashierDiscount": true,
+        "blindCount": true
+      },
+      "items": [
+        {
+          "id": "milk",
+          "name": "لبنة",
+          "cat": "food",
+          "price": 190,
+          "cost": 155,
+          "min": 5,
+          "barcode": "",
+          "stock": 5
+        }
+      ],
+      "customers": [
+        {
+          "id": "c1",
+          "name": "أبو حسن الكبير",
+          "balance": 280,
+          "moves": [
+            { "text": "فاتورة 1001", "amount": 380, "at": 1767225840000 },
+            { "text": "دفعة", "amount": -100, "at": 1767225900000 },
+            { "text": "فاتورة 1002", "amount": 190, "at": 1767225960000 },
+            { "text": "رجّع 1002", "amount": -190, "at": 1767226020000 }
+          ]
+        }
+      ],
+      "sales": [
+        {
+          "id": "00000000-0000-4000-8000-000000000005",
+          "at": 1767225840000,
+          "by": "00000000-0000-4000-8000-000000000900",
+          "type": "sold",
+          "saleId": "s1",
+          "no": 1001,
+          "discount": 0,
+          "rate": 89500,
+          "pay": "debt",
+          "customerId": "c1",
+          "paidU": 0,
+          "paidL": 0,
+          "backU": 0,
+          "backL": 0,
+          "lines": [
+            {
+              "itemId": "milk",
+              "name": "لبنة",
+              "qty": 2,
+              "price": 190,
+              "cost": 155
+            }
+          ],
+          "total": 380,
+          "refunded": false
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000007",
+          "at": 1767225960000,
+          "by": "00000000-0000-4000-8000-000000000900",
+          "type": "sold",
+          "saleId": "s2",
+          "no": 1002,
+          "discount": 0,
+          "rate": 89500,
+          "pay": "debt",
+          "customerId": "c1",
+          "paidU": 0,
+          "paidL": 0,
+          "backU": 0,
+          "backL": 0,
+          "lines": [
+            {
+              "itemId": "milk",
+              "name": "لبنة",
+              "qty": 1,
+              "price": 190,
+              "cost": 155
+            }
+          ],
+          "total": 190,
+          "refunded": true
+        }
+      ],
+      "spent": [],
+      "suppliers": [],
+      "drawer": {
+        "openU": 10000,
+        "openL": 3000000,
+        "salesU": 0,
+        "salesL": 0,
+        "debts": 100,
+        "out": 0
+      },
+      "shifts": [],
+      "lastNo": 1002
+    }
+  },
+  {
+    "name": "an undone sale is out of the sum, its number stays used, and undoing the undo does nothing",
+    "events": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "at": 1767225600000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "branchOpened",
+        "name": "محل",
+        "rate": 89500,
+        "openU": 10000,
+        "openL": 3000000
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "at": 1767225660000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "itemSaved",
+        "item": {
+          "id": "bread",
+          "name": "خبز",
+          "cat": "food",
+          "price": 75,
+          "cost": 60,
+          "min": 5,
+          "barcode": ""
+        }
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "at": 1767225720000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "stockCounted",
+        "itemId": "bread",
+        "qty": 10
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000004",
+        "at": 1767225780000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "sold",
+        "saleId": "s1",
+        "no": 1001,
+        "discount": 0,
+        "rate": 89500,
+        "pay": "usd",
+        "customerId": null,
+        "paidU": 300,
+        "paidL": 0,
+        "backU": 0,
+        "backL": 0,
+        "lines": [
+          {
+            "itemId": "bread",
+            "name": "خبز",
+            "qty": 4,
+            "price": 75,
+            "cost": 60
+          }
+        ],
+        "total": 300
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000005",
+        "at": 1767225840000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "undone",
+        "eventId": "00000000-0000-4000-8000-000000000004"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000006",
+        "at": 1767225900000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "undone",
+        "eventId": "00000000-0000-4000-8000-000000000005"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "at": 1767225960000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "spent",
+        "kind": "كهربا",
+        "amount": 500
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000008",
+        "at": 1767226020000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "undone",
+        "eventId": "00000000-0000-4000-8000-000000000077"
+      }
+    ],
+    "state": {
+      "shop": "محل",
+      "rate": 89500,
+      "options": {
+        "print": false,
+        "cashierDiscount": true,
+        "blindCount": true
+      },
+      "items": [
+        {
+          "id": "bread",
+          "name": "خبز",
+          "cat": "food",
+          "price": 75,
+          "cost": 60,
+          "min": 5,
+          "barcode": "",
+          "stock": 10
+        }
+      ],
+      "customers": [],
+      "sales": [],
+      "spent": [{ "kind": "كهربا", "amount": 500, "at": 1767225960000 }],
+      "suppliers": [],
+      "drawer": {
+        "openU": 10000,
+        "openL": 3000000,
+        "salesU": 0,
+        "salesL": 0,
+        "debts": 0,
+        "out": 500
+      },
+      "shifts": [],
+      "lastNo": 1001
+    }
+  },
+  {
+    "name": "an event id seen twice counts once, and so does a sale id",
+    "events": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "at": 1767225600000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "branchOpened",
+        "name": "محل",
+        "rate": 89500,
+        "openU": 10000,
+        "openL": 3000000
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "at": 1767225660000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "itemSaved",
+        "item": {
+          "id": "bread",
+          "name": "خبز",
+          "cat": "food",
+          "price": 75,
+          "cost": 60,
+          "min": 5,
+          "barcode": ""
+        }
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "at": 1767225720000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "stockCounted",
+        "itemId": "bread",
+        "qty": 10
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000004",
+        "at": 1767225780000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "sold",
+        "saleId": "s1",
+        "no": 1001,
+        "discount": 0,
+        "rate": 89500,
+        "pay": "lbp",
+        "customerId": null,
+        "paidU": 0,
+        "paidL": 67000,
+        "backU": 0,
+        "backL": 0,
+        "lines": [
+          {
+            "itemId": "bread",
+            "name": "خبز",
+            "qty": 1,
+            "price": 75,
+            "cost": 60
+          }
+        ],
+        "total": 75
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "at": 1767225600000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "branchOpened",
+        "name": "محل",
+        "rate": 89500,
+        "openU": 10000,
+        "openL": 3000000
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "at": 1767225660000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "itemSaved",
+        "item": {
+          "id": "bread",
+          "name": "خبز",
+          "cat": "food",
+          "price": 75,
+          "cost": 60,
+          "min": 5,
+          "barcode": ""
+        }
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "at": 1767225720000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "stockCounted",
+        "itemId": "bread",
+        "qty": 10
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000004",
+        "at": 1767225780000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "sold",
+        "saleId": "s1",
+        "no": 1001,
+        "discount": 0,
+        "rate": 89500,
+        "pay": "lbp",
+        "customerId": null,
+        "paidU": 0,
+        "paidL": 67000,
+        "backU": 0,
+        "backL": 0,
+        "lines": [
+          {
+            "itemId": "bread",
+            "name": "خبز",
+            "qty": 1,
+            "price": 75,
+            "cost": 60
+          }
+        ],
+        "total": 75
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000050",
+        "at": 1767225780000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "sold",
+        "saleId": "s1",
+        "no": 1001,
+        "discount": 0,
+        "rate": 89500,
+        "pay": "lbp",
+        "customerId": null,
+        "paidU": 0,
+        "paidL": 67000,
+        "backU": 0,
+        "backL": 0,
+        "lines": [
+          {
+            "itemId": "bread",
+            "name": "خبز",
+            "qty": 1,
+            "price": 75,
+            "cost": 60
+          }
+        ],
+        "total": 75
+      }
+    ],
+    "state": {
+      "shop": "محل",
+      "rate": 89500,
+      "options": {
+        "print": false,
+        "cashierDiscount": true,
+        "blindCount": true
+      },
+      "items": [
+        {
+          "id": "bread",
+          "name": "خبز",
+          "cat": "food",
+          "price": 75,
+          "cost": 60,
+          "min": 5,
+          "barcode": "",
+          "stock": 9
+        }
+      ],
+      "customers": [],
+      "sales": [
+        {
+          "id": "00000000-0000-4000-8000-000000000004",
+          "at": 1767225780000,
+          "by": "00000000-0000-4000-8000-000000000900",
+          "type": "sold",
+          "saleId": "s1",
+          "no": 1001,
+          "discount": 0,
+          "rate": 89500,
+          "pay": "lbp",
+          "customerId": null,
+          "paidU": 0,
+          "paidL": 67000,
+          "backU": 0,
+          "backL": 0,
+          "lines": [
+            {
+              "itemId": "bread",
+              "name": "خبز",
+              "qty": 1,
+              "price": 75,
+              "cost": 60
+            }
+          ],
+          "total": 75,
+          "refunded": false
+        }
+      ],
+      "spent": [],
+      "suppliers": [],
+      "drawer": {
+        "openU": 10000,
+        "openL": 3000000,
+        "salesU": 0,
+        "salesL": 67000,
+        "debts": 0,
+        "out": 0
+      },
+      "shifts": [],
+      "lastNo": 1001
+    }
+  },
+  {
+    "name": "an item removed and added again is last, and not counted",
+    "events": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "at": 1767225600000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "branchOpened",
+        "name": "محل",
+        "rate": 89500,
+        "openU": 10000,
+        "openL": 3000000
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "at": 1767225660000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "itemSaved",
+        "item": {
+          "id": "bread",
+          "name": "خبز",
+          "cat": "food",
+          "price": 75,
+          "cost": 60,
+          "min": 5,
+          "barcode": ""
+        }
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "at": 1767225720000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "itemSaved",
+        "item": {
+          "id": "milk",
+          "name": "لبنة",
+          "cat": "food",
+          "price": 190,
+          "cost": 155,
+          "min": 5,
+          "barcode": ""
+        }
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000004",
+        "at": 1767225780000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "stockCounted",
+        "itemId": "bread",
+        "qty": 3
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000005",
+        "at": 1767225840000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "itemRemoved",
+        "itemId": "bread"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000006",
+        "at": 1767225900000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "stockReceived",
+        "itemId": "bread",
+        "qty": 5
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "at": 1767225960000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "itemSaved",
+        "item": {
+          "id": "bread",
+          "name": "خبز",
+          "cat": "food",
+          "price": 75,
+          "cost": 60,
+          "min": 5,
+          "barcode": ""
+        }
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000008",
+        "at": 1767226020000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "itemRemoved",
+        "itemId": "nothing"
+      }
+    ],
+    "state": {
+      "shop": "محل",
+      "rate": 89500,
+      "options": {
+        "print": false,
+        "cashierDiscount": true,
+        "blindCount": true
+      },
+      "items": [
+        {
+          "id": "milk",
+          "name": "لبنة",
+          "cat": "food",
+          "price": 190,
+          "cost": 155,
+          "min": 5,
+          "barcode": "",
+          "stock": null
+        },
+        {
+          "id": "bread",
+          "name": "خبز",
+          "cat": "food",
+          "price": 75,
+          "cost": 60,
+          "min": 5,
+          "barcode": "",
+          "stock": null
+        }
+      ],
+      "customers": [],
+      "sales": [],
+      "spent": [],
+      "suppliers": [],
+      "drawer": {
+        "openU": 10000,
+        "openL": 3000000,
+        "salesU": 0,
+        "salesL": 0,
+        "debts": 0,
+        "out": 0
+      },
+      "shifts": [],
+      "lastNo": 1000
+    }
+  },
+  {
+    "name": "a shift closes on what was counted, and the next starts from it",
+    "events": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "at": 1767225600000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "branchOpened",
+        "name": "محل",
+        "rate": 89500,
+        "openU": 10000,
+        "openL": 3000000
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "at": 1767225660000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "supplierBilled",
+        "name": "الفرن",
+        "amount": 4000
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "at": 1767225720000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "supplierPaid",
+        "name": "الفرن",
+        "amount": 1500
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000004",
+        "at": 1767225780000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "supplierPaid",
+        "name": "المي",
+        "amount": 200
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000005",
+        "at": 1767225840000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "debtPaid",
+        "customerId": "nobody",
+        "amount": 50
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000006",
+        "at": 1767225900000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "shiftClosed",
+        "countedU": 8300,
+        "countedL": 2990000
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "at": 1767225960000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "spent",
+        "kind": "أكل",
+        "amount": 300
+      }
+    ],
+    "state": {
+      "shop": "محل",
+      "rate": 89500,
+      "options": {
+        "print": false,
+        "cashierDiscount": true,
+        "blindCount": true
+      },
+      "items": [],
+      "customers": [],
+      "sales": [],
+      "spent": [{ "kind": "أكل", "amount": 300, "at": 1767225960000 }],
+      "suppliers": [
+        { "name": "الفرن", "owed": 2500 },
+        { "name": "المي", "owed": -200 }
+      ],
+      "drawer": {
+        "openU": 8300,
+        "openL": 2990000,
+        "salesU": 0,
+        "salesL": 0,
+        "debts": 0,
+        "out": 300
+      },
+      "shifts": [
+        {
+          "at": 1767225900000,
+          "by": "00000000-0000-4000-8000-000000000900",
+          "expectedU": 8350,
+          "expectedL": 3000000,
+          "countedU": 8300,
+          "countedL": 2990000
+        }
+      ],
+      "lastNo": 1000
+    }
+  }
+]

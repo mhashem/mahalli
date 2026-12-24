@@ -1,4 +1,4 @@
-use mahalli_domain::permissions::Role;
+use mahalli_domain::access::Role;
 use uuid::Uuid;
 
 /// The signed-in user a call is made for. The account always comes from here, never from a request, so one

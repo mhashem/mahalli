@@ -4,7 +4,7 @@ use axum::http::request::Parts;
 use axum::http::{HeaderMap, header};
 use axum::middleware::Next;
 use axum::response::Response;
-use mahalli_domain::permissions::Role;
+use mahalli_domain::access::Role;
 use mahalli_store::{Actor, devices, sessions};
 use uuid::Uuid;
 

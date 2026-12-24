@@ -1,5 +1,5 @@
 //! Opening an account, and what its people see of it.
-use mahalli_domain::permissions::Role;
+use mahalli_domain::access::Role;
 use serde_json::json;
 use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;

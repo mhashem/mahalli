@@ -1,7 +1,7 @@
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
-use mahalli_domain::permissions::Role;
+use mahalli_domain::access::Role;
 use mahalli_store::users::{self, Change, NewUser, Pin};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;

@@ -18,6 +18,8 @@ An item's count is never part of an edit: `itemSaved` changes name and price, `s
 
 Taking back (`undone`) removes the named event from the sum. A till may only take back its own last event.
 
+The server adds up the same events in Rust (`domain::state`) and must never differ by a cent. `/fixtures` holds events, money and subscription cases with their answers, and the tests of both sides read them. `histories.json` is made: after a change to an event or to the sum, run `npm run fixtures` in `web`, then make the Rust side agree.
+
 Stock may go below zero when two offline tills sell the last piece. That is true to what happened, so it is shown and never blocks.
 
 ## Words

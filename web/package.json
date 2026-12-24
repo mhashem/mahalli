@@ -15,6 +15,7 @@
     "format": "prettier --write src test e2e *.ts",
     "format:check": "prettier --check src test e2e *.ts",
     "test": "vitest run",
+    "fixtures": "node test/write-histories.ts",
     "e2e": "playwright test"
   },
   "dependencies": {
