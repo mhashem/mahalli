@@ -149,6 +149,10 @@ async fn a_subscription_changes_only_what_is_sent(db: PgPool) {
         let body = json!({ "discountPct": pct, "discountUntil": until });
         admin.patch(&path, body).await.refused(400, "bad_request");
     }
+    for until in [-1, -300_000_000_000_000, i64::MAX] {
+        let body = json!({ "discountPct": 50, "discountUntil": until });
+        admin.patch(&path, body).await.refused(400, "bad_request");
+    }
     let nowhere = json!({ "planId": "00000000-0000-4000-8000-000000000000" });
     admin.patch(&path, nowhere).await.refused(404, "not_found");
 
@@ -266,6 +270,36 @@ async fn a_payment_sent_again_counts_once(db: PgPool) {
     let other = server.owner("03 000 002").await;
     let path = format!("/admin/accounts/{}/payments", other.account().await);
     admin.post(&path, body).await.refused(404, "not_found");
+}
+
+const WAITING: &str =
+    "select count(*) from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'";
+
+/// Each has its own id. They add up, and only one of them is the first.
+#[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
+async fn payments_of_one_account_at_once_add_up_and_take_one_place(db: PgPool) {
+    let server = Server::new(db);
+    let owner = server.owner("03 000 001").await;
+    let admin = server.admin().await;
+    server.run(OFFER_OF_100).await;
+    let account = Account::of(&admin, &owner).await;
+    // Held until two payments wait for it, so that they really meet.
+    let mut held = server.db.begin().await.unwrap();
+    sqlx::query("select from subscriptions for update")
+        .execute(&mut *held)
+        .await
+        .unwrap();
+    let let_go = async {
+        while server.count(WAITING).await < 2 {
+            tokio::task::yield_now().await;
+        }
+        held.commit().await.unwrap();
+    };
+    futures::join!(join_all((0..3).map(|_| account.pay(payment(1)))), let_go);
+    // Three months from the end of the trial, 15 January.
+    let until = server.now_ms() + (14 + 31 + 28 + 31) * 24 * 60 * 60 * 1_000;
+    assert_eq!(account.payments().await[0]["paidUntil"], until);
+    assert_eq!(admin.get("/admin/overview").await.body["offer"]["used"], 1);
 }
 
 #[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
