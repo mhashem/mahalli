@@ -16,7 +16,8 @@ pub struct Cash {
 }
 
 /// `n / by` to the nearest whole, a half going up. For `n` of zero or more.
-pub(crate) const fn round_div(n: i64, by: i64) -> i64 {
+#[must_use]
+pub const fn round_div(n: i64, by: i64) -> i64 {
     (n + by / 2) / by
 }
 
@@ -53,4 +54,37 @@ pub fn change(due: i64, paid: Cash, rate: i64) -> Cash {
         u: over / 100 * 100,
         l: to_lira(over % 100, rate),
     }
+}
+
+/// Dollars for a text to a person, as the till writes them. The marks keep the sign and the digits in order between
+/// Arabic words.
+#[must_use]
+pub fn usd_text(cents: i64) -> String {
+    let sign = if cents < 0 { "-" } else { "" };
+    let cents = cents.unsigned_abs();
+    format!(
+        "\u{2066}{sign}${}.{:02}\u{2069}",
+        grouped(cents / 100),
+        cents % 100
+    )
+}
+
+/// Lira for a text to a person, as the till writes them.
+#[must_use]
+pub fn lbp_text(lira: i64) -> String {
+    let sign = if lira < 0 { "-" } else { "" };
+    format!("\u{2066}{sign}{}\u{2069} ل.ل", grouped(lira.unsigned_abs()))
+}
+
+/// 1234567 as 1,234,567.
+fn grouped(n: u64) -> String {
+    let digits = n.to_string();
+    let mut text = String::with_capacity(digits.len() + digits.len() / 3);
+    for (place, digit) in digits.chars().enumerate() {
+        if place > 0 && (digits.len() - place).is_multiple_of(3) {
+            text.push(',');
+        }
+        text.push(digit);
+    }
+    text
 }

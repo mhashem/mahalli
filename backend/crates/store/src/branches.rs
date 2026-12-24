@@ -43,7 +43,12 @@ pub async fn list(db: &PgPool, actor: &Actor) -> Result<Vec<Branch>> {
     select(db, actor, None).await
 }
 
-async fn select(db: impl PgExecutor<'_>, actor: &Actor, only: Option<Uuid>) -> Result<Vec<Branch>> {
+/// Those of `list`, or the one with this id if it is among them.
+pub(crate) async fn select(
+    db: impl PgExecutor<'_>,
+    actor: &Actor,
+    only: Option<Uuid>,
+) -> Result<Vec<Branch>> {
     let branches = sqlx::query_as(
         "select b.id, b.name, b.area, b.active, b.timezone, d.devices, d.last_seen_at
          from branches b cross join lateral (

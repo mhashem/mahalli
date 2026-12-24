@@ -9,6 +9,8 @@ mod devices;
 mod error;
 mod extract;
 mod input;
+mod page;
+mod reports;
 mod router;
 mod secrets;
 mod state;
@@ -32,6 +34,7 @@ pub fn routes() -> Routes {
         .merge(users::routes())
         .merge(devices::routes())
         .merge(sync::routes())
+        .merge(reports::routes())
 }
 
 pub fn app(state: AppState) -> Router {

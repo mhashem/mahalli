@@ -1136,6 +1136,7 @@ dependencies = [
  "argon2",
  "axum",
  "futures",
+ "futures-util",
  "hex",
  "mahalli-domain",
  "mahalli-store",

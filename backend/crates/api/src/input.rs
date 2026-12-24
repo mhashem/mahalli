@@ -2,6 +2,7 @@
 use std::ops::RangeInclusive;
 
 use mahalli_domain::phone::{Phone, ascii_digit};
+use time::OffsetDateTime;
 
 use crate::error::{ApiError, Result};
 
@@ -62,6 +63,14 @@ pub fn drawer_cents(cents: i64) -> Result<i64> {
 
 pub fn drawer_lira(lira: i64) -> Result<i64> {
     within(lira, &DRAWER_LIRA, "اكتب قديش في ليرة بالدرج")
+}
+
+/// A moment in Unix milliseconds, from 1970 on: the database cannot hold every one that Rust can.
+pub fn moment(millis: i64) -> Result<OffsetDateTime> {
+    const WRONG: &str = "التاريخ مش مظبوط";
+    let millis = within(millis, &(0..=i64::MAX), WRONG)?;
+    OffsetDateTime::from_unix_timestamp_nanos(i128::from(millis) * 1_000_000)
+        .map_err(|_| ApiError::BadRequest(WRONG))
 }
 
 fn within(value: i64, allowed: &RangeInclusive<i64>, message: &'static str) -> Result<i64> {

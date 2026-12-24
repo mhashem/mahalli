@@ -13,6 +13,7 @@ pub mod devices;
 mod error;
 pub mod events;
 pub mod read_tables;
+pub mod reports;
 pub mod sessions;
 pub mod subscriptions;
 pub mod sync;
