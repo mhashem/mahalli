@@ -6,8 +6,8 @@ import type { Plan, Ready, Unread } from './plan.ts';
 
 const NAMES: { id: Column; label: string }[] = [
   { id: 'name', label: 'الاسم' },
-  { id: 'price', label: 'سعر البيع بالدولار' },
-  { id: 'priceL', label: 'سعر البيع بالليرة' },
+  { id: 'price', label: 'السعر بالدولار' },
+  { id: 'priceL', label: 'السعر بالليرة' },
   { id: 'cost', label: 'الكلفة بالدولار' },
   { id: 'costL', label: 'الكلفة بالليرة' },
   { id: 'stock', label: 'الباقي (جرد)' },
