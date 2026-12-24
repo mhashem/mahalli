@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Loaded, More } from '../src/app/Loaded.tsx';
 import { go, usePlace } from '../src/app/router.tsx';
-import { SessionGate, useSession } from '../src/app/session.tsx';
+import { SessionGate, useSession, type WayIn } from '../src/app/session.tsx';
 import { SignIn } from '../src/app/SignIn.tsx';
 import { useFetch, usePages } from '../src/app/useFetch.ts';
 import { useSending } from '../src/app/useSending.ts';
@@ -57,8 +57,9 @@ function Inside() {
     </>
   );
 }
+const AdminSignIn = (way: WayIn) => <SignIn title="الإدارة" {...way} />;
 const gate = (inside = <Inside />) => (
-  <SessionGate door="/admin" signIn={(way) => <SignIn title="الإدارة" {...way} />}>
+  <SessionGate door="/admin" signIn={AdminSignIn}>
     {inside}
   </SessionGate>
 );

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { call } from '../data/api.ts';
 import { Button, Card, Field, Logo } from '../ui/index.ts';
+import { Problem } from './Loaded.tsx';
 import type { WayIn } from './session.tsx';
 import { useSending } from './useSending.ts';
 import './app.css';
@@ -31,11 +32,7 @@ export function SignIn({
         }}
       >
         <Card>
-          {wrong && (
-            <p role="alert" className="mh-field__note--error">
-              {wrong}
-            </p>
-          )}
+          <Problem text={wrong} />
           <Field
             label="رقم التلفون"
             type="tel"

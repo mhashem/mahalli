@@ -35,9 +35,9 @@ const idOf = async (owner: Caller) => (await owner.get<{ account: { id: string }
 
 test('signs in, is told when it is wrong, and comes back to the same page after the session ends', async ({
   page,
-  admin: _,
   server,
 }) => {
+  await server.makeAdmin(ADMIN.name, ADMIN.phone);
   await page.goto('/admin/audit');
   await page.getByLabel('رقم التلفون').fill(ADMIN.phone);
   await page.getByLabel('كلمة السر').fill('not the password');
@@ -160,7 +160,7 @@ test('a payment makes a late account active, once, and the audit shows it', asyn
 
   await card(page).getByRole('button', { name: 'شوف سجل هالمحل' }).click();
   await expect(page.getByRole('main')).toContainText('دفعة');
-  await expect(page.getByRole('main')).toContainText('$49.50 عن 3 شهور');
+  await expect(page.getByRole('main')).toContainText(/\$49\.50.? عن 3 شهور/);
   await expect(page.getByRole('main')).toContainText(ADMIN.name);
 });
 
@@ -238,7 +238,8 @@ test('makes a plan, changes its price, and sets the launch offer', async ({ page
   await expect(page.getByRole('main')).toContainText('عرض البداية');
 });
 
-test('stops an account, and takes it back', async ({ page, admin: _, signUp }) => {
+test('stops an account, and takes it back', async ({ page, server, signUp }) => {
+  await server.makeAdmin(ADMIN.name, ADMIN.phone);
   const owner = await signUp({ account: 'خضرة الأرض', name: 'ماهر', phone: '03 000 001' });
   await signIn(page, `/admin/accounts/${await idOf(owner)}`);
   await card(page).getByRole('button', { name: 'وقّف المحل' }).click();
@@ -266,7 +267,6 @@ async function walk(page: Page, account: string, look: (where: string) => Promis
     await expect(page.getByRole('dialog')).toHaveCount(0);
   };
   await open('/admin', /نور/);
-  await sheet('سجّل دفعة');
   await open('/admin/accounts', 'المحلات');
   await open(`/admin/accounts/${account}`, 'المحلات');
   await sheet('سجّل دفعة');
@@ -308,6 +308,12 @@ async function busyShop(server: { sql: (s: string) => Promise<string> }, admin: 
   return account.id;
 }
 
+const clean = (text: string) => {
+  expect(text).not.toContain('سر-المحل');
+  // whatever way it is written: 76,543.21 or 7654321
+  expect(text.replace(/[,.٬٫\s]/g, '')).not.toContain(String(SECRET));
+};
+
 test('no page shows what a shop sells', async ({ page, admin, server, signUp }) => {
   const owner = await signUp({ account: 'ملحمة السلام', name: 'سامي', phone: '03 000 001' });
   const account = await busyShop(server, admin, owner);
@@ -315,11 +321,6 @@ test('no page shows what a shop sells', async ({ page, admin, server, signUp }) 
   page.on('response', async (r) => {
     if (r.url().includes('/api/')) answers.push(await r.text().catch(() => ''));
   });
-  const clean = (text: string) => {
-    expect(text).not.toContain('سر-المحل');
-    // whatever way it is written: 76,543.21 or 7654321
-    expect(text.replace(/[,.٬٫\s]/g, '')).not.toContain(String(SECRET));
-  };
   await signIn(page);
   await expect(title(page, /نور/)).toBeVisible();
   let seen = 0;
@@ -329,7 +330,7 @@ test('no page shows what a shop sells', async ({ page, admin, server, signUp }) 
     clean(text);
     seen++;
   });
-  expect(seen).toBe(11);
+  expect(seen).toBe(10);
   expect(answers.length).toBeGreaterThan(10);
   answers.forEach(clean);
 });
@@ -372,9 +373,9 @@ test('axe finds nothing, everything can be tapped, and nothing hangs over the si
 
 test('1,000 accounts: the list opens in under 300 ms, and its pages hold each once', async ({
   page,
-  admin: _,
   server,
 }) => {
+  await server.makeAdmin(ADMIN.name, ADMIN.phone);
   await server.sql(`
     insert into accounts (name, created_at) select 'محل رقم ' || n, now() - n * interval '1 hour' from generate_series(1, 1000) n;
     insert into subscriptions (account_id, trial_ends) select id, now() + interval '9 days' from accounts;

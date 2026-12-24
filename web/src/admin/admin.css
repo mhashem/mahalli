@@ -1,0 +1,211 @@
+.adm-page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 24px;
+  overflow-y: auto;
+}
+.adm-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.adm-head h1 {
+  flex: 1 1 200px;
+  font-size: 26px;
+  font-weight: 700;
+}
+/* one wide column and one narrow, or one under the other */
+.adm-two {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+}
+.adm-two > * {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+.adm-two > :first-child {
+  flex: 2 1 330px;
+}
+.adm-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.adm-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.adm-filters .mh-search {
+  flex: 1 1 260px;
+  width: auto;
+}
+.adm-filters .mh-chips {
+  flex: 0 1 auto;
+}
+.adm-old {
+  opacity: 0.6;
+  transition: opacity 0.15s 0.15s;
+}
+
+/* the list, and the chosen account at its left */
+.adm-split {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+.adm-split__list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.adm-one {
+  flex: none;
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: var(--side-panel);
+  max-height: calc(100dvh - 48px);
+  border-radius: var(--radius-card);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.adm-one__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.adm-one__head h2 {
+  font-size: 22px;
+  font-weight: 700;
+}
+.adm-one h3 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.adm-tag {
+  padding: 2px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--danger-soft);
+  color: var(--on-danger-soft);
+  font-size: 14px;
+  font-weight: 600;
+}
+.adm-branch + .adm-branch {
+  padding-top: 12px;
+  border-top: 1px solid var(--fill);
+}
+.adm-branch__device {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 10px;
+}
+@media (max-width: 1239.98px) {
+  .adm-split:has(.adm-one) {
+    display: block;
+  }
+  .adm-split:has(.adm-one) .adm-split__list,
+  .adm-page:has(.adm-one) .adm-filters {
+    display: none;
+  }
+  .adm-one {
+    position: static;
+    width: auto;
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+.adm-offer__used {
+  font-size: 20px;
+  font-weight: 500;
+}
+.adm-offer__used b {
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.adm-offer progress {
+  display: block;
+  width: 100%;
+  height: 12px;
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface);
+  appearance: none;
+}
+.adm-offer ::-webkit-progress-bar {
+  background: var(--surface);
+}
+.adm-offer ::-webkit-progress-value {
+  border-radius: 6px;
+  background: var(--ink);
+}
+.adm-offer ::-moz-progress-bar {
+  border-radius: 6px;
+  background: var(--ink);
+}
+
+.adm-due {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--fill);
+}
+.adm-due:last-child {
+  border-bottom: 0;
+}
+.adm-due__text {
+  flex: 1 1 180px;
+  font-size: 17px;
+  font-weight: 600;
+}
+.adm-due__text .mh-danger {
+  font-size: 15px;
+  font-weight: 400;
+}
+.adm-due > b {
+  font-size: 18px;
+}
+@media (max-width: 819.98px) {
+  .adm-page {
+    padding: 16px 14px;
+  }
+}
+.adm-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.adm-details {
+  display: block;
+  color: var(--text);
+}
+.adm-under {
+  display: block;
+}
+.adm-link {
+  color: var(--action);
+  font-size: 15px;
+  font-weight: 600;
+}
+/* rows inside a padded card reach its edges' line, not further */
+.adm-rows .mh-row {
+  padding-inline: 0;
+}

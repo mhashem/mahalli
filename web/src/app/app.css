@@ -64,3 +64,7 @@
   align-items: center;
   gap: 10px;
 }
+.app-problem {
+  font-weight: 500;
+  color: var(--danger);
+}

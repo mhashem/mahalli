@@ -43,3 +43,13 @@ export function More<T>({ of: { more, moreBusy, moreError } }: { of: Paged<T> })
     </div>
   );
 }
+
+/** What went wrong with a form, over its button. Nothing without a text. */
+export function Problem({ text }: { text: string | undefined }) {
+  if (!text) return null;
+  return (
+    <p role="alert" className="app-problem">
+      {text}
+    </p>
+  );
+}

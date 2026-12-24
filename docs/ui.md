@@ -47,7 +47,7 @@ import { Button, CartLine, Money } from '../ui/index.ts';
 
 | Component | Props |
 | --- | --- |
-| `Nav` | `items: {id, label, icon}[]`, `current`, `onGo(id)`, `phone?`: up to 4 ids that stay at the bottom of a phone. The rest go behind «المزيد», which calls `onGo('more')`. Put it first in `<div className="mh-app">`, which places it right or bottom |
+| `Nav` | `items: {id, label, icon, count?}[]`, `current`, `onGo(id)`, `phone?`: up to 4 ids that stay at the bottom of a phone. The rest go behind «المزيد», which calls `onGo('more')`. Put it first in `<div className="mh-app">`, which places it right or bottom. With `title` the words stand next to the icons |
 | `Table` | `caption`, `columns: {id, label, cell(row), width?}[]`, `rows`, `rowKey(row)`, `onPick?(row)`, `selected?` (a key), `empty?`, `minWidth?` |
 | `Card` | `title?`, `side?`, `tone`: `surface` `ink` `sun` `ok`; `flush?` for a list of rows |
 | `ListRow` | `title`, `meta?`, `value?`, `onPick?`, `selected?` |
@@ -67,6 +67,8 @@ import { Button, CartLine, Money } from '../ui/index.ts';
 | `Toast` | Only the look; screens use `useToast` |
 | `Icon`, `DoneMark`, `Logo` | `name` and `size`; the names are in `src/ui/icons.ts` |
 
+`src/domain/words.ts` says counts, times and dates: `counted(2, WORDS.branch)` «فرعين», `ago(at)` «من 5 ساعات», `daysUntil(at)`, `date(at)`.
+
 Text sizes are classes with the names of `design/tokens.json`: `mh-amount-hero`, `mh-amount`, `mh-amount-kpi`, `mh-question`, `mh-title`, `mh-section`, `mh-meta`.
 
 ## `src/app`
@@ -75,12 +77,14 @@ Text sizes are classes with the names of `design/tokens.json`: `mh-amount-hero`,
 - `usePath()` gives the path and `go(path, { replace? })` changes it without loading the page.
 - `usePlace('/admin')` gives `{parts, query}`: at `/admin/accounts/7?filter=late` they are `['accounts', '7']` and the filter. Keep a search, a filter or a range in the query, so that going back finds it again.
 - `Router` picks the door; `main.tsx` lists the doors. `/` takes every path no other door does, so `/stock` is the till.
+- `useWide()` says whether there is room for a table: 820 px and more.
 - `ErrorBoundary` is around each door. Put one around a part that may break alone.
 
 ### Talking to the server, for the owner's portal and the admin
 
 ```tsx
-<SessionGate door="" signIn={(way) => <SignIn title="محلّي" {...way} />}>…</SessionGate> // the admin's is door="/admin"
+const Way = (way: WayIn) => <SignIn title="محلّي" {...way} />;
+<SessionGate door="" signIn={Way}>…</SessionGate> // the admin's is door="/admin"
 
 const { me, send, signOut } = useSession<Me>();
 const branches = useFetch<Branch[]>('/branches');
@@ -94,7 +98,8 @@ return <Loaded from={branches}>{(list) => …}</Loaded>; // save.run, save.busy,
 - `SessionGate` asks `/me` once and shows its children, or `signIn`. When the server ends the session, the next call shows `signIn` in the same place: the address does not change, so after signing in they are back on the same page. `signIn` gets `enter(me)`, which a sign up calls too.
 - `send(method, path, body?)` is the only way to call: it adds the header and notices an ended session. It throws an `ApiError`, whose `message` is ready to show.
 - `useFetch(path)` gives `{data, error, busy, reload, put}`. Another path starts empty. `usePages(path)` is for lists with `cursor`: `data` is all rows so far, and the old rows stay until those of a new search come. Put `<More of={list} />` under it.
-- `Loaded` says that it is on its way, or what went wrong with a way to try again. `useSending` sends once however often a button is tapped.
+- `Loaded` says that it is on its way, or what went wrong with a way to try again. `useSending` sends once however often a button is tapped; `<Problem text={save.error?.message} />` goes over that button.
+- `useSettled(text)` is a search that has stood still for a moment.
 
 Each door is its own chunk under `assets/till`, `assets/owner` or `assets/admin`, whatever it imports later. The service worker leaves out the last two.
 

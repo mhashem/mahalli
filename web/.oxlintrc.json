@@ -180,6 +180,7 @@
       "files": ["test/**", "e2e/**"],
       "rules": {
         "max-lines-per-function": "off",
+        "react/rules-of-hooks": "off",
         "typescript/no-non-null-assertion": "off"
       }
     }

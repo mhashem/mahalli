@@ -1,8 +1,18 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from 'react';
 import { call } from '../data/api.ts';
 import { ApiError } from '../data/errors.ts';
-import { Button, Empty } from '../ui/index.ts';
+import { Button, Logo } from '../ui/index.ts';
 import { Splash } from './Splash.tsx';
+import './app.css';
 
 /** One call to `/api/v1` as the person who is signed in. It throws an `ApiError`. */
 export type Send = <T>(method: string, path: string, body?: unknown, signal?: AbortSignal) => Promise<T>;
@@ -38,14 +48,14 @@ export function useSession<Me = unknown>(): Session<Me> {
 export interface SessionGateProps {
   /** Before `/me`, `/login` and `/logout` in the api: `/admin`, or nothing for the owner's */
   door: '' | '/admin';
-  signIn: (way: WayIn) => ReactNode;
+  signIn: ComponentType<WayIn>;
   children: ReactNode;
 }
 /**
  * Shows its children to someone with a session, and `signIn` to anyone else. The address stays as it is, so
  * after signing in they are where they wanted to be.
  */
-export function SessionGate({ door, signIn, children }: SessionGateProps) {
+export function SessionGate({ door, signIn: Way, children }: SessionGateProps) {
   const [state, setState] = useState<State>({ at: 'asking' });
   const ask = useCallback(
     (signal?: AbortSignal) =>
@@ -66,7 +76,7 @@ export function SessionGate({ door, signIn, children }: SessionGateProps) {
   const session = useMemo(() => state.at === 'in' && open(door, state, setState), [door, state]);
   if (session) return <Context value={session}>{children}</Context>;
   if (state.at === 'out')
-    return signIn({ door, ended: state.ended, enter: (me) => setState({ at: 'in', me }) });
+    return <Way door={door} ended={state.ended} enter={(me) => setState({ at: 'in', me })} />;
   if (state.at === 'failed') return <Closed error={state.error} again={() => void ask()} />;
   return <Splash />;
 }
@@ -92,14 +102,11 @@ function open(door: string, state: State & { at: 'in' }, setState: (f: (now: Sta
 function Closed({ error, again }: { error: ApiError; again: () => void }) {
   return (
     <main className="app-broken">
-      <Empty
-        title={error.message}
-        action={
-          <Button kind="main" onClick={again}>
-            جرّب كمان مرة
-          </Button>
-        }
-      />
+      <Logo />
+      <h1>{error.message}</h1>
+      <Button kind="main" onClick={again}>
+        جرّب كمان مرة
+      </Button>
     </main>
   );
 }

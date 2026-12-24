@@ -41,10 +41,11 @@ export const test = base.extend<Fixtures, { built: void }>({
       await build();
       await use();
     },
-    { scope: 'worker', timeout: 15 * 60_000 },
+    { scope: 'worker', auto: true, timeout: 15 * 60_000 },
   ],
   server: [
-    async ({ built: _ }, use) => {
+    // oxlint-disable-next-line no-empty-pattern -- as above
+    async ({}, use) => {
       const server = await realServer();
       await use(server);
       await server.end();
