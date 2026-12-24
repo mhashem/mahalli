@@ -48,6 +48,19 @@ describe('recording', () => {
     expect(await till.record(saleOf())).toMatchObject({ no: 1002 });
   });
 
+  it('asks the browser to keep the data, and says whether it will', async () => {
+    const persist = vi.fn(async () => true);
+    vi.stubGlobal('navigator', { storage: { persist } });
+    const till = await openTab(new FakeServer(), newDisk());
+    await expect.poll(() => till.view.persistent).toBe(true);
+    expect(persist).toHaveBeenCalledOnce();
+    persist.mockResolvedValue(false);
+    const refused = await openTab(new FakeServer(), newDisk());
+    await expect.poll(() => persist.mock.calls.length).toBe(2);
+    expect(refused.view.persistent).toBe(false);
+    vi.unstubAllGlobals();
+  });
+
   it('asks for a branch and for a person first', async () => {
     const server = new FakeServer();
     const till = await openTab(server, newDisk());
