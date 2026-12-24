@@ -1175,9 +1175,11 @@ dependencies = [
  "mahalli-api",
  "mahalli-store",
  "mahalli-whatsapp",
+ "sqlx",
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "uuid",
 ]
 
 [[package]]
@@ -1186,6 +1188,7 @@ version = "0.1.0"
 dependencies = [
  "futures",
  "mahalli-domain",
+ "rand",
  "serde",
  "serde_json",
  "sqlx",

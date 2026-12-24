@@ -2,7 +2,7 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)] // helpers outside #[test] count as code
 
-use mahalli_domain::check::{self, Rejection, read};
+use mahalli_domain::check::{self, Rejection, read, read_text};
 use serde_json::{Value, json};
 
 const NOW: i64 = 1_767_225_600_000;
@@ -269,13 +269,24 @@ fn refuses_text_that_the_database_cannot_hold_and_an_empty_id() {
 }
 
 #[test]
-fn refuses_a_time_more_than_a_day_ahead() {
+fn tells_a_time_too_far_ahead_from_what_can_never_be_right() {
+    let early = json!({"at": NOW + DAY + 1});
     assert_taken(&with(sale(), json!({"at": NOW + DAY})));
-    assert_eq!(
-        refused(&with(sale(), json!({"at": NOW + DAY + 1}))),
-        Rejection::Time
-    );
+    assert_eq!(refused(&with(sale(), early.clone())), Rejection::Ahead);
     assert_eq!(refused(&with(sale(), json!({"at": -1}))), Rejection::Time);
+    let also_wrong = with(with(sale(), early), json!({"total": 1}));
+    assert_eq!(
+        refused(&also_wrong),
+        Rejection::Total,
+        "waiting will not make this one right"
+    );
+}
+
+#[test]
+fn half_an_emoji_is_a_bad_shape() {
+    let sent = sale().to_string().replace("لبنة", "\\ud83d");
+    assert!(matches!(read_text(&sent, NOW), Err(Rejection::Shape(_))));
+    assert!(read_text(&sent.replace("\\ud83d", "\\ud83d\\ude00"), NOW).is_ok());
 }
 
 #[test]

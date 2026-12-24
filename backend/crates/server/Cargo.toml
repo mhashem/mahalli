@@ -21,3 +21,7 @@ mahalli-whatsapp = { version = "0.1.0", path = "../whatsapp" }
 tokio = { version = "1.55.0", features = ["full"] }
 tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", features = ["env-filter", "json"] }
+uuid = "1.30.0"
+
+[dev-dependencies]
+sqlx = { version = "0.9.1", default-features = false, features = ["macros", "migrate", "postgres", "runtime-tokio"] }

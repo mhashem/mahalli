@@ -3,8 +3,8 @@
 mod support;
 
 use futures::future::join_all;
+use mahalli_domain::event::Body;
 use mahalli_store::events;
-use serde_json::json;
 use sqlx::PgPool;
 use time::OffsetDateTime;
 
@@ -14,10 +14,7 @@ use support::a_branch;
 async fn events_added_at_once_get_every_number_once(db: PgPool) {
     let (actor, branch) = a_branch(&db).await;
     let add = async |n: i64| {
-        let bodies = [
-            json!({ "type": "rateSet", "rate": n }),
-            json!({ "type": "rateSet", "rate": n + 1 }),
-        ];
+        let bodies = [Body::RateSet { rate: n }, Body::RateSet { rate: n + 1 }];
         let mut tx = db.begin().await.unwrap();
         events::append(&mut tx, branch, actor.user_id, OffsetDateTime::now_utc(), &bodies)
             .await
