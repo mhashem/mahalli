@@ -23,7 +23,7 @@ async fn main() -> ExitCode {
     let done = match env::args().nth(1).as_deref() {
         None => serve().await,
         Some("health") => ask_health().await,
-        Some("admin") => make_admin().await,
+        Some("admin") => admin::run().await.map_err(|error| format!("{error:#}")),
         Some(_) => Err("usage: mahalli [health | admin create]".into()),
     };
     match done {
@@ -48,13 +48,6 @@ async fn serve() -> Result<(), String> {
         tracing::error!(error = format!("{error:#}"), "cannot go on");
         format!("mahalli stopped: {error:#}")
     })
-}
-
-async fn make_admin() -> Result<(), String> {
-    let database_url = setting("DATABASE_URL").ok_or("DATABASE_URL is not set")?;
-    admin::run(&database_url)
-        .await
-        .map_err(|error| format!("{error:#}"))
 }
 
 /// For the health check of the container, whose image has nothing else that could ask.

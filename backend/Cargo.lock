@@ -1243,7 +1243,6 @@ dependencies = [
  "ipnet",
  "mahalli-api",
  "mahalli-store",
- "mahalli-whatsapp",
  "metrics",
  "metrics-exporter-prometheus",
  "reqwest",

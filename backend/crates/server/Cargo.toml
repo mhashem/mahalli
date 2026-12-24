@@ -18,7 +18,6 @@ axum = "0.8.9"
 ipnet = "2.12.3"
 mahalli-api = { version = "0.1.0", path = "../api" }
 mahalli-store = { version = "0.1.0", path = "../store" }
-mahalli-whatsapp = { version = "0.1.0", path = "../whatsapp" }
 metrics = "0.25.1"
 metrics-exporter-prometheus = { version = "0.19.0", default-features = false }
 rpassword = "8.0.0"

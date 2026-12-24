@@ -2,13 +2,14 @@
 use std::env;
 
 use anyhow::{Context, bail};
-use mahalli_store::PgConnectOptions;
+
+use crate::{config, setting};
 
 const USAGE: &str = "usage: mahalli admin create --name <name> --phone <phone>
 The password is asked for, or taken from MAHALLI_ADMIN_PASSWORD. It is never an argument: other people on the
 machine can read those.";
 
-pub async fn run(database_url: &str) -> anyhow::Result<()> {
+pub async fn run() -> anyhow::Result<()> {
     let args: Vec<String> = env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let (name, phone) = match args[..] {
@@ -16,10 +17,9 @@ pub async fn run(database_url: &str) -> anyhow::Result<()> {
         | ["admin", "create", "--phone", phone, "--name", name] => (name, phone),
         _ => bail!(USAGE),
     };
+    let database = config::database_options(setting).map_err(anyhow::Error::msg)?;
     let password = password()?;
-    // Not the setting itself in the error: it holds the password of the database.
-    let options: PgConnectOptions = database_url.parse().ok().context("DATABASE_URL is wrong")?;
-    let db = mahalli_store::pool(options, 1);
+    let db = mahalli_store::pool(database, 1);
     mahalli_store::migrate(&db)
         .await
         .context("cannot prepare the database")?;
