@@ -5,6 +5,7 @@ import { expect, test as base, type Page } from '@playwright/test';
 import { preview, type Plugin } from 'vite';
 import type { ShopEvent } from '../../src/domain/events.ts';
 import { fold, type State } from '../../src/domain/state.ts';
+import { dayEvents } from '../../test/screens/day.ts';
 import { OWNER, shopEvents } from '../../test/screens/shop.ts';
 import { FakeServer } from '../../test/till/fake-server.ts';
 import { RANA } from '../../test/till/shop.ts';
@@ -25,6 +26,10 @@ class Site {
     this.server.people = [OWNER, RANA];
     this.clockOff = 0;
     for (const event of shopEvents()) this.server.add(event);
+  }
+  /** Sales, debts and expenses of today, for the screens that look back */
+  addDay(sales?: number): void {
+    for (const event of dayEvents(sales)) this.server.add(event);
   }
   events = (): ShopEvent[] => this.server.events();
   /** What the server would add up from all it got */
@@ -105,6 +110,25 @@ export async function openShop(page: Page, site: Site, name?: string): Promise<v
   await enroll(page, site);
   await signIn(page, name);
 }
+/** Another screen, also one that is behind «المزيد» on a phone. */
+export async function goTo(page: Page, name: string): Promise<void> {
+  const inNav = page.getByRole('navigation').getByRole('button', { name, exact: true });
+  if (await inNav.isVisible()) await inNav.click();
+  else {
+    await page.getByRole('navigation').getByRole('button', { name: 'المزيد' }).click();
+    await page.getByRole('main').getByRole('button', { name, exact: true }).click();
+  }
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+}
+/** Past the PIN of the first person, to another one who works on the same till. */
+export async function changePerson(page: Page, name: string): Promise<void> {
+  await page.getByTitle('قفّل الشاشة').click();
+  await signIn(page, name);
+}
+/** On a phone the list and what is chosen in it take turns. */
+export async function backToList(page: Page): Promise<void> {
+  if (isPhone(page)) await page.getByRole('main').getByRole('button', { name: 'رجوع' }).click();
+}
 export const tile = (page: Page, name: string) => page.locator('.mh-tile', { hasText: name });
 /** The invoice of the design: $6.65. */
 export async function fill(page: Page): Promise<void> {
@@ -120,7 +144,7 @@ export const button = (page: Page, name: string | RegExp) =>
 export const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 0) < 820;
 
 /** Accessible, and in Arabic: the only Latin words are what people here call them. */
-export async function check(page: Page, allowed: RegExp = /barcode/g): Promise<void> {
+export async function check(page: Page, allowed: RegExp = /barcode|Excel/g): Promise<void> {
   // the short animations change colours while they run
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
