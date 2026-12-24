@@ -5,6 +5,8 @@ import type { ShopEvent } from '../domain/events.ts';
 export interface Stored {
   seq: number;
   event: ShopEvent;
+  /** Its place among this device's own events, when it is one: a server that lost it gets it again. */
+  n?: number;
 }
 /** An event of this device that has not come back from the server yet. `n` is its place among them. */
 export interface Own {
@@ -25,7 +27,8 @@ export interface Own {
  */
 export interface Checkpoint {
   version: number;
-  branchId: string;
+  /** Which log this is the sum of. It changes with the branch, and when the server's log was replaced. */
+  era: number;
   seq: number;
   state: State;
   undone: string[];
@@ -43,8 +46,8 @@ export interface Limits {
 }
 export const LIMITS: Limits = { keep: 500, max: 2000 };
 
-export const emptyBase = (branchId: string): Base => ({
-  checkpoint: { version: STATE_VERSION, branchId, seq: 0, state: empty(), undone: [] },
+export const emptyBase = (era: number): Base => ({
+  checkpoint: { version: STATE_VERSION, era, seq: 0, state: empty(), undone: [] },
   tail: [],
 });
 export const tipOf = (b: Base): number => b.tail.at(-1)?.seq ?? b.checkpoint.seq;

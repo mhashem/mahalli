@@ -28,7 +28,7 @@ export class Book {
   directory: Directory = NO_DIRECTORY;
   aside: Rejected[] = [];
   own: Own[] = [];
-  state: State = emptyBase('').checkpoint.state;
+  state: State = emptyBase(0).checkpoint.state;
   private last: ShopEvent | null = null;
   /** The number of this device's newest event when the disk was last read. */
   private seen = 0;
@@ -87,19 +87,19 @@ export class Book {
 
   private async stored(): Promise<Base> {
     const checkpoint = await this.store.checkpoint();
-    return checkpoint ? { checkpoint, tail: [] } : emptyBase('');
+    return checkpoint ? { checkpoint, tail: [] } : emptyBase(0);
   }
 
   private async catchUp(old: Base): Promise<{ snapshot: Snapshot; base: Base }> {
     const snapshot = await this.store.snapshot(tipOf(old));
     const base = snapshot.log.length ? { ...old, tail: [...old.tail, ...snapshot.log] } : old;
-    if (snapshot.device?.branchId === old.checkpoint.branchId) {
+    if (snapshot.era === old.checkpoint.era) {
       const buried = buriedIn(base);
       if (!buried.length || !(await this.store.hasStored(buried))) return { snapshot, base };
     }
-    // another branch, or something old was taken back: add up again from the first event
+    // another log, or something old was taken back: add up again from the first event
     const whole = await this.store.snapshot(0);
-    return { snapshot: whole, base: { ...emptyBase(whole.device?.branchId ?? ''), tail: whole.log } };
+    return { snapshot: whole, base: { ...emptyBase(whole.era), tail: whole.log } };
   }
 
   /** No waiting in here: what this tab wrote after the snapshot was read is still in `own` and stays. */

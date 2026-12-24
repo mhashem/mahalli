@@ -1,16 +1,13 @@
 import type { ShopEvent, User } from '../domain/events.ts';
 import type { State } from '../domain/state.ts';
-import { call } from './api.ts';
 import { Book } from './book.ts';
 import { Database } from './database.ts';
-import { ApiError, TillError } from './errors.ts';
+import { TillError } from './errors.ts';
+import { Exchange } from './exchange.ts';
 import { LIMITS, type Limits } from './ledger.ts';
 import { checkPin } from './pin.ts';
-import { TillStore, type Answer, type Batch, type Device, type Recordable, type Rejected } from './store.ts';
+import { TillStore, type Device, type Recordable, type Rejected } from './store.ts';
 import { Syncer, type SyncStatus } from './syncer.ts';
-
-export const VERSION: string = import.meta.env.VITE_VERSION ?? 'dev';
-const SYNC_TIMEOUT = 30_000;
 
 export interface Connection {
   /** `refused`: the owner stopped this device's token. Selling goes on; a new `enroll` starts sync again. */
@@ -62,7 +59,6 @@ const withoutToken = ({ id, name, number, branchId }: Device): Omit<Device, 'tok
 export class Till {
   view: TillView;
   private readonly limits: Limits;
-  private readonly send: typeof fetch;
   private readonly database: Database;
   private readonly store: TillStore;
   private readonly book: Book;
@@ -70,7 +66,7 @@ export class Till {
   private readonly tabs: BroadcastChannel;
   private readonly listeners = new Set<() => void>();
   private started: Promise<void> | null = null;
-  private user: User | null = null;
+  private signedIn: { person: User; branchId: string } | null = null;
   private status: SyncStatus = 'connecting';
   private refusedToken: string | null = null;
   private persistent = false;
@@ -79,12 +75,24 @@ export class Till {
 
   constructor({ name = 'mahalli', fetch: send, limits = LIMITS }: TillParts = {}) {
     this.limits = limits;
-    this.send = send ?? ((...a) => fetch(...a));
     this.database = new Database(name);
     this.store = new TillStore(this.database);
     this.book = new Book(this.store, limits);
+    const exchange = new Exchange({
+      store: this.store,
+      fetch: send ?? ((...a) => fetch(...a)),
+      onStored: () => {
+        this.tellTabs();
+        return this.reread();
+      },
+      onRefused: (token) => (this.refusedToken = token),
+    });
     this.syncer = new Syncer({
-      round: (limit, signal) => alone(`${name}-sync`, signal, () => this.sync(limit, signal)),
+      round: async (limit, signal) => {
+        // a tab that was killed in the middle told nobody what it wrote
+        await this.reread();
+        await alone(`${name}-sync`, signal, () => exchange.round(limit, signal));
+      },
       onStatus: (status) => this.became(status),
     });
     this.tabs = new BroadcastChannel(name);
@@ -148,26 +156,37 @@ export class Till {
   };
 
   readonly signIn = async (userId: string, pin: string): Promise<boolean> => {
-    const person = this.view.people.find((x) => x.id === userId);
-    if (!person || !(await checkPin(pin, person))) return false;
-    this.user = person;
+    const { people, device } = this.view;
+    const person = people.find((x) => x.id === userId);
+    if (!device || !person || !(await checkPin(pin, person))) return false;
+    this.signedIn = { person, branchId: device.branchId };
     this.publish();
-    return true;
+    return this.view.user !== null;
   };
 
   readonly signOut = (): void => {
-    this.user = null;
+    this.signedIn = null;
     this.publish();
   };
 
   /** Makes this browser a till, or gives a stopped one its new token. */
   readonly enroll = async (device: Device): Promise<void> => {
     await this.start();
-    await this.store.enroll(device);
+    await this.store.enroll(device).catch((e: unknown) => {
+      throw this.waysOut(e);
+    });
     this.tellTabs();
     await this.follow();
     void this.syncer.now();
   };
+
+  /** A stopped token cannot send what waits, so "connect to the internet" would not help. */
+  private waysOut(e: unknown): unknown {
+    const stuck = e instanceof TillError && e.code === 'unsent' && this.refusedToken !== null;
+    return stuck
+      ? new TillError('unsent_refused', { branch: this.book.directory.branch?.name ?? 'المحل القديم' })
+      : e;
+  }
 
   /** For a "try now" button. Resolves when the try is over, whatever came of it. */
   readonly syncNow = (): Promise<void> => this.syncer.now();
@@ -180,8 +199,8 @@ export class Till {
   private async who(): Promise<{ branchId: string; by: string }> {
     await this.start();
     if (!this.book.device) throw new TillError('no_device');
-    if (!this.user) throw new TillError('no_user');
-    return { branchId: this.book.device.branchId, by: this.user.id };
+    if (!this.view.user) throw new TillError('no_user');
+    return { branchId: this.book.device.branchId, by: this.view.user.id };
   }
 
   private wrote(own: Parameters<Book['add']>[0]): void {
@@ -191,10 +210,14 @@ export class Till {
     this.syncer.poke();
   }
 
-  /** The disk changed under this tab. A new token means that a refused till may try again. */
-  private async follow(): Promise<void> {
+  private async reread(): Promise<void> {
     await this.book.refresh();
     this.publish();
+  }
+
+  /** The disk changed under this tab. A new token means that a refused till may try again. */
+  private async follow(): Promise<void> {
+    await this.reread();
     if (this.refusedToken === null || this.book.device?.token === this.refusedToken) return;
     this.refusedToken = null;
     this.became('connecting');
@@ -208,40 +231,6 @@ export class Till {
     if (status === 'refused') void this.follow().catch(() => {});
   }
 
-  private async sync(limit: number, signal: AbortSignal): Promise<void> {
-    const held = new Set<string>();
-    let more = true;
-    while (more) {
-      const batch = await this.store.batch(limit, held);
-      if (!batch) return;
-      const answer = await this.ask(batch, signal);
-      await this.store.take(batch, answer);
-      this.tellTabs();
-      await this.book.refresh();
-      this.publish();
-      const { accepted, rejected, retry = [], events } = answer;
-      for (const id of retry) held.add(id);
-      const moved = events.length + accepted.length + rejected.length + retry.length > 0;
-      more = moved && (answer.more || batch.left > 0);
-    }
-  }
-
-  private async ask({ device, after, events, pending }: Batch, signal: AbortSignal): Promise<Answer> {
-    try {
-      const body = { events, after, pending, version: VERSION };
-      return await call<Answer>('POST', '/sync', {
-        body,
-        token: device.token,
-        timeout: SYNC_TIMEOUT,
-        signal,
-        fetch: this.send,
-      });
-    } catch (e) {
-      if (e instanceof ApiError && e.isRefusal) this.refusedToken = device.token;
-      throw e;
-    }
-  }
-
   private async askToPersist(): Promise<void> {
     this.persistent = (await navigator.storage?.persist?.().catch(() => false)) ?? false;
     this.publish();
@@ -253,6 +242,8 @@ export class Till {
   }
 
   private publish(): void {
+    // a person belongs to a branch: a till that moved asks again who is there
+    if (this.signedIn?.branchId !== this.book.device?.branchId) this.signedIn = null;
     this.view = this.look();
     for (const listener of this.listeners) listener();
   }
@@ -266,7 +257,7 @@ export class Till {
       branch: directory.branch,
       subscription: directory.subscription,
       people: directory.people,
-      user: this.user,
+      user: this.signedIn?.person ?? null,
       state,
       undoable: this.book.undoable(),
       connection: {

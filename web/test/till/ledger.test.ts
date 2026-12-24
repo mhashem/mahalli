@@ -21,7 +21,7 @@ const more = (base: Base, events: ShopEvent[]): Base => {
 describe('compact', () => {
   it('stops before an event whose taking back the server has not settled', () => {
     const waiting = [own(1, undone('e2'))];
-    const base = compact(more(emptyBase('b'), sales(10)), waiting, limits);
+    const base = compact(more(emptyBase(0), sales(10)), waiting, limits);
     expect(base.checkpoint.seq).toBe(1);
     expect(stateOf(base, waiting).sales).toHaveLength(9);
     expect(stateOf(base, []).sales).toHaveLength(10); // the server refused it: the sale counts again
@@ -29,7 +29,7 @@ describe('compact', () => {
 
   it('remembers what it left out, so it is not made again for it', () => {
     const events = [...sales(10), undone('e2')];
-    const base = compact(more(emptyBase('b'), events), [], limits);
+    const base = compact(more(emptyBase(0), events), [], limits);
     expect(base.checkpoint).toMatchObject({ seq: 8, undone: ['e2'] });
     expect(buriedIn(base)).toEqual([]);
     expect(stateOf(base, [])).toEqual(fold(events));
@@ -37,7 +37,7 @@ describe('compact', () => {
 
   it('leaves out an event that comes after its own taking back', () => {
     const early = [undone('late'), ...sales(10)];
-    const base = more(compact(more(emptyBase('b'), early), [], limits), [event('late')]);
+    const base = more(compact(more(emptyBase(0), early), [], limits), [event('late')]);
     expect(base.checkpoint.seq).toBeGreaterThan(1);
     expect(stateOf(base, [])).toEqual(fold([...early, event('late')]));
     expect(stateOf(base, []).sales).toHaveLength(10);

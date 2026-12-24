@@ -94,7 +94,10 @@ class Shop {
   async check(): Promise<void> {
     for (const [i, pair] of this.tabs.entries()) {
       const truth = slowState(await onDisk(this.disks[i]!));
-      for (const till of pair) await expect.poll(() => till.view.state).toEqual(truth);
+      for (const till of pair) {
+        await till.syncNow(); // the network is cut; but a tab closed in the middle may have told nobody
+        expect(till.view.state).toEqual(truth);
+      }
     }
   }
 

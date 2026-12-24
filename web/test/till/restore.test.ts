@@ -108,11 +108,16 @@ describe('a server put back from an older backup', () => {
     const till = await newTill(server);
     await sell(till, 1);
     await till.syncNow();
-    const changed = { status: 409, body: { error: { code: 'log_changed', message: '' } } };
-    server.replies.push(...Array.from({ length: 50 }, () => changed));
+    const handle = server.handle.bind(server);
+    let refused = 0;
+    server.handle = (token, body) => {
+      if (body.after === 0) return handle(token, body);
+      if (++refused > 20) server.down = true; // ends the test should it go round and round
+      return { status: 409, body: { error: { code: 'log_changed', message: '' } } };
+    };
     await till.syncNow();
     expect(till.view.connection.status).toBe('offline');
-    expect(server.replies.length).toBeGreaterThan(45);
+    expect(refused).toBe(2);
     expect(till.view.state.sales).toHaveLength(1);
   });
 });

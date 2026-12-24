@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { Database } from '../../src/data/database.ts';
+import { TillStore } from '../../src/data/store.ts';
 import { FakeServer } from './fake-server.ts';
 import { OPENED, breadSaved, saleOf } from './shop.ts';
 import { closeTab, newDisk, newTill, onDisk, openTab } from './tabs.ts';
@@ -105,6 +107,18 @@ describe('several tills', () => {
     const numbers = server.events().map((e) => (e.type === 'sold' ? e.no : 0));
     expect(numbers).toEqual(Array.from({ length: 20 }, (_, i) => 1001 + i));
   });
+});
+
+it('finds what a tab wrote that was killed before it could tell, also with the network cut', async () => {
+  const server = new FakeServer();
+  const disk = newDisk();
+  const till = await newTill(server, { disk });
+  server.down = true;
+  const db = new Database(disk);
+  await new TillStore(db).append('b1', 'u-rana', saleOf());
+  await db.close();
+  await till.syncNow();
+  expect(till.view.state.sales).toHaveLength(1);
 });
 
 describe('refusals', () => {

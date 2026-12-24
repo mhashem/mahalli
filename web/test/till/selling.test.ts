@@ -161,6 +161,7 @@ describe('moving a till', () => {
     await till.enroll(other);
     await till.syncNow();
     expect(till.view.state.sales).toEqual([]);
+    await till.signIn(RANA.id, '1234');
     expect(await till.record(saleOf())).toMatchObject({ no: 1001 });
     await till.syncNow();
     expect([server.events('b1').length, server.events('b2').length]).toEqual([1, 1]);

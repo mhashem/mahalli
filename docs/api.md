@@ -1,6 +1,6 @@
 # API
 
-JSON over HTTPS under `/api/v1`. Times are Unix milliseconds, money is integer cents or lira, ids are UUIDs except `itemId`, `customerId` and `saleId`, which tills make. Errors are `{"error":{"code":"...","message":"..."}}`; `message` is Lebanese Arabic and safe to show. Codes: `bad_request` 400, `unauthorized` 401, `forbidden` 403 (the caller's own account, but not allowed), `not_found` 404 (also for anything of another account), `conflict` 409, `too_many` 429 with `Retry-After`, `internal` 500. Bodies over 2 MB answer 413. Lists page with `?cursor=&limit=` and return `{"items":[],"next":null}`.
+JSON over HTTPS under `/api/v1`. Times are Unix milliseconds, money is integer cents or lira, ids are UUIDs except `itemId`, `customerId` and `saleId`, which tills make. Errors are `{"error":{"code":"...","message":"..."}}`; `message` is Lebanese Arabic and safe to show. Codes: `bad_request` 400, `unauthorized` 401, `forbidden` 403 (the caller's own account, but not allowed), `not_found` 404 (also for anything of another account), `conflict` and `log_changed` 409, `too_many` 429 with `Retry-After`, `internal` 500. Bodies over 2 MB answer 413. Lists page with `?cursor=&limit=` and return `{"items":[],"next":null}`.
 
 Auth column: **none**, **user** (session cookie), **device** (bearer), **admin** (platform cookie). `O` owner only, `M` owner or a manager of that branch.
 
@@ -29,7 +29,7 @@ Pins and passwords never come back. Phones are stored as E.164 (`+961...`) and a
 
 | Method and path | Auth | Body -> answer |
 | --- | --- | --- |
-| POST /sync | device | `{events:[ShopEvent], after:seq, pending, version}` -> `{accepted:[id], rejected:[{id, reason}], retry:[id], events:[{seq, event}], more, people:[TillUser], branch:{name}, subscription:{status}}` |
+| POST /sync | device | `{events:[ShopEvent], after:seq, afterId, pending, version}` -> `{accepted:[id], rejected:[{id, reason}], retry:[id], events:[{seq, event}], more, people:[TillUser], branch:{name}, subscription:{status}}` |
 
 - At most 500 events up and 1000 down per call; `more` says to call again.
 - An event id seen before counts as accepted and changes nothing. A rejected event is one the server can never take (bad shape, unknown type, amounts that do not add up); the till keeps it aside and goes on.
@@ -41,9 +41,11 @@ Pins and passwords never come back. Phones are stored as E.164 (`+961...`) and a
   - `at` is at most 1 day ahead of the server; an event beyond that goes in `retry`, not in `rejected`. However old is fine: a till can be offline for long.
 - `reason` is a short English text for logs, such as `total: not the lines less the discount`. It is not for the cashier.
 - `events` holds everything after `after`, the caller's own included.
+- `afterId` is the id of the event the till has at `after`, null at 0. When the server's event at `after` has another id, or there is none, its log is not the one the till pulled: it was put back from a backup. It then stores nothing and answers 409 with the code `log_changed`. The till pulls the whole log again from 0, then sends again every event of its own that the new log lacks, in their order. So events can come a second time long after they were accepted, also from a device other than the one that first sent them, when a till was enrolled again.
+- An `undone` is accepted when its event was made by the same device, or by a device of the same branch that is now revoked: a till that was enrolled again may take back what it did before. Otherwise it is rejected.
 - `TillUser = {id, name, role, pinSalt, pinHash}` for the active users of the branch. `pinSalt` (16 random bytes) and `pinHash` (32 bytes) are standard base64 with padding; the hash is PBKDF2-HMAC-SHA256 of the PIN's ASCII digits with 210,000 rounds. To check an implementation: PIN `1234` with salt `AAECAwQFBgcICQoLDA0ODw==` gives `lC7thYbwSqjMSxRTfrArtgG2cXSbb5XAei0iYfg+dac=`.
 - `pending` is how many events still wait on the till after the ones in this call. `version` is the app's version, a string.
-- `seq` starts at 1, only grows within a branch, and an event becomes visible to a pull only when every event with a smaller `seq` is: a till never asks again for what lies before its `after`.
+- `seq` starts at 1, only grows within a branch, and an event becomes visible to a pull only when every event with a smaller `seq` is: a till never asks again for what lies before its `after`, except after `log_changed`.
 - A late subscription never blocks sync.
 
 ## Reports (from server tables)

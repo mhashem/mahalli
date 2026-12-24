@@ -5,14 +5,16 @@ const MESSAGES = {
   blocked: 'البرنامج مفتوح بشبّاك تاني. سكّرو وجرّب كمان مرة.',
   no_device: 'هالجهاز بعدو مش مربوط بمحل. خلّي صاحب المحل يربطو.',
   no_user: 'اختار اسمك واكتب رقمك السرّي بالأول.',
-  unsent: 'في عمليات بعدها ما وصلت. شبّك عالإنترنت لتوصل، وبعدين غيّر المحل.',
+  unsent: 'في عمليات بعدها ما وصلت. شبّك عالإنترنت وتأكّد من ساعة الجهاز لتوصل، وبعدين غيّر المحل.',
+  unsent_refused:
+    'في عمليات من «{branch}» بعدها ما وصلت. اربط الجهاز بـ«{branch}» بالأول لتوصل، وبعدين انقلو.',
 } as const;
 export type TillProblem = keyof typeof MESSAGES;
 
 export class TillError extends Error {
   readonly code: TillProblem;
-  constructor(code: TillProblem, cause?: unknown) {
-    super(MESSAGES[code], { cause });
+  constructor(code: TillProblem, { cause, branch = '' }: { cause?: unknown; branch?: string } = {}) {
+    super(MESSAGES[code].replaceAll('{branch}', branch), { cause });
     this.name = 'TillError';
     this.code = code;
   }
@@ -29,6 +31,10 @@ export class ApiError extends Error {
     this.status = status;
     this.code = code;
     this.retryAfter = retryAfter;
+  }
+  /** The server's log is not the one we pulled: it was put back from a backup. */
+  get isLogChanged(): boolean {
+    return this.status === 409 && this.code === 'log_changed';
   }
   /** Our server does not know this token. A 401 from anything in between must not stop the sync for good. */
   get isRefusal(): boolean {

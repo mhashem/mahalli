@@ -42,7 +42,7 @@ function abort(tx: IDBTransaction): void {
 function problem(cause: unknown): TillError {
   if (cause instanceof TillError) return cause;
   const full = cause instanceof Error && cause.name === 'QuotaExceededError';
-  return new TillError(full ? 'disk_full' : 'storage', cause);
+  return new TillError(full ? 'disk_full' : 'storage', { cause });
 }
 
 /** IndexedDB with promises. What `run` wrote is on disk when it resolves; when it rejects nothing was written. */
