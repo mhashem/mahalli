@@ -15,7 +15,7 @@ Why: selling offline, taking things back, several devices, and an audit trail ar
 
 An item's count is never part of an edit: `itemSaved` changes name and price, `stockCounted`, `stockReceived` and `sold` change the count. So a price edit on one till cannot undo a sale on another.
 
-Taking back (`undone`) removes the named event from the sum. A till may only take back its own last event.
+Taking back (`undone`) removes the named event from the sum. A till may only take back its own last event, and only while it is among the newest 500 of the branch, so that tills can keep the sum of what is older (`docs/till-data.md`).
 
 Stock may go below zero when two offline tills sell the last piece. That is true to what happened, so it is shown and never blocks.
 
