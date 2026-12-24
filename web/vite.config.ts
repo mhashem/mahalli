@@ -24,7 +24,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         globIgnores: ['assets/owner/**', 'assets/admin/**'], // a till never needs them, and they need the network anyway
-        navigateFallbackDenylist: [/^\/api\//],
+        // the kept page names owner and admin chunks that are gone after the next release: ask the server for theirs
+        navigateFallbackDenylist: [/^\/api\//, /^\/(owner|admin)(\/|$)/],
       },
       manifest: {
         name: 'محلّي',

@@ -43,6 +43,17 @@ test('the service worker does not bring owner or admin code to a till', async ({
   expect(worker).not.toMatch(/assets\/(owner|admin)\//);
 });
 
+test('owner and admin open with the page of today, not the one the worker keeps', async ({ page }) => {
+  // the kept page names chunks that are gone after the next release
+  await page.goto('/');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+  const kept = async (path: string) => (await page.goto(path))?.fromServiceWorker();
+  expect(await kept('/stock')).toBe(true);
+  for (const path of ['/owner', '/owner/branches', '/admin']) expect(await kept(path)).toBe(false);
+});
+
 test('the gallery is not in what we ship', () => {
   const files = readdirSync('dist', { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.js'));
   expect(files.length).toBeGreaterThan(3);
