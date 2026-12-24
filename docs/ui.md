@@ -17,6 +17,7 @@ import { Button, CartLine, Money } from '../ui/index.ts';
 - Everything to tap is at least 48 px (`--touch-min`). The design draws small buttons at 44; issue #8 asks for 48.
 - On a dark ground of your own set `--focus: var(--sun)`, so the focus ring shows.
 - Under 820 px a screen is one column. Use `@media (max-width: 819.98px)`.
+- Something a cashier taps fast is a `Tap` (`src/ui/Tap.tsx`), not a `<button>`: a browser drops the `click` of two thumbs that overlap. Tiles, pads, keys and `+`/`−` are.
 - Say what happened with a toast and offer to take it back. Never ask «متأكد؟».
 
 ## Selling
@@ -35,10 +36,11 @@ import { Button, CartLine, Money } from '../ui/index.ts';
 
 | Component | Props |
 | --- | --- |
-| `Field` | `label`, `value`, `onChange(text)`, `hint?`, `error?`, `big?`, and what an `<input>` takes (`type`, `inputMode`, `disabled`) |
+| `Field` | `label`, `value`, `onChange(text)`, `hint?`, `error?`, `big?`, and what an `<input>` takes (`type`, `inputMode`, `disabled`, `focusHere`) |
 | `SearchField` | `label`, `value`, `onChange(text)` |
-| `NumberPad` | `label`, `value`, `onChange(text)`, `extra?`: `.` for dollars, `000` for lira. The value is text for `parseNumber` |
-| `PinPad` | `onDone(pin)`, `message?`, `disabled?`. On `--ink`. It empties itself after 4 digits |
+| `NumberPad` | `label`, `value`, `onChange(text)`, `extra?`: `.` for dollars, `000` for lira; `focusHere?`. The value is text for `parseNumber` |
+| `PersonButton` | `name`, `chosen`, `onPick`. On `--ink`, in `<div className="mh-people">` |
+| `PinPad` | `onDone(pin)`, `message?`, `disabled?` (while the PIN is checked), `focusHere?`. On `--ink`. It empties itself after 4 digits |
 | `Switch` | `checked`, `onChange(checked)`, `disabled?`, text |
 
 ## Places and lists
@@ -59,6 +61,7 @@ import { Button, CartLine, Money } from '../ui/index.ts';
 | --- | --- |
 | `KpiStrip` | `items: {label, value, note?}[]`, `light?` |
 | `BarChart` | `title`, `bars: {label, value, text}[]` (at most 8, oldest first), `heads?`. A screen reader gets the same as a table |
+| `RankList` | `title`, `rows: {label, value, text?}[]`, biggest first |
 | `AskCard` | `title`, `hint?`, `yes` and `no`: `{label, onClick}` |
 | `AlertRow` | `title`, `reason`, `tone`: `danger` `debt`; `action?: {label, onClick}` |
 | `Toast` | Only the look; screens use `useToast` |

@@ -7,6 +7,7 @@ import {
   Field,
   ListRow,
   NumberPad,
+  PersonButton,
   PinPad,
   SearchField,
   Sheet,
@@ -72,6 +73,21 @@ function Pads() {
   );
 }
 
+function People() {
+  const [who, setWho] = useState('صاحب المحل');
+  return (
+    <Show name="PersonButton" says="مين عم يشتغل، فوق الرقم السري.">
+      <div className="show__ink">
+        <div className="mh-people">
+          {['صاحب المحل', 'رنا'].map((name) => (
+            <PersonButton key={name} name={name} chosen={name === who} onPick={() => setWho(name)} />
+          ))}
+        </div>
+      </div>
+    </Show>
+  );
+}
+
 function Switches() {
   const [print, setPrint] = useState(true);
   return (
@@ -100,7 +116,7 @@ function Overlays() {
         <Button onClick={() => setOpen('sheet')}>افتح Sheet</Button>
         {open === 'sheet' && (
           <Sheet title="زبون جديد" onClose={close}>
-            <Field label="الاسم" value="أبو حسن" onChange={nothing} autoFocus />
+            <Field label="الاسم" value="أبو حسن" onChange={nothing} focusHere />
             <Button kind="main" onClick={close}>
               احفظ
             </Button>
@@ -147,6 +163,7 @@ export function Typing() {
     <Chapter title="كتابة وكبس">
       <Fields />
       <Pads />
+      <People />
       <Show name="SearchField" says="الحقل الوحيد اللي اسمه جوّاته.">
         <SearchField label="فتّش عن غرض" value={search} onChange={setSearch} />
       </Show>

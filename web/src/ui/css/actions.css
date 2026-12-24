@@ -97,7 +97,7 @@
   background: var(--ink);
   color: var(--on-ink);
 }
-.mh-key:disabled {
+.mh-key[aria-disabled] {
   background: var(--fill);
   color: var(--disabled);
 }
@@ -133,6 +133,31 @@
   font-size: 24px;
   font-weight: 600;
 }
+.mh-pad:focus-visible {
+  border-radius: var(--radius-button);
+  outline-offset: 6px;
+}
+.mh-person {
+  min-width: 140px;
+  min-height: 64px;
+  padding: 0 18px;
+  border-radius: var(--radius-tile);
+  background: var(--ink-raised);
+  color: var(--on-ink);
+  font-size: 17px;
+  font-weight: 600;
+}
+.mh-person[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--text);
+}
+.mh-people {
+  --focus: var(--sun);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
 .mh-pin {
   --focus: var(--sun);
   display: flex;
@@ -167,7 +192,7 @@
   background: var(--ink-raised);
   font-size: 26px;
 }
-.mh-pin .mh-pad__key:disabled {
+.mh-pin .mh-pad__key[aria-disabled] {
   color: var(--on-ink-muted);
 }
 .mh-pin__message {

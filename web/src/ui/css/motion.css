@@ -1,7 +1,9 @@
-:is(.mh-btn, .mh-key, .mh-pad__key, .mh-chip, .mh-tile, .mh-step):enabled {
+:is(.mh-btn, .mh-key, .mh-pad__key, .mh-chip, .mh-tile, .mh-step, .mh-person):enabled {
   transition: transform 0.08s ease-out;
 }
-:is(.mh-btn, .mh-key, .mh-pad__key, .mh-chip, .mh-tile, .mh-step):enabled:active {
+:is(.mh-btn, .mh-key, .mh-pad__key, .mh-chip, .mh-tile, .mh-step, .mh-person):enabled:not(
+    [aria-disabled]
+  ):active {
   transform: scale(0.97);
 }
 .mh-switch i::after {
@@ -14,7 +16,9 @@
     animation: none !important;
     transition: none !important;
   }
-  :is(.mh-btn, .mh-key, .mh-pad__key, .mh-chip, .mh-tile, .mh-step):enabled:active {
+  :is(.mh-btn, .mh-key, .mh-pad__key, .mh-chip, .mh-tile, .mh-step, .mh-person):enabled:not(
+      [aria-disabled]
+    ):active {
     transform: none;
   }
 }

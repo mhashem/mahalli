@@ -15,6 +15,7 @@ import {
   Logo,
   Money,
   Nav,
+  RankList,
   Table,
   type NavItem,
 } from '../ui/index.ts';
@@ -157,6 +158,17 @@ function Figures() {
       <Show name="BarChart" says="الوقت من اليمين للشمال. لحد 8 أعمدة." wide>
         <BarChart title="المبيعات حسب الساعة" bars={HOURS} />
         <BarChart title="المبيعات حسب اليوم" bars={WEEK} />
+      </Show>
+      <Show name="RankList" says="الأكتر أول شي. لحد 5.">
+        <RankList
+          title="أكتر شي انباع"
+          rows={[
+            { label: 'خبز عربي', value: 14 },
+            { label: 'زيت 1.8 ليتر', value: 12 },
+            { label: 'لبنة 500 غ', value: 11 },
+            { label: 'توست', value: 0 },
+          ]}
+        />
       </Show>
     </>
   );

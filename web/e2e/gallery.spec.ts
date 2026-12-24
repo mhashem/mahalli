@@ -106,7 +106,7 @@ test('nothing moves for a person who asked for less motion', async ({ page }) =>
 /** Two thumbs: each one goes down before the one before it is up. */
 async function overlapping(page: Page, keys: Locator[]) {
   await keys[0]?.scrollIntoViewIfNeeded();
-  const points = [];
+  const points: { x: number; y: number; id: number }[] = [];
   for (const [id, key] of keys.entries()) {
     const box = await key.boundingBox();
     if (!box) throw new Error('not on the screen');
@@ -117,7 +117,7 @@ async function overlapping(page: Page, keys: Locator[]) {
     chrome.send('Input.dispatchTouchEvent', { type, touchPoints });
   for (let i = 0; i < points.length; i++) {
     await send('touchStart', points.slice(Math.max(0, i - 1), i + 1));
-    if (i > 0) await send('touchEnd', points.slice(i, i + 1));
+    if (i > 0) await send('touchEnd', points.slice(i - 1, i)); // the points that go up
   }
   await send('touchEnd', []);
 }

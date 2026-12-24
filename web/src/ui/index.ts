@@ -16,8 +16,17 @@ export {
   type AskCardProps,
   type ToastProps,
 } from './Notices.tsx';
-export { BarChart, KpiStrip, type Bar, type BarChartProps, type Kpi } from './Numbers.tsx';
+export {
+  BarChart,
+  KpiStrip,
+  RankList,
+  type Bar,
+  type BarChartProps,
+  type Kpi,
+  type Rank,
+} from './Numbers.tsx';
 export { NumberPad, PinPad, type NumberPadProps, type PinPadProps } from './Pad.tsx';
+export { PersonButton, type PersonButtonProps } from './PersonButton.tsx';
 export { CartLine, ProductTile, type CartLineProps, type ProductTileProps, type TileColor } from './Sell.tsx';
 export { Switch, type SwitchProps } from './Switch.tsx';
 export { Table, type Column, type TableProps } from './Table.tsx';

@@ -1,4 +1,5 @@
 import { Money } from './Money.tsx';
+import { Tap } from './Tap.tsx';
 
 export type TileColor = 'bakery' | 'dairy' | 'drinks' | 'food' | 'clean' | 'other';
 
@@ -16,7 +17,7 @@ export interface ProductTileProps {
 /** Goes in a `<div className="mh-tiles">`, the grid of the design. */
 export function ProductTile({ name, price, left, low, color, qty, onAdd }: ProductTileProps) {
   return (
-    <button type="button" className={`mh-tile mh-tile--${color}`} onClick={onAdd}>
+    <Tap className={`mh-tile mh-tile--${color}`} onTap={onAdd}>
       <span className="mh-tile__name">{name}</span>{' '}
       <span className="mh-tile__foot">
         <span className="mh-tile__price">
@@ -30,7 +31,7 @@ export function ProductTile({ name, price, left, low, color, qty, onAdd }: Produ
           {qty} <span className="mh-hidden">بالفاتورة</span>
         </span>
       )}
-    </button>
+    </Tap>
   );
 }
 
@@ -52,13 +53,13 @@ export function CartLine({ name, sum, qty, onMore, onLess }: CartLineProps) {
           <Money>{sum}</Money>
         </span>
       </div>
-      <button type="button" className="mh-step" aria-label={`نقّص ${name}`} onClick={onLess}>
+      <Tap className="mh-step" aria-label={`نقّص ${name}`} onTap={onLess}>
         −
-      </button>
+      </Tap>
       <span className="mh-line__qty">{qty}</span>
-      <button type="button" className="mh-step" aria-label={`زيد ${name}`} onClick={onMore}>
+      <Tap className="mh-step" aria-label={`زيد ${name}`} onTap={onMore}>
         +
-      </button>
+      </Tap>
     </div>
   );
 }

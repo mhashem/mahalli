@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { Money } from './Money.tsx';
+import { Tap } from './Tap.tsx';
 
 export interface KeyProps {
   /** `usd` is always green and `lira` always blue. `ink` is for things that are not money: «+12» */
@@ -10,9 +11,9 @@ export interface KeyProps {
 }
 export function Key({ kind, onClick, disabled, children }: KeyProps) {
   return (
-    <button type="button" className={`mh-key mh-key--${kind}`} disabled={disabled} onClick={onClick}>
+    <Tap className={`mh-key mh-key--${kind}`} off={disabled} onTap={onClick}>
       <Money>{children}</Money>
-    </button>
+    </Tap>
   );
 }
 

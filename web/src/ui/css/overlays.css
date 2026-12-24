@@ -19,6 +19,9 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+.mh-modal__body:focus-visible {
+  outline-offset: -3px;
+}
 .mh-modal__head {
   display: flex;
   align-items: center;

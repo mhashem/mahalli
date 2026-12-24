@@ -73,3 +73,35 @@
   border-radius: var(--radius-bar) var(--radius-bar) 0 0;
   background: var(--action);
 }
+
+.mh-ranks {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+}
+.mh-rank__text {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mh-rank__text b {
+  font-weight: 600;
+}
+.mh-rank__bar {
+  height: 8px;
+  margin-top: 4px;
+  border-radius: 4px;
+  background: var(--fill);
+}
+.mh-rank__bar::after {
+  content: '';
+  display: block;
+  width: var(--w);
+  height: 100%;
+  border-radius: 4px;
+  background: var(--action);
+}

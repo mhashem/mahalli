@@ -1,48 +1,60 @@
-import { useState, type KeyboardEvent } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Icon } from './Icon.tsx';
+import { Tap } from './Tap.tsx';
+import { useAutoFocus } from './useAutoFocus.ts';
 
 const DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
+
+/** What a real key writes on a pad: Arabic digits and points too, as `parseNumber` reads them. */
+function written(e: KeyboardEvent): string {
+  if (e.ctrlKey || e.metaKey || e.altKey) return '';
+  if (e.key === '٫' || e.key === ',') return '.';
+  return e.key
+    .replace(/^[٠-٩]$/, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/^[۰-۹]$/, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
+}
 
 interface KeypadProps {
   label: string;
   extra?: string;
   disabled?: boolean;
+  focusHere?: boolean;
   onKey: (key: string) => void;
   onErase: () => void;
 }
-/** Phone order in both directions of writing. The keys of a real keyboard work too while the focus is on it. */
-function Keypad({ label, extra, disabled, onKey, onErase }: KeypadProps) {
-  const typed = (e: KeyboardEvent) => {
-    if (e.key === 'Backspace') onErase();
-    else if (/^\d$/.test(e.key) || (e.key === '.' && extra === '.')) onKey(e.key);
-  };
+/** Phone order in both directions of writing. A real keyboard works too while the focus is on it. */
+function Keypad({ label, extra, disabled, focusHere, onKey, onErase }: KeypadProps) {
+  const pad = useRef<HTMLFieldSetElement>(null);
+  useAutoFocus(pad, focusHere);
+  const typed = useEffectEvent((e: KeyboardEvent) => {
+    const key = written(e);
+    const digit = /^\d$/.test(key) || (key === '.' && extra === '.');
+    if (!digit && key !== 'Backspace') return;
+    // off the key it was on: an Enter after typing must not press that key
+    pad.current?.focus();
+    if (disabled) return;
+    if (digit) onKey(key);
+    else onErase();
+  });
+  useEffect(() => {
+    const listen = (e: KeyboardEvent) => typed(e);
+    const box = pad.current;
+    box?.addEventListener('keydown', listen);
+    return () => box?.removeEventListener('keydown', listen);
+  }, []);
   const key = (k: string) => (
-    <button
-      key={k}
-      type="button"
-      className="mh-pad__key"
-      disabled={disabled}
-      onKeyDown={typed}
-      onClick={() => onKey(k)}
-    >
+    <Tap key={k} className="mh-pad__key" off={disabled} onTap={() => onKey(k)}>
       {k}
-    </button>
+    </Tap>
   );
   return (
-    <fieldset aria-label={label} dir="ltr" className="mh-pad">
+    <fieldset ref={pad} tabIndex={-1} aria-label={label} dir="ltr" className="mh-pad">
       {DIGITS.map(key)}
       {extra ? key(extra) : <span />}
       {key('0')}
-      <button
-        type="button"
-        className="mh-pad__key"
-        aria-label="امحي"
-        disabled={disabled}
-        onKeyDown={typed}
-        onClick={onErase}
-      >
+      <Tap className="mh-pad__key" aria-label="امحي" off={disabled} onTap={onErase}>
         <Icon name="erase" size={30} />
-      </button>
+      </Tap>
     </fieldset>
   );
 }
@@ -61,12 +73,15 @@ export interface NumberPadProps {
   onChange: (value: string) => void;
   /** `.` for dollars, `000` for lira, nothing for a count */
   extra?: '.' | '000';
+  /** The keyboard types here from the start */
+  focusHere?: boolean;
 }
-export function NumberPad({ label, value, onChange, extra }: NumberPadProps) {
+export function NumberPad({ label, value, onChange, extra, focusHere }: NumberPadProps) {
   return (
     <Keypad
       label={label}
       extra={extra}
+      focusHere={focusHere}
       onKey={(k) => onChange(press(value, k))}
       onErase={() => onChange(value.slice(0, -1))}
     />
@@ -79,10 +94,13 @@ export interface PinPadProps {
   onDone: (pin: string) => void;
   /** «الرقم غلط، جرّب مرة تانية» */
   message?: string;
+  /** While the PIN is checked, or for the wait after wrong ones */
   disabled?: boolean;
+  /** The keyboard types here from the start */
+  focusHere?: boolean;
 }
 /** For a dark ground (`--ink`). */
-export function PinPad({ onDone, message, disabled }: PinPadProps) {
+export function PinPad({ onDone, message, disabled, focusHere }: PinPadProps) {
   const [pin, setPin] = useState('');
   const add = (k: string) => {
     const next = pin + k;
@@ -100,6 +118,7 @@ export function PinPad({ onDone, message, disabled }: PinPadProps) {
       <Keypad
         label="الرقم السري"
         disabled={disabled}
+        focusHere={focusHere}
         onKey={add}
         onErase={() => setPin((p) => p.slice(0, -1))}
       />

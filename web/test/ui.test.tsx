@@ -181,7 +181,7 @@ describe('the keyboard on a pad', () => {
   });
   it('has the focus from the start when asked', async () => {
     const done = vi.fn();
-    render(<PinPad autoFocus onDone={done} />);
+    render(<PinPad focusHere onDone={done} />);
     await userEvent.keyboard('1234');
     expect(done.mock.calls).toEqual([['1234']]);
   });

@@ -33,6 +33,8 @@ function Modal({ look, title, onClose, children }: ModalProps & { look: 'sheet' 
     // a second Escape closes it without asking
     on('close', () => !dialog.open && leave());
     dialog.showModal();
+    // by itself it would start on its scrolling body, whose ring nobody sees
+    if (!dialog.querySelector('[autofocus]')) dialog.querySelector('button')?.focus();
     return () => {
       stop.abort();
       // closing before it leaves the page is what gives the focus back to the button that opened it

@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useId, type CSSProperties } from 'react';
 import { Money } from './Money.tsx';
 
 export interface Kpi {
@@ -76,6 +76,40 @@ export function BarChart({ title, bars, heads = ['الوقت', 'المبيعات
           ))}
         </tbody>
       </table>
+    </section>
+  );
+}
+
+export interface Rank {
+  label: string;
+  /** Sets the length of the bar, and is written when there is no `text` */
+  value: number;
+  text?: string;
+}
+/** The best few, biggest first: «أكتر شي انباع». */
+export function RankList({ title, rows }: { title: string; rows: readonly Rank[] }) {
+  const id = useId();
+  const top = Math.max(1, ...rows.map((r) => r.value));
+  const width = (r: Rank) =>
+    ({ '--w': `${Math.round((Math.max(0, r.value) / top) * 100)}%` }) as CSSProperties;
+  return (
+    <section className="mh-chart">
+      <h2 id={id} className="mh-chart__title">
+        {title}
+      </h2>
+      <ol className="mh-ranks" aria-labelledby={id}>
+        {rows.map((r) => (
+          <li key={r.label}>
+            <div className="mh-rank__text">
+              <span>{r.label}</span>{' '}
+              <b>
+                <Money>{r.text ?? String(r.value)}</Money>
+              </b>
+            </div>
+            <div className="mh-rank__bar" style={width(r)} />
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }
