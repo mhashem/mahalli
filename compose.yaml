@@ -1,0 +1,73 @@
+# Everything one machine needs: https, the server and PostgreSQL. How to run it: docs/deploy.md
+name: mahalli
+
+x-always: &always
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging: { driver: json-file, options: { max-size: 10m, max-file: "5" } } # so logs never fill the disk
+
+services:
+  caddy:
+    <<: *always
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    depends_on: [server]
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN:?write your domain in .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - caddy:/config
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    networks: { front: { ipv4_address: 172.30.77.2 } }
+
+  server:
+    <<: *always
+    image: mahalli:${VERSION:-latest}
+    build: .
+    depends_on: [db]
+    environment:
+      DATABASE_URL: postgres://mahalli:${DB_PASSWORD:?write a password in .env}@db:5432/mahalli
+      PUBLIC_URL: https://${DOMAIN}
+      TRUSTED_PROXIES: 172.30.77.2 # caddy, and nothing else
+      RUST_LOG: ${RUST_LOG:-info}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+      WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+      WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    read_only: true
+    cap_drop: [ALL]
+    stop_grace_period: 30s # longer than the 25 s that the server gives to what still runs
+    networks: [front, back]
+
+  db:
+    <<: *always
+    image: postgres:16.16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      DB_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ./deploy/database.sh:/docker-entrypoint-initdb.d/database.sh:ro
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "--host=127.0.0.1", "--username=mahalli"]
+      interval: 10s
+      start_period: 60s
+      start_interval: 1s
+    stop_grace_period: 1m
+    networks: [back]
+
+networks:
+  front:
+    # Fixed, so that caddy has an address the server can know it by. The others get theirs from the upper half.
+    ipam: { config: [{ subnet: 172.30.77.0/24, ip_range: 172.30.77.128/25 }] }
+  back:
+    internal: true # the database reaches nothing, and only the server reaches it
+
+volumes:
+  database:
+  certificates:
+  caddy:
