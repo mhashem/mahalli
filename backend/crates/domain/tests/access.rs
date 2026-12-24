@@ -49,3 +49,19 @@ fn nobody_learns_that_a_branch_of_another_account_is_there() {
         assert_eq!(member.may_see(FOREIGN), Err(Denied::NotFound));
     }
 }
+
+#[test]
+fn only_owners_and_managers_use_the_portal() {
+    assert!(Role::Owner.uses_portal());
+    assert!(Role::Manager.uses_portal());
+    assert!(!Role::Cashier.uses_portal());
+}
+
+#[test]
+fn a_role_has_one_name_in_json_and_in_the_database() {
+    for role in [Role::Owner, Role::Manager, Role::Cashier] {
+        assert_eq!(serde_json::to_value(role).unwrap(), role.as_str());
+        assert_eq!(role.as_str().parse(), Ok(role));
+    }
+    assert!("admin".parse::<Role>().is_err());
+}

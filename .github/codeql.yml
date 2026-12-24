@@ -1,0 +1,5 @@
+# Tests hold made-up passwords and tokens on purpose. The product code is read in full.
+paths-ignore:
+  - "**/tests/**"
+  - web/test
+  - web/e2e

@@ -7,5 +7,6 @@ pub mod access;
 pub mod check;
 pub mod event;
 pub mod money;
+pub mod phone;
 pub mod state;
 pub mod subscription;
