@@ -1,5 +1,6 @@
 import type { Cents, Lira } from './money.ts';
 import type { Item, Options, ShopEvent } from './events.ts';
+import { Keyed } from './keyed.ts';
 
 export type Sale = Extract<ShopEvent, { type: 'sold' }> & { refunded: boolean };
 export interface Move {
@@ -64,33 +65,33 @@ export const expected = (d: Drawer): { u: Cents; l: Lira } => ({
 });
 export const isLow = (i: Item): boolean => i.stock !== null && i.stock <= i.min;
 
-/** The same state with its lists as maps, so adding up a year of events stays linear. */
+/** The same state with its lists as `Keyed`, so adding up a year of events stays linear. */
 type Draft = Omit<State, 'items' | 'customers' | 'sales' | 'suppliers'> & {
-  items: Map<string, Item>;
-  customers: Map<string, Customer>;
-  sales: Map<string, Sale>;
-  suppliers: Map<string, State['suppliers'][number]>;
+  items: Keyed<Item>;
+  customers: Keyed<Customer>;
+  sales: Keyed<Sale>;
+  suppliers: Keyed<State['suppliers'][number]>;
 };
 const thaw = (s: State): Draft => ({
   ...s,
-  items: new Map(s.items.map((x) => [x.id, x])),
-  customers: new Map(s.customers.map((x) => [x.id, x])),
-  sales: new Map(s.sales.map((x) => [x.saleId, x])),
-  suppliers: new Map(s.suppliers.map((x) => [x.name, x])),
+  items: new Keyed(s.items, (x) => x.id),
+  customers: new Keyed(s.customers, (x) => x.id),
+  sales: new Keyed(s.sales, (x) => x.saleId),
+  suppliers: new Keyed(s.suppliers, (x) => x.name),
   spent: [...s.spent],
   shifts: [...s.shifts],
 });
 const freeze = (d: Draft): State => ({
   ...d,
-  items: [...d.items.values()],
-  customers: [...d.customers.values()],
-  sales: [...d.sales.values()],
-  suppliers: [...d.suppliers.values()],
+  items: d.items.list(),
+  customers: d.customers.list(),
+  sales: d.sales.list(),
+  suppliers: d.suppliers.list(),
 });
 
-function edit<T>(map: Map<string, T>, id: string, f: (x: T) => T): void {
-  const old = map.get(id);
-  if (old !== undefined) map.set(id, f(old));
+function edit<T>(list: Keyed<T>, id: string, f: (x: T) => T): void {
+  const old = list.get(id);
+  if (old !== undefined) list.set(f(old));
 }
 const move = (d: Draft, id: string, m: Move) =>
   edit(d.customers, id, (c) => ({ ...c, moves: [...c.moves, m], balance: c.balance + m.amount }));
@@ -99,7 +100,7 @@ const shelf = (d: Draft, lines: { itemId: string; qty: number }[], sign: 1 | -1)
     edit(d.items, l.itemId, (i) => (i.stock === null ? i : { ...i, stock: i.stock + sign * l.qty })),
   );
 const owe = (d: Draft, name: string, amount: Cents) =>
-  d.suppliers.set(name, { name, owed: (d.suppliers.get(name)?.owed ?? 0) + amount });
+  d.suppliers.set({ name, owed: (d.suppliers.get(name)?.owed ?? 0) + amount });
 const takeOut = (d: Draft, amount: Cents) => {
   d.drawer = { ...d.drawer, out: d.drawer.out + amount };
 };
@@ -128,7 +129,7 @@ const on: On = {
     d.options = e.options;
   },
   itemSaved: (d, e) => {
-    d.items.set(e.item.id, { ...e.item, stock: d.items.get(e.item.id)?.stock ?? null });
+    d.items.set({ ...e.item, stock: d.items.get(e.item.id)?.stock ?? null });
   },
   itemRemoved: (d, e) => {
     d.items.delete(e.itemId);
@@ -137,7 +138,7 @@ const on: On = {
   stockReceived: (d, e) => edit(d.items, e.itemId, (i) => ({ ...i, stock: (i.stock ?? 0) + e.qty })),
   customerSaved: (d, e) => {
     const old = d.customers.get(e.customerId);
-    d.customers.set(e.customerId, {
+    d.customers.set({
       id: e.customerId,
       moves: old?.moves ?? [],
       balance: old?.balance ?? 0,
@@ -145,15 +146,15 @@ const on: On = {
     });
   },
   sold: (d, e) => {
-    if (d.sales.has(e.saleId)) return;
+    if (d.sales.get(e.saleId)) return;
     const sale: Sale = { ...e, refunded: false };
-    d.sales.set(e.saleId, sale);
+    d.sales.set(sale);
     settle(d, sale, 1, `فاتورة ${e.no}`, e.at);
   },
   refunded: (d, e) => {
     const sale = d.sales.get(e.saleId);
     if (!sale || sale.refunded) return;
-    d.sales.set(e.saleId, { ...sale, refunded: true });
+    d.sales.set({ ...sale, refunded: true });
     settle(d, sale, -1, `رجّع ${sale.no}`, e.at);
   },
   debtPaid: (d, e) => {
@@ -185,7 +186,9 @@ const on: On = {
   },
   undone: () => {},
 };
-const step = (d: Draft, e: ShopEvent) => (on[e.type] as (d: Draft, e: ShopEvent) => void)(d, e);
+/** An older till may pull a type that only a newer one knows: it goes on without it instead of stopping. */
+const step = (d: Draft, e: ShopEvent) =>
+  (on[e.type] as ((d: Draft, e: ShopEvent) => void) | undefined)?.(d, e);
 
 /** One more event on a finished state. For `undone`, fold the whole list again. */
 export function apply(s: State, e: ShopEvent): State {
@@ -195,11 +198,16 @@ export function apply(s: State, e: ShopEvent): State {
   return freeze(d);
 }
 
-/** Adds the events up. A repeated id counts once, and an undone event does not count at all. */
-export function fold(events: readonly ShopEvent[]): State {
-  const undone = new Set(events.flatMap((e) => (e.type === 'undone' ? [e.eventId] : [])));
+export const undoneIds = (events: readonly ShopEvent[]): string[] =>
+  events.flatMap((e) => (e.type === 'undone' ? [e.eventId] : []));
+
+/** Raise it whenever the same events would add up to something else, so tills drop the sums they kept. */
+export const STATE_VERSION = 1;
+
+/** Adds more events to a finished state. What `undone` names does not count; none of it may be in `s` already. */
+export function extend(s: State, events: readonly ShopEvent[], undone: ReadonlySet<string>): State {
   const seen = new Set<string>();
-  const d = thaw(empty());
+  const d = thaw(s);
   for (const e of events) {
     if (seen.has(e.id)) continue;
     seen.add(e.id);
@@ -208,6 +216,10 @@ export function fold(events: readonly ShopEvent[]): State {
   }
   return freeze(d);
 }
+
+/** Adds the events up. A repeated id counts once, and an undone event does not count at all. */
+export const fold = (events: readonly ShopEvent[]): State =>
+  extend(empty(), events, new Set(undoneIds(events)));
 
 const UNDOABLE = new Set<ShopEvent['type']>([
   'sold',

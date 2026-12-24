@@ -16,7 +16,7 @@ Why: selling offline, taking things back, several devices, and an audit trail ar
 
 An item's count is never part of an edit: `itemSaved` changes name and price, `stockCounted`, `stockReceived` and `sold` change the count. So a price edit on one till cannot undo a sale on another.
 
-Taking back (`undone`) removes the named event from the sum. A till may only take back its own last event.
+Taking back (`undone`) removes the named event from the sum. A till may only take back its own last event, and only while it is among the newest 500 of the branch, so that tills can keep the sum of what is older (`docs/till-data.md`).
 
 The server adds up the same events in Rust (`domain::state`) and must never differ by a cent. `/fixtures` holds events, money and subscription cases with their answers, and the tests of both sides read them. `histories.json` is made: after a change to an event or to the sum, run `npm run fixtures` in `web`, then make the Rust side agree.
 
