@@ -2,7 +2,8 @@ node_modules
 target
 dist
 .env
-data
+/data
 test-results
 playwright-report
 coverage
+backups

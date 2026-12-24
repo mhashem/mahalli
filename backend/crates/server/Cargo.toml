@@ -15,15 +15,25 @@ workspace = true
 [dependencies]
 anyhow = "1.0.105"
 axum = "0.8.9"
+ipnet = "2.12.3"
 mahalli-api = { version = "0.1.0", path = "../api" }
 mahalli-store = { version = "0.1.0", path = "../store" }
-mahalli-whatsapp = { version = "0.1.0", path = "../whatsapp" }
+metrics = "0.25.1"
+metrics-exporter-prometheus = { version = "0.19.0", default-features = false }
 rpassword = "8.0.0"
+serde_json = "1.0.157"
 tokio = { version = "1.55.0", features = ["full"] }
+tokio-util = { version = "0.7.20", features = ["rt"] }
+tower = { version = "0.5.3", features = ["util"] }
+tower-http = { version = "0.7.1", features = ["fs", "compression-gzip", "compression-br"] }
 tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", features = ["env-filter", "json"] }
+uuid = { version = "1.30.0", features = ["v4"] }
 
 [dev-dependencies]
+futures = "0.3.34"
+reqwest = { version = "0.13.5", default-features = false, features = ["brotli", "gzip", "json"] }
 serde_json = "1.0.157"
-sqlx = { version = "0.9.1", default-features = false, features = ["macros", "migrate", "postgres", "runtime-tokio"] }
-tower = { version = "0.5.3", features = ["util"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["json", "macros", "migrate", "postgres", "runtime-tokio", "time", "uuid"] }
+tempfile = { version = "3.27.0", default-features = false }
+tokio = { version = "1.55.0", features = ["full", "test-util"] }

@@ -16,7 +16,7 @@ Why: selling offline, taking things back, several devices, and an audit trail ar
 
 An item's count is never part of an edit: `itemSaved` changes name and price, `stockCounted`, `stockReceived` and `sold` change the count. So a price edit on one till cannot undo a sale on another.
 
-Taking back (`undone`) removes the named event from the sum. A till may only take back its own last event.
+Taking back (`undone`) removes the named event from the sum. A till may only take back its own last event, and only while it is among the newest 500 of the branch, so that tills can keep the sum of what is older (`docs/till-data.md`).
 
 The server adds up the same events in Rust (`domain::state`) and must never differ by a cent. `/fixtures` holds events, money and subscription cases with their answers, and the tests of both sides read them. `histories.json` is made: after a change to an event or to the sum, run `npm run fixtures` in `web`, then make the Rust side agree.
 
@@ -72,4 +72,13 @@ Times are UTC in the database; days are cut in the branch's time zone (`Asia/Bei
 
 `mahalli admin create --name <name> --phone <phone>` makes a platform admin. It asks for the password, or takes it from `MAHALLI_ADMIN_PASSWORD`.
 
-`docker compose up` starts Postgres and the server. Configuration is environment variables listed in `.env.example`. `/healthz` says the process is up, `/readyz` that the database answers, `/metrics` is Prometheus text and is only served on the internal port.
+`docker compose up` starts Caddy (https), the server and PostgreSQL; [deploy](deploy.md) tells the rest. Configuration is environment variables listed in `.env.example`; a wrong one stops the server with its name. `/healthz` says the process is up, `/readyz` that the database answers. `/metrics` is Prometheus text and is only served on the internal port; any crate adds a number with the `metrics` macros.
+
+- **Start.** The server listens at once, waits for the database as long as it takes, runs the migrations and is then ready.
+- **Migrations and going back.** The release before must still work on the changed database, because a roll back does not undo migrations. So add in one release and remove in a later one.
+- **Database away.** The API answers 503 `unavailable` at once, and works again by itself.
+- **Limits.** A body has at most 2 MB, a call 20 seconds; PostgreSQL ends a statement after 20 seconds too. An answer that is streamed may take longer to send, but each statement may not.
+- **Stop.** SIGTERM: no new requests, running ones finish, then jobs, for at most 25 seconds.
+- **Background jobs.** `api` has a function that does one short round; `server` runs it with one `jobs.every(...)` line in `run.rs`. Rounds never overlap, and a stop waits for the one that runs.
+- **Whose request.** Only the proxies in `TRUSTED_PROXIES` are believed about `X-Forwarded-For`. `server` (`caller.rs`) settles it before `api` sees the request.
+- **Logs** hold the route, never the path, query, address or body.

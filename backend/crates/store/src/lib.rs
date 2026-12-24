@@ -9,6 +9,7 @@ pub mod admins;
 pub mod attempts;
 pub mod audit;
 pub mod branches;
+mod connection;
 pub mod credentials;
 pub mod devices;
 mod error;
@@ -21,14 +22,10 @@ pub mod subscriptions;
 pub mod users;
 
 pub use actor::Actor;
+pub use connection::{answers, migrate, pool};
 pub use error::{Error, Result};
 pub use sqlx::PgPool;
+pub use sqlx::migrate::MigrateError;
+pub use sqlx::postgres::PgConnectOptions;
 
 pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!();
-
-/// Connects and brings the database up to date.
-pub async fn connect(url: &str) -> std::result::Result<PgPool, sqlx::Error> {
-    let db = PgPool::connect(url).await?;
-    MIGRATOR.run(&db).await?;
-    Ok(db)
-}
