@@ -77,6 +77,12 @@ const write = <K extends keyof Meta>(tx: IDBTransaction, key: K, value: Meta[K])
 const all = <T>(tx: IDBTransaction, store: StoreName, range?: IDBKeyRange): Promise<T[]> =>
   result(tx.objectStore(store).getAll(range) as IDBRequest<T[]>);
 
+const headAfter = (head: Head, { n, event }: Own): Head => ({
+  n,
+  no: event.type === 'sold' ? event.no : head.no,
+  last: event,
+});
+
 /** The first events that fit in one call. */
 function fitting(events: ShopEvent[], limit: number): ShopEvent[] {
   const bytes = new TextEncoder();
@@ -126,9 +132,20 @@ export class TillStore {
 
   /** Writes one event. An invoice gets its number here, where two tabs cannot take the same one. */
   append(branchId: string, by: string, body: Recordable): Promise<Own> {
+    return this.writing(async (tx) => this.next(tx, await this.headOf(tx, branchId), by, body));
+  }
+
+  /** Writes events in their order, all of them or none. */
+  appendAll(branchId: string, by: string, bodies: readonly Recordable[]): Promise<Own[]> {
     return this.writing(async (tx) => {
-      const head = await this.headOf(tx, branchId);
-      return this.put(tx, head, by, body.type === 'sold' ? { ...body, no: head.no + 1 } : body);
+      let head = await this.headOf(tx, branchId);
+      const made: Own[] = [];
+      for (const body of bodies) {
+        const own = this.next(tx, head, by, body);
+        head = headAfter(head, own);
+        made.push(own);
+      }
+      return made;
     });
   }
 
@@ -153,11 +170,15 @@ export class TillStore {
     return (await read(tx, 'head')) ?? NEW_HEAD;
   }
 
+  private next(tx: IDBTransaction, head: Head, by: string, body: Recordable): Own {
+    return this.put(tx, head, by, body.type === 'sold' ? { ...body, no: head.no + 1 } : body);
+  }
+
   private put(tx: IDBTransaction, head: Head, by: string, body: Body): Own {
     const event: ShopEvent = { ...body, id: crypto.randomUUID(), at: Date.now(), by };
     const own: Own = { n: head.n + 1, event, accepted: false };
     tx.objectStore('outbox').put(own);
-    write(tx, 'head', { n: own.n, no: event.type === 'sold' ? event.no : head.no, last: event });
+    write(tx, 'head', headAfter(head, own));
     return own;
   }
 

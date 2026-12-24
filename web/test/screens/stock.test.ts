@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Body, Item, ShopEvent } from '../../src/domain/events.ts';
 import { apply, fold, type State } from '../../src/domain/state.ts';
-import { textOf, toSave } from '../../src/till/stock/form.ts';
+import { textOf, toSave, type ItemBody } from '../../src/till/stock/form.ts';
 import { stockRows } from '../../src/till/stock/rows.ts';
 import { reversal } from '../../src/till/stock/reversal.ts';
 import { shopEvents } from './shop.ts';
@@ -72,10 +72,10 @@ describe('saving an item', () => {
   });
 });
 
+const same = (s: State) => s.items.map(({ id, name, price, stock }) => ({ id, name, price, stock }));
 describe('taking back what was written about goods', () => {
-  const same = (s: State) => s.items.map(({ id, name, price, stock }) => ({ id, name, price, stock }));
   it('puts names, prices and counts back, and takes new items away', () => {
-    const bodies: Body[] = [
+    const bodies: ItemBody[] = [
       { type: 'itemSaved', item: { ...bread, price: 90 } },
       { type: 'stockCounted', itemId: 'bread', qty: 5 },
       { type: 'itemSaved', item: { ...bread, id: 'fresh', barcode: '' } },
@@ -85,13 +85,13 @@ describe('taking back what was written about goods', () => {
     expect(same(after(now, reversal(bodies, shop.items, now.items)))).toEqual(same(shop));
   });
   it('keeps a sale that was made meanwhile', () => {
-    const bodies: Body[] = [{ type: 'stockCounted', itemId: 'bread', qty: 5 }];
+    const bodies: ItemBody[] = [{ type: 'stockCounted', itemId: 'bread', qty: 5 }];
     const now = after(shop, [...bodies, { type: 'stockCounted', itemId: 'bread', qty: 3 }]); // two were sold
     expect(item('bread', after(now, reversal(bodies, shop.items, now.items))).stock).toBe(44);
   });
   it('makes an item that was never counted so again', () => {
     const uncounted = after(shop, [{ type: 'itemSaved', item: { ...bread, id: 'fresh' } }]);
-    const bodies: Body[] = [{ type: 'stockCounted', itemId: 'fresh', qty: 5 }];
+    const bodies: ItemBody[] = [{ type: 'stockCounted', itemId: 'fresh', qty: 5 }];
     const now = after(uncounted, bodies);
     expect(item('fresh', after(now, reversal(bodies, uncounted.items, now.items))).stock).toBeNull();
   });

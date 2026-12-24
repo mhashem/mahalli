@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react';
+import { lazy, type ComponentType } from 'react';
 import type { Role } from '../domain/events.ts';
 import type { IconName } from '../ui/index.ts';
 import { Sell } from './sell/Sell.tsx';
@@ -15,22 +15,64 @@ export interface Screen {
   show?: ComponentType;
 }
 
+const loads: (() => Promise<unknown>)[] = [];
+/** A screen that comes after the first one is there, so that selling starts sooner. */
+function later(load: () => Promise<{ default: ComponentType }>): ComponentType {
+  loads.push(load);
+  return lazy(load);
+}
+/**
+ * Brings the code of every screen into memory while the person types the PIN. On the very first visit no service
+ * worker stands in for the network yet, and the internet may go before the first look at the drawer.
+ */
+export const loadScreens = (): void => loads.forEach((load) => void load().catch(() => {}));
+
 const ALL: readonly Role[] = ['owner', 'manager', 'cashier'];
 const BOSS: readonly Role[] = ['owner', 'manager'];
 
 /**
  * Every screen of the till, in the order of the navigation. To add one, give its line a `show`:
- * `show: lazy(() => import('./stock/Stock.tsx'))`. The frame, the lock and the way there are done.
+ * `show: later(() => import('./stock/Stock.tsx'))`. The frame, the lock and the way there are done.
  */
 export const SCREENS: readonly Screen[] = [
   { id: 'sell', name: 'بيع', icon: 'sell', who: ALL, show: Sell },
-  { id: 'invoices', name: 'فواتير', icon: 'invoices', who: ALL },
-  { id: 'stock', name: 'بضاعة', icon: 'stock', who: BOSS },
-  { id: 'debts', name: 'الدفتر', icon: 'debts', who: ALL },
-  { id: 'expenses', name: 'مصاريف', icon: 'expenses', who: BOSS },
-  { id: 'drawer', name: 'الصندوق', icon: 'drawer', who: ALL },
-  { id: 'reports', name: 'تقارير', icon: 'reports', who: BOSS },
-  { id: 'settings', name: 'إعدادات', icon: 'settings', who: BOSS },
+  {
+    id: 'invoices',
+    name: 'فواتير',
+    icon: 'invoices',
+    who: ALL,
+    show: later(() => import('./invoices/Invoices.tsx')),
+  },
+  { id: 'stock', name: 'بضاعة', icon: 'stock', who: BOSS, show: later(() => import('./stock/Stock.tsx')) },
+  { id: 'debts', name: 'الدفتر', icon: 'debts', who: ALL, show: later(() => import('./debts/Debts.tsx')) },
+  {
+    id: 'expenses',
+    name: 'مصاريف',
+    icon: 'expenses',
+    who: BOSS,
+    show: later(() => import('./expenses/Expenses.tsx')),
+  },
+  {
+    id: 'drawer',
+    name: 'الصندوق',
+    icon: 'drawer',
+    who: ALL,
+    show: later(() => import('./drawer/Drawer.tsx')),
+  },
+  {
+    id: 'reports',
+    name: 'تقارير',
+    icon: 'reports',
+    who: BOSS,
+    show: later(() => import('./reports/Reports.tsx')),
+  },
+  {
+    id: 'settings',
+    name: 'إعدادات',
+    icon: 'settings',
+    who: BOSS,
+    show: later(() => import('./settings/Settings.tsx')),
+  },
 ];
 
 export type Shown = Screen & { show: ComponentType };

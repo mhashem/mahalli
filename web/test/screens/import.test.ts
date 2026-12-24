@@ -4,15 +4,15 @@ import { guess, type Column } from '../../src/till/stock/import/columns.ts';
 import { decode } from '../../src/till/stock/import/decode.ts';
 import { readTable } from '../../src/till/stock/import/paste.ts';
 import { plan, toBodies, type Plan } from '../../src/till/stock/import/plan.ts';
+import { understand } from '../../src/till/stock/import/sheet.ts';
 import { refusal } from '../../src/domain/limits.ts';
 import { barcodeOf, shopEvents } from './shop.ts';
 
 const shop = fold(shopEvents());
 /** What the screen shows for a pasted text, when nobody changes a column. */
 function understood(text: string, columns?: Column[]): Plan {
-  const table = readTable(text);
-  const g = guess(table);
-  return plan(table, columns ? { ...g, columns } : g, shop.items, 89_500);
+  const { rows, guess: g } = understand(text);
+  return plan(rows, columns ? { ...g, columns } : g, shop.items, 89_500);
 }
 const first = (text: string) => {
   const { ready } = understood(text);
@@ -43,14 +43,15 @@ describe('reading the cells', () => {
   });
 });
 
+const columns = (header: string, row = 'خبز\t1\t1\t1\t1') => guess(readTable(`${header}\n${row}`)).columns;
 describe('finding the columns', () => {
-  const columns = (header: string, row = 'خبز\t1\t1\t1\t1') => guess(readTable(`${header}\n${row}`)).columns;
   it.each<[string, Column[]]>([
     ['اسم الصنف\tسعر المبيع\tسعر الشراء\tالكمية\tالباركود', ['name', 'price', 'cost', 'stock', 'barcode']],
     ['Barcode\tItem Name\tCost\tSelling Price\tQty', ['barcode', 'name', 'cost', 'price', 'stock']],
     ['رقم الصنف\tالصنف\tالسعر\tالحد الأدنى\tالفئة', ['skip', 'name', 'price', 'min', 'cat']],
     ['ITEM\tCATEGORY\tPRICE LBP\tPRICE USD\tTOTAL', ['name', 'cat', 'skip', 'price', 'skip']],
     ['المنتج\tالكلفة ل.ل\tالسعر بالليرة\tالمخزون\tملاحظات', ['name', 'costL', 'priceL', 'stock', 'skip']],
+    ['المادة\tسعر الصرف\tسعر $\tسعر ل.ل\tQTY', ['name', 'skip', 'price', 'skip', 'stock']],
     ['الْبِضَاعَة\tسعر الجملة\tسعر المفرق\tعدد\tكود', ['name', 'cost', 'price', 'stock', 'barcode']],
   ])('%s', (header, want) => expect(columns(header)).toEqual(want));
   it('takes big numbers for lira when nobody says which money it is', () => {
@@ -61,11 +62,33 @@ describe('finding the columns', () => {
     const table = readTable('لائحة الأسعار\t\n\t\nالاسم\tالسعر\nخبز\t1');
     expect(guess(table)).toMatchObject({ head: 2, columns: ['name', 'price'] });
   });
+  it('does not take the number of a line for its price', () =>
+    expect(guess(readTable('101\tبيبسي\t0.5\n102\tميرندا\t0.5\n103\tسفن\t0.75')).columns).toEqual([
+      'skip',
+      'name',
+      'price',
+    ]));
   it('works without names, by what is in the columns', () =>
     expect(guess(readTable('5281000001000\tخبز\t0.75\t46\n5281000001001\tكعك\t1\t20'))).toMatchObject({
       head: -1,
       columns: ['barcode', 'name', 'price', 'stock'],
     }));
+});
+
+describe('a price with a comma in a list with commas', () => {
+  it('is put together again when there is one way to do it', () => {
+    const { ready } = understood('الاسم,السعر,الكمية\nشوكولا,89,500,10\nعلكة,1,790,000,5\nمصاصة,179000,7');
+    expect(ready.map((r) => [r.item.price, r.qty])).toEqual([
+      [100, 10],
+      [2000, 5],
+      [200, 7],
+    ]);
+  });
+  it('is never taken for a smaller one: with two ways the row cannot be read', () => {
+    const { ready, unread } = understood('الاسم,السعر,الكمية\nشوكولا,89,500,100\nعلكة,89500,3');
+    expect(ready.map((r) => r.item.name)).toEqual(['علكة']);
+    expect(unread).toMatchObject([{ row: 2, why: 'فيه خانات أكتر من أسامي الأعمدة' }]);
+  });
 });
 
 describe('reading an item', () => {
@@ -76,7 +99,8 @@ describe('reading an item', () => {
     ['USD 1.50', 150],
     ['١٫٥', 150],
     ['1,5', 150],
-    ['1,250.00', 125_000],
+    ['$1,250.00', 125_000],
+    ['67 125 ل.ل', 75],
     ['67,125 ل.ل', 75],
     ['67.125 ل.ل.', 75],
     ['L.L. 67,125', 75],
@@ -93,6 +117,7 @@ describe('reading an item', () => {
   it('knows the shelf from its name', () => {
     expect(first('الاسم\tالسعر\tالفئة\nبيبسي\t1\tالمشروبات').cat).toBe('drinks');
     expect(first('الاسم\tالسعر\tالفئة\nبيبسي\t1\tشي تاني').cat).toBe('other');
+    expect(first('الاسم\tالسعر\tالفئة\nكولا\t1\tشي تاني').cat).toBe('drinks'); // as it was
   });
 });
 
@@ -116,7 +141,7 @@ describe('the rows it could not read', () => {
     );
     expect(ready.map((r) => [r.row, r.item.name])).toEqual([[2, 'شوكولا']]);
     expect(unread.map((u) => u.row)).toEqual([4, 5, 6, 7, 8, 9, 10, 11, 12]);
-    expect(unread[0]).toEqual({ row: 4, text: 'مشروبات', why: 'بلا سعر' });
+    expect(unread[0]).toEqual({ row: 4, text: '\u2068مشروبات\u2069', why: 'بلا سعر' });
     expect(unread.at(-2)).toMatchObject({ why: 'مكرّر، متل السطر 2' });
   });
   it('are all of them when there is no name or no price', () => {
@@ -158,8 +183,8 @@ it('reads 5,000 rows in no time a person would notice', () => {
   expect(performance.now() - from).toBeLessThan(1500);
 });
 
+const bytes = (...n: number[]) => new Uint8Array(n);
 describe('a file', () => {
-  const bytes = (...n: number[]) => new Uint8Array(n);
   it('may be in UTF-8, in the Arabic of old Windows, or what Excel calls Unicode text', () => {
     expect(decode(new TextEncoder().encode('\ufeffخبز'))).toBe('خبز');
     expect(decode(bytes(0xce, 0xc8, 0xd2))).toBe('خبز');

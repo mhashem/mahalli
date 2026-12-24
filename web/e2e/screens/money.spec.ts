@@ -11,8 +11,6 @@ test.describe('the debts', () => {
     page,
     site,
   }) => {
-    const sale = { type: 'supplierBilled', name: 'x', amount: 0 } as const;
-    site.server.add({ ...sale, id: 'nothing', at: 1, by: 'u-owner' });
     site.addDay(20);
     const owed = debtOf(site.state(), 'c1')!;
     expect(owed).toBeGreaterThan(1000);
@@ -118,13 +116,13 @@ test.describe('the expenses', () => {
   });
 });
 
-test.describe('the drawer', () => {
-  const count = async (page: Page, u: string, l: string) => {
-    await page.getByLabel('دولار', { exact: true }).fill(u);
-    await page.getByLabel('ليرة', { exact: true }).fill(l);
-    await button(page, 'سكّر الوردية').click();
-  };
+const count = async (page: Page, u: string, l: string) => {
+  await page.getByLabel('دولار', { exact: true }).fill(u);
+  await page.getByLabel('ليرة', { exact: true }).fill(l);
+  await button(page, 'سكّر الوردية').click();
+};
 
+test.describe('the drawer', () => {
   test('a cashier who counts blind sees no number; the owner sees what is missing', async ({
     page,
     site,

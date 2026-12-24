@@ -28,7 +28,8 @@ const till = useTill(); // src/app/useTill.ts. One till per page, however many c
 | --- | --- |
 | `start()` | Reads the disk again after a `problem` |
 | `record(body)` | Resolves with the event when it is on disk. Print from that event: for `sold`, the invoice number is given at that moment and the `no` in the body is ignored. Rejects with an error whose `message` can be shown (disk full, nobody signed in, ...), and then nothing was recorded: keep the cart |
-| `undo()` | True when `undoable` was taken back. False when something newer happened, for example in another tab |
+| `recordAll(bodies)` | The same for things that belong together, such as 500 items of a sheet: one write to the disk, all or none |
+| `undo(eventId?)` | True when `undoable` was taken back. False when something newer happened, for example in another tab, or when `undoable` is not the event that was named |
 | `signIn(userId, pin)` | True when the PIN is right. Works offline |
 | `signOut()` | |
 | `enroll({id, name, number, branchId, token})` | From the answer of `GET /device`, asked with the token that `POST /branches/{id}/devices` gave. The same branch again only changes the token. Another branch is refused while events wait to be sent. When this device's token was stopped they cannot go: the message then names the old branch and says to enroll for it first, and to move after |

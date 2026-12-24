@@ -44,6 +44,8 @@ export interface TillParts {
   limits?: Limits;
 }
 
+type Written<B extends Recordable> = Extract<ShopEvent, { type: B['type'] }>;
+
 /** Only one tab syncs at a time. Browsers without locks still double nothing: ids and transactions see to it. */
 const alone = <T>(name: string, signal: AbortSignal, work: () => Promise<T>): Promise<T> =>
   navigator.locks ? navigator.locks.request(name, { signal }, work) : work();
@@ -139,11 +141,19 @@ export class Till {
    * Writes what happened and shows it. It resolves when it is on disk, with the event as written: an invoice's
    * real number is in there. It rejects with a `TillError`, whose message can be shown, when nothing was written.
    */
-  readonly record = async (body: Recordable): Promise<ShopEvent> => {
+  readonly record = async <B extends Recordable>(body: B): Promise<Written<B>> => {
     const { branchId, by } = await this.who();
     const own = await this.store.append(branchId, by, body);
     this.wrote(own);
-    return own.event;
+    return own.event as Written<B>;
+  };
+
+  /** The same for things that belong together: all of them are written, or none. */
+  readonly recordAll = async (bodies: readonly Recordable[]): Promise<ShopEvent[]> => {
+    const { branchId, by } = await this.who();
+    const own = await this.store.appendAll(branchId, by, bodies);
+    this.wrote(...own);
+    return own.map((x) => x.event);
   };
 
   /** Takes back what `view.undoable` shows. False when something newer has happened, in another tab for example. */
@@ -203,8 +213,8 @@ export class Till {
     return { branchId: this.book.device.branchId, by: this.view.user.id };
   }
 
-  private wrote(own: Parameters<Book['add']>[0]): void {
-    this.book.add(own);
+  private wrote(...own: Parameters<Book['add']>): void {
+    this.book.add(...own);
     this.publish();
     this.tellTabs();
     this.syncer.poke();

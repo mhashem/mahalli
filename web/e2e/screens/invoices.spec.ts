@@ -72,13 +72,13 @@ test('an invoice is found by its number or by the code on its receipt, and print
   await page.keyboard.type(invoiceCode(1004));
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'فاتورة 1004' })).toBeVisible();
-  await expect(box).toHaveValue('');
   await button(page, 'اطبع مرة تانية').click();
   await expect(page.locator('body')).toHaveAttribute('data-printed', '1');
   const sale = site.state().sales.find((s) => s.no === 1004)!;
   await expect(page.locator('.receipt')).toContainText(usd(sale.total));
   await backToList(page);
-  await page.getByRole('searchbox').focus();
+  await expect(box).toHaveValue('');
+  await box.focus();
   await page.keyboard.type(invoiceCode(9999));
   await page.keyboard.press('Enter');
   await expect(page.getByText('ما في فاتورة رقمها 9999')).toBeVisible();

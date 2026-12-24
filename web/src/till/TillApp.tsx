@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Splash } from '../app/Splash.tsx';
 import { isApp } from '../app/install.ts';
 import { usePath } from '../app/router.tsx';
@@ -9,6 +10,7 @@ import { Enroll } from './enter/Enroll.tsx';
 import { Install } from './enter/Install.tsx';
 import { Login } from './enter/Login.tsx';
 import { useEnroll } from './enter/useEnroll.ts';
+import { loadScreens } from './screens.ts';
 import { Shell } from './shell/Shell.tsx';
 import './till.css';
 
@@ -34,5 +36,6 @@ function Till() {
 }
 
 export default function TillApp() {
+  useEffect(loadScreens, []);
   return usePath() === CUSTOMER_PATH ? <CustomerDisplay /> : <Till />;
 }

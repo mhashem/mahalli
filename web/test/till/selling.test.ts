@@ -72,8 +72,8 @@ describe('recording', () => {
   });
 });
 
+const counted = (qty: number) => ({ type: 'stockCounted', itemId: 'bread', qty }) as const;
 describe('recording many things at once', () => {
-  const counted = (qty: number) => ({ type: 'stockCounted', itemId: 'bread', qty }) as const;
   it('writes all of them in their order, and they reach the server', async () => {
     const server = new FakeServer();
     const till = await newTill(server);

@@ -118,7 +118,8 @@ export async function goTo(page: Page, name: string): Promise<void> {
     await page.getByRole('navigation').getByRole('button', { name: 'المزيد' }).click();
     await page.getByRole('main').getByRole('button', { name, exact: true }).click();
   }
-  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  // over the shelf stands the name of the shop
+  if (name !== 'بيع') await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 }
 /** Past the PIN of the first person, to another one who works on the same till. */
 export async function changePerson(page: Page, name: string): Promise<void> {

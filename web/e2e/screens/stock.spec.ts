@@ -24,7 +24,7 @@ test('a price is changed, goods arrive and are counted, and each can be taken ba
   await expect(field(page, 'الباقي (جرد)')).toHaveValue('58');
   await button(page, 'تراجع').click();
   await expect(field(page, 'الباقي (جرد)')).toHaveValue('46');
-  await button(page, 'غيرو').click();
+  await button(page, 'رقم تاني').click();
   await page.getByRole('dialog').getByLabel('كم وحدة وصلت؟').fill('100');
   await check(page);
   await page.getByRole('dialog').getByRole('button', { name: 'زيدهن' }).click();

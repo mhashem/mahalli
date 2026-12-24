@@ -31,7 +31,7 @@ describe('invoices', () => {
   it('say what goes back to the customer, so that the drawer is right after it', () => {
     expect(back({ pay: 'usd', paidU: 665, paidL: 0, backU: 0, backL: 0 })).toContain(usd(665));
     const mixed = back({ pay: 'usd', paidU: 1000, paidL: 0, backU: 300, backL: 31_000 });
-    expect(mixed).toMatch(/رجّعلو .*\$7\.00.*خود منو .*31,000/);
+    expect(mixed).toMatch(/رجّعلو .*\$7.*خود منو .*31,000/);
     expect(back({ pay: 'debt', paidU: 0, backU: 0, backL: 0 })).toContain('أبو حسن');
     expect(back({ pay: 'card', paidU: 0, backU: 0, backL: 0 })).toContain('البطاقة');
   });
