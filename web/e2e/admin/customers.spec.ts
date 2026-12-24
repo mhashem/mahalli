@@ -227,3 +227,20 @@ test('stops an account, and takes it back', async ({ page, server, signUp }) => 
   await expect(card(page).getByRole('button', { name: 'وقّف المحل' })).toBeVisible();
   await expect(card(page)).not.toContainText('موقّف');
 });
+
+test('says so when the server is away, keeps what is there, and tries again', async ({
+  page,
+  server,
+  signUp,
+}) => {
+  await server.makeAdmin(ADMIN.name, ADMIN.phone);
+  await signUp({ account: 'عطارة الجد', name: 'سعاد', phone: '03 000 001' });
+  await signIn(page, '/admin/accounts');
+  await expect(row(page, 'عطارة الجد')).toBeVisible();
+  await server.stop();
+  await row(page, 'عطارة الجد').getByText('عطارة الجد').click();
+  await expect(card(page).getByRole('alert')).toContainText('ما في إنترنت');
+  await server.start();
+  await card(page).getByRole('button', { name: 'جرّب كمان مرة' }).click();
+  await expect(card(page)).toContainText('03 000 001');
+});

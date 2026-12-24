@@ -4,7 +4,6 @@ import { once } from 'node:events';
 import { createServer, type AddressInfo } from 'node:net';
 import { resolve } from 'node:path';
 import { promisify } from 'node:util';
-import { preview } from 'vite';
 
 const run = promisify(execFile);
 const BACKEND = resolve(import.meta.dirname, '../../../backend');
@@ -33,7 +32,7 @@ async function freePort(): Promise<number> {
 }
 
 export interface RealServer {
-  /** Where the browser goes: the built app, with `/api` of this server behind it. */
+  /** Where the browser goes: this server gives the built app too. */
   url: string;
   /** Runs SQL and gives what `psql` prints, a row a line. For what no route can do: time that passed, a crowd. */
   sql: (text: string) => Promise<string>;
@@ -51,17 +50,27 @@ export async function realServer(): Promise<RealServer> {
   const name = `mahalli_e2e_${randomUUID().replaceAll('-', '')}`;
   await psql(DATABASE, `create database ${name}`);
   const database = Object.assign(new URL(DATABASE), { pathname: `/${name}` }).href;
-  const listen = `127.0.0.1:${await freePort()}`;
-  const env = { ...process.env, DATABASE_URL: database, LISTEN: listen };
+  const port = await freePort();
+  // `localhost`, not the number: a browser takes our `Secure` cookies there without https
+  const url = `http://localhost:${port}`;
+  const env = {
+    ...process.env,
+    DATABASE_URL: database,
+    LISTEN: `127.0.0.1:${port}`,
+    INTERNAL_LISTEN: `127.0.0.1:${await freePort()}`,
+    WEB_DIR: resolve(import.meta.dirname, '../../dist'),
+    PUBLIC_URL: url,
+  };
   let program: ChildProcess | null = null;
 
   const start = async () => {
-    program = spawn(PROGRAM, { env: { ...env, INTERNAL_LISTEN: `127.0.0.1:${await freePort()}` } });
+    const started = spawn(PROGRAM, { env });
+    program = started;
     let said = '';
-    program.stdout?.on('data', (d: Buffer) => (said += d));
-    program.stderr?.on('data', (d: Buffer) => (said += d));
-    await answers(`http://${listen}/api/v1/me`, () => {
-      if (program?.exitCode !== null) throw new Error(`the server ended:\n${said}`);
+    started.stdout.on('data', (d: Buffer) => (said += d));
+    started.stderr.on('data', (d: Buffer) => (said += d));
+    await ready(url, () => {
+      if (started.exitCode !== null) throw new Error(`the server ended:\n${said}`);
     });
   };
   const stop = async () => {
@@ -71,16 +80,17 @@ export async function realServer(): Promise<RealServer> {
     program = null;
   };
 
-  await start();
-  // an instance of its own, because each server has another address
-  const web = await preview({
-    configFile: false,
-    root: resolve(import.meta.dirname, '../..'),
-    logLevel: 'silent',
-    preview: { port: await freePort(), strictPort: true, proxy: { '/api': `http://${listen}` } },
+  const end = async () => {
+    await stop();
+    await psql(DATABASE, `drop database ${name} with (force)`);
+  };
+
+  await start().catch(async (why: unknown) => {
+    await end();
+    throw why;
   });
   return {
-    url: web.resolvedUrls?.local[0]?.replace(/\/$/, '') ?? '',
+    url,
     sql: (text) => psql(database, text),
     makeAdmin: async (who, phone) => {
       const args = ['admin', 'create', '--name', who, '--phone', phone];
@@ -88,20 +98,15 @@ export async function realServer(): Promise<RealServer> {
     },
     stop,
     start,
-    end: async () => {
-      await web.close();
-      await stop();
-      await psql(DATABASE, `drop database ${name} with (force)`);
-    },
+    end,
   };
 }
 
-/** Waits until something answers there, whatever it says. */
-async function answers(url: string, check: () => void): Promise<void> {
+async function ready(url: string, check: () => void): Promise<void> {
   for (const until = Date.now() + 20_000; Date.now() < until;) {
     check();
-    if (await fetch(url).catch(() => null)) return;
+    if ((await fetch(`${url}/readyz`).catch(() => null))?.ok) return;
     await new Promise((r) => setTimeout(r, 50));
   }
-  throw new Error(`nothing answers at ${url}`);
+  throw new Error(`the server at ${url} is not ready`);
 }
