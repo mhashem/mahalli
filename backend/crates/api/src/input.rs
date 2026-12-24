@@ -9,7 +9,7 @@ const LONGEST_NAME: usize = 80;
 const PASSWORD_LENGTH: RangeInclusive<usize> = 8..=128;
 /// Lira for a dollar, cents and lira: far above any real shop, far below where adding could overflow.
 const RATE: RangeInclusive<i64> = 1..=10_000_000;
-const DRAWER_CENTS: RangeInclusive<i64> = 0..=1_000_000_000;
+const DRAWER_CENTS: RangeInclusive<i64> = 0..=100_000_000;
 const DRAWER_LIRA: RangeInclusive<i64> = 0..=1_000_000_000_000;
 
 pub fn name(typed: &str) -> Result<String> {

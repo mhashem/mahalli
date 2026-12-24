@@ -88,6 +88,9 @@ async fn signup_refuses_what_it_cannot_use_and_leaves_nothing_behind(db: PgPool)
         ("/branch/rate", json!(0)),
         ("/branch/rate", json!(89_500.5)),
         ("/branch/openU", json!(-1)),
+        ("/branch/openU", json!(100_000_001)),
+        ("/branch/rate", json!(10_000_001)),
+        ("/branch/openL", json!(1_000_000_000_001_i64)),
         ("/branch/openL", json!(-1)),
         ("/branch/openL", json!(i64::MAX)),
     ] {
