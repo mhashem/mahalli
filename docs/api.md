@@ -56,10 +56,67 @@ Login limit, over 15 minutes: 5 failures for a phone, then `too_many` even with 
 
 | Method and path | Auth | Answer |
 | --- | --- | --- |
-| GET /reports/summary?from=YYYY-MM-DD&to=&branch= | user | `{sales, profit, spent, count, average, days:[{day,sales}], hours:[{hour,sales}], pay:[{pay,sales}], users:[{id,name,sales}], branches:[{id,name,sales,count}], top:[{name,qty,sales}]}`. No `branch`: every branch the user may see |
-| GET /reports/invoices?from=&to=&branch=&cursor= | user | invoices, newest first |
-| GET /reports/invoices.csv?from=&to=&branch= | user | CSV with BOM, streamed; cells that start like a formula are quoted |
-| GET /reports/attention | user | `[{kind: low_stock or debt or offline or short_drawer, branchId, text, ...}]` |
+| GET /reports/summary?from=&to=&branch= | user | `Summary`, below |
+| GET /reports/invoices?from=&to=&branch=&cursor=&limit= | user | page of `Invoice`, newest first, taken back ones (`refunded`) too |
+| GET /reports/invoices.csv?from=&to=&branch= | user | the same invoices as a file, newest first |
+| GET /reports/attention | user | `Attention`, below: how things are now, in the branches that are on |
+
+- `from` and `to` are days, `YYYY-MM-DD`, both included, at most 400 days. Without `to` it is today, without `from` the same day as `to`: no days at all means today. A day begins and ends by the clock of each branch; "today" is by the clock of the server and the time zone of the branch, or of the first one.
+- Without `branch`: every branch the user may see, also those turned off. A manager gets `forbidden` for another branch of the account, anyone `not_found` for one of another account.
+- A `name` of a person is null when the account does not know them (see `by` above).
+- A page of invoices has at most `limit` rows, 1 to 200, 50 when left out. `cursor` is the `next` of the page before; keep the other parameters the same.
+
+`Summary`: refunded sales and those taken back do not count anywhere in it. `days`, `hours`, `pay`, `users`, `branches`, and `top` with `others`, each add up to `sales`.
+
+```json
+{
+  "from": "2026-01-01", "to": "2026-01-02",
+  "sales": 1250, "profit": 430, "spent": 200, "count": 3, "average": 417,
+  "days": [{"day": "2026-01-01", "sales": 0}, {"day": "2026-01-02", "sales": 1250}],
+  "hours": [{"hour": 0, "sales": 0}, {"hour": 9, "sales": 1250}],
+  "pay": [{"pay": "usd", "sales": 1000}, {"pay": "lbp", "sales": 0}, {"pay": "card", "sales": 0}, {"pay": "debt", "sales": 250}],
+  "users": [{"id": "0b0e...", "name": "رنا", "sales": 1000}, {"id": "77aa...", "name": null, "sales": 250}],
+  "branches": [{"id": "91c2...", "name": "الفرع الأول", "sales": 1250, "count": 3}],
+  "top": [{"name": "خبز عربي", "qty": 9, "sales": 900}],
+  "others": {"qty": 2, "sales": 350}
+}
+```
+
+- `profit` is sales less what the goods cost, before expenses. `spent` is the expenses. `average` is a sale's, to the nearest cent, 0 without sales.
+- `days` has every day asked for and `hours` always the 24 from 0 to 23 (shortened above), `pay` always these four, `branches` every branch asked for, oldest first. `users` has only who sold, most first.
+- `top` is the 10 names that sold the most pieces, `others` everything else together. The same name in two branches is one line, as on the till.
+
+`Invoice`; `total` is after the discount (percent), `customer` is a name or null, `branch` and `by` are as in the summary:
+
+```json
+{
+  "saleId": "5f0c...", "no": 1042, "at": 1767355200000,
+  "branch": {"id": "91c2...", "name": "الفرع الأول"}, "by": {"id": "0b0e...", "name": "رنا"},
+  "pay": "debt", "customer": "أبو حسن", "total": 250, "discount": 0, "rate": 89500, "refunded": false
+}
+```
+
+The file is UTF-8 with a mark that Excel knows it by, separated by commas: branch, number, day and hour in the branch's time, who sold, how it was paid, total in dollars, rate, and whether it was refunded. Its last row is the sum of what counts, so it equals `sales`; a file without that row did not arrive whole. A text that a spreadsheet could run as a formula gets a `'` before it.
+
+`Attention`: `counts` says how many there are of each kind, `items` holds at most the 100 most urgent of each, by kind in this order:
+
+```json
+{
+  "counts": {"offline": 1, "short_drawer": 1, "low_stock": 1, "debt": 1},
+  "items": [
+    {"kind": "offline", "branchId": "91c2...", "branchName": "الفرع الأول", "text": "...", "deviceId": "c1d0...", "name": "الكاسة", "lastSeenAt": 1767355200000, "pending": 3},
+    {"kind": "short_drawer", "branchId": "91c2...", "branchName": "الفرع الأول", "text": "...", "at": 1767355200000, "by": {"id": "0b0e...", "name": "رنا"}, "diffU": -500, "diffL": 0},
+    {"kind": "low_stock", "branchId": "91c2...", "branchName": "الفرع الأول", "text": "...", "itemId": "i1", "name": "حليب", "stock": 4, "min": 5},
+    {"kind": "debt", "branchId": "91c2...", "branchName": "الفرع الأول", "text": "...", "customerId": "c1", "name": "أبو حسن", "balance": 3930, "since": 1765540800000}
+  ]
+}
+```
+
+- `text` is one line that can be shown as it is. It does not name the branch.
+- `offline`: a till in use was not seen for 24 hours, or was enrolled that long ago and never came (`lastSeenAt` null). Longest first.
+- `short_drawer`: a closing of the last 7 days where less was counted than expected, in dollars or in lira. `diffU` (cents) and `diffL` (lira) are counted less expected. Latest first.
+- `low_stock`: a counted item with `stock` at or under its `min`, as on the till. Those furthest under first.
+- `debt`: a customer owes, and nothing was taken off the debt for 21 days. `since` is the last time something was, or when they began to owe if that is later. Biggest first.
 
 ## Platform admin (`/api/v1/admin`)
 
