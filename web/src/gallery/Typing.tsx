@@ -5,6 +5,7 @@ import {
   Card,
   Dialog,
   Field,
+  ListRow,
   NumberPad,
   PinPad,
   SearchField,
@@ -82,7 +83,7 @@ function Switches() {
 }
 
 function Overlays() {
-  const [open, setOpen] = useState<'sheet' | 'dialog' | null>(null);
+  const [open, setOpen] = useState<'sheet' | 'list' | 'dialog' | null>(null);
   const close = () => setOpen(null);
   return (
     <>
@@ -90,10 +91,18 @@ function Overlays() {
         <Button onClick={() => setOpen('sheet')}>افتح Sheet</Button>
         {open === 'sheet' && (
           <Sheet title="زبون جديد" onClose={close}>
-            <Field label="الاسم" value="أبو حسن" onChange={nothing} />
+            <Field label="الاسم" value="أبو حسن" onChange={nothing} autoFocus />
             <Button kind="main" onClick={close}>
               احفظ
             </Button>
+          </Sheet>
+        )}
+        <Button onClick={() => setOpen('list')}>افتح لايحة</Button>
+        {open === 'list' && (
+          <Sheet title="الزباين" onClose={close}>
+            {Array.from({ length: 24 }, (_, i) => (
+              <ListRow key={i} title={`زبون ${i + 1}`} value={`${i + 1}`} onPick={close} />
+            ))}
           </Sheet>
         )}
       </Show>

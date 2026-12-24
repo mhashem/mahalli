@@ -1,5 +1,5 @@
 import { AxeBuilder } from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import * as ui from '../src/ui/index.ts';
 import { GALLERY } from './where.ts';
 
@@ -101,6 +101,77 @@ test('nothing moves for a person who asked for less motion', async ({ page }) =>
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.getByRole('button', { name: 'افتح Sheet' }).click();
   expect(await moves()).toBe('none');
+});
+
+/** Two thumbs: each one goes down before the one before it is up. */
+async function overlapping(page: Page, keys: Locator[]) {
+  await keys[0]?.scrollIntoViewIfNeeded();
+  const points = [];
+  for (const [id, key] of keys.entries()) {
+    const box = await key.boundingBox();
+    if (!box) throw new Error('not on the screen');
+    points.push({ x: box.x + box.width / 2 + (id % 2) * 6, y: box.y + box.height / 2, id });
+  }
+  const chrome = await page.context().newCDPSession(page);
+  const send = (type: 'touchStart' | 'touchEnd', touchPoints: typeof points) =>
+    chrome.send('Input.dispatchTouchEvent', { type, touchPoints });
+  for (let i = 0; i < points.length; i++) {
+    await send('touchStart', points.slice(Math.max(0, i - 1), i + 1));
+    if (i > 0) await send('touchEnd', points.slice(i, i + 1));
+  }
+  await send('touchEnd', []);
+}
+
+test('two thumbs at once lose no tap, and count none twice', async ({ page }) => {
+  const part = (name: string) => page.locator(`[data-show="${name}"]`);
+  const pad = part('NumberPad');
+  const key = (k: string) => pad.getByRole('button', { name: k, exact: true });
+  for (let i = 0; i < 4; i++) await key('امحي').tap();
+  await expect(pad.locator('.mh-amount')).toHaveText('0');
+  await overlapping(page, [...'12345678'].map(key));
+  await expect(pad.locator('.mh-amount')).toHaveText('12345678');
+  await key('9').tap();
+  await expect(pad.locator('.mh-amount')).toHaveText('123456789');
+  const tile = part('ProductTile').getByRole('button', { name: /خبز عربي/ });
+  await overlapping(page, [tile, tile, tile, tile]);
+  await expect(tile.locator('.mh-tile__qty')).toHaveText(/^\s*6\s/);
+  await tile.click();
+  await expect(tile.locator('.mh-tile__qty')).toHaveText(/^\s*7\s/);
+});
+
+test('a finger that scrolls or leaves the tile adds nothing', async ({ page }) => {
+  const tile = page.locator('[data-show="ProductTile"]').getByRole('button', { name: /خبز عربي/ });
+  await tile.scrollIntoViewIfNeeded();
+  const box = await tile.boundingBox();
+  if (!box) throw new Error('not on the screen');
+  const chrome = await page.context().newCDPSession(page);
+  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  for (const [dx, dy] of [
+    [0, -40],
+    [-box.width, 0],
+  ] as const) {
+    await chrome.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+    for (const part of [0.25, 0.5, 1])
+      await chrome.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x: at.x + dx * part, y: at.y + dy * part }],
+      });
+    await chrome.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
+  await expect(tile.locator('.mh-tile__qty')).toHaveText(/^\s*2\s/);
+});
+
+test('a sheet starts on the field that asks for it, and a long one on a place we can see', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'افتح Sheet' }).click();
+  await expect(page.getByRole('dialog').getByLabel('الاسم')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'افتح لايحة' }).focus();
+  await page.keyboard.press('Enter');
+  const body = page.getByRole('dialog').locator('.mh-modal__body');
+  expect(await body.evaluate((x) => x.scrollHeight > x.clientHeight)).toBe(true);
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'رجوع' })).toBeFocused();
 });
 
 /** Puts other markup around every amount in the box, and gives a picture of it. */

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -15,8 +15,10 @@ import {
   MoneyKeys,
   Nav,
   NumberPad,
+  PersonButton,
   PinPad,
   ProductTile,
+  RankList,
   Switch,
   Table,
 } from '../src/ui/index.ts';
@@ -153,6 +155,74 @@ describe('NumberPad', () => {
     await userEvent.click(button('000'));
     await userEvent.keyboard('12{Backspace}');
     expect(shown()).toBe('50001');
+  });
+});
+
+describe('the keyboard on a pad', () => {
+  it('writes nothing more with Enter after typing', async () => {
+    render(<Pad />);
+    act(() => button('5').focus());
+    await userEvent.keyboard('12{Enter}');
+    expect(shown()).toBe('12');
+  });
+  it('still presses the key it is on with Enter', async () => {
+    render(<Pad />);
+    act(() => button('5').focus());
+    await userEvent.keyboard('{Enter}{Enter}');
+    expect(shown()).toBe('55');
+  });
+  it('leaves shortcuts alone and reads Arabic digits and points', async () => {
+    render(<Pad extra="." />);
+    act(() => button('5').focus());
+    await userEvent.keyboard('{Control>}1{/Control}{Alt>}2{/Alt}{Meta>}3{/Meta}');
+    expect(shown()).toBe('');
+    await userEvent.keyboard('٣٫۴');
+    expect(shown()).toBe('3.4');
+  });
+  it('has the focus from the start when asked', async () => {
+    const done = vi.fn();
+    render(<PinPad autoFocus onDone={done} />);
+    await userEvent.keyboard('1234');
+    expect(done.mock.calls).toEqual([['1234']]);
+  });
+  it('keeps working after a wrong PIN that took time to check', async () => {
+    const done = vi.fn();
+    const { rerender } = render(<PinPad onDone={done} />);
+    for (const k of ['1', '2', '3', '4']) {
+      act(() => button(k).focus());
+      await userEvent.keyboard('{Enter}');
+    }
+    rerender(<PinPad onDone={done} disabled />);
+    await userEvent.keyboard('9');
+    rerender(<PinPad onDone={done} message="الرقم غلط" />);
+    await userEvent.keyboard('5678');
+    expect(done.mock.calls).toEqual([['1234'], ['5678']]);
+  });
+});
+
+describe('PersonButton', () => {
+  it('says who is chosen', async () => {
+    const pick = vi.fn();
+    render(<PersonButton name="رنا" chosen onPick={pick} />);
+    expect(button('رنا').getAttribute('aria-pressed')).toBe('true');
+    await userEvent.click(button('رنا'));
+    expect(pick).toHaveBeenCalledOnce();
+  });
+});
+
+describe('RankList', () => {
+  it('reads each name with its number, and the first bar is full', () => {
+    const rows = [
+      { label: 'خبز عربي', value: 14 },
+      { label: 'توست', value: 7, text: '7 ربطات' },
+    ];
+    render(<RankList title="أكتر شي انباع" rows={rows} />);
+    const items = within(screen.getByRole('list', { name: 'أكتر شي انباع' })).getAllByRole('listitem');
+    expect(items.map((i) => i.textContent)).toEqual(['خبز عربي 14', 'توست 7 ربطات']);
+    const wide = [...document.querySelectorAll<HTMLElement>('.mh-rank__bar')].map((b) =>
+      b.style.getPropertyValue('--w'),
+    );
+    expect(wide).toEqual(['100%', '50%']);
   });
 });
 
