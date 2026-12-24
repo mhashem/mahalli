@@ -94,7 +94,6 @@
 .show__icons svg {
   color: var(--text);
 }
-/* fixed in whole pixels, so its picture is the same everywhere */
 .show__bidi {
   width: 270px;
   height: 100px;

@@ -78,5 +78,5 @@ Each door is its own chunk under `assets/till`, `assets/owner` or `assets/admin`
 ## Tests
 
 - `test/ui.test.tsx` and `test/app.test.tsx`: what they do. `e2e/gallery.spec.ts`: how they look and feel. A new component in `src/ui/index.ts` must have a `Show` in `src/gallery`, or the test says so.
-- `e2e/gallery.spec.ts-snapshots` holds one picture, of an amount between Arabic words. Change it only with `npx playwright test gallery -g order --update-snapshots`, and look at it.
+- The test of an amount between Arabic words compares two pictures taken in the same browser, so there is no picture in the repository to keep up to date.
 - `E2E_PORT=4181 ./gate.sh e2e` uses another port, and that port plus 1000 for the gallery. Build first.

@@ -103,8 +103,32 @@ test('nothing moves for a person who asked for less motion', async ({ page }) =>
   expect(await moves()).toBe('none');
 });
 
-test('$1,234.56 reads in order next to Arabic words', async ({ page }) => {
-  await expect(page.getByTestId('bidi')).toHaveScreenshot('money.png', { maxDiffPixels: 80 });
+/** Puts other markup around every amount in the box, and gives a picture of it. */
+async function pictureWith(page: Page, style: string) {
+  const box = page.getByTestId('bidi');
+  await box.locator('bdi, [data-amount]').evaluateAll((all, css) => {
+    for (const old of all) {
+      const amount = document.createElement('span');
+      amount.dataset.amount = '';
+      amount.style.cssText = css;
+      amount.textContent = '$1,234.56';
+      old.replaceWith(amount);
+    }
+  }, style);
+  return box.screenshot();
+}
+
+test('$1,234.56 reads in order next to Arabic words', async ({ page }, info) => {
+  const box = page.getByTestId('bidi');
+  await expect(box).toContainText('$1,234.56');
+  const shown = await box.screenshot();
+  await info.attach('money', { body: shown, contentType: 'image/png' });
+  // drawn sign by sign from the left, whatever is around it: what a person must see
+  const inOrder = await pictureWith(page, 'unicode-bidi: isolate-override; direction: ltr');
+  expect(shown.equals(inOrder)).toBe(true);
+  // and without any care, the $ jumps to the other side: the pictures can tell the difference
+  const careless = await pictureWith(page, '');
+  expect(shown.equals(careless)).toBe(false);
 });
 
 test('the page never scrolls sideways, down to a 320 px phone', async ({ page }) => {
