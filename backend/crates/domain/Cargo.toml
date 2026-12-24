@@ -1,0 +1,16 @@
+[package]
+name = "mahalli-domain"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2.0.24"
+time = { version = "0.3.55", features = ["serde", "macros", "formatting", "parsing"] }
+uuid = { version = "1.30.0", features = ["v4", "v7", "serde"] }

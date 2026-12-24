@@ -1,0 +1,77 @@
+# API
+
+JSON over HTTPS under `/api/v1`. Times are Unix milliseconds, money is integer cents or lira, ids are UUIDs except `itemId`, `customerId` and `saleId`, which tills make. Errors are `{"error":{"code":"...","message":"..."}}`; `message` is Lebanese Arabic and safe to show. Codes: `bad_request` 400, `unauthorized` 401, `forbidden` 403 (the caller's own account, but not allowed), `not_found` 404 (also for anything of another account), `conflict` 409, `too_many` 429 with `Retry-After`, `internal` 500. Bodies over 2 MB answer 413. Lists page with `?cursor=&limit=` and return `{"items":[],"next":null}`.
+
+Auth column: **none**, **user** (session cookie), **device** (bearer), **admin** (platform cookie). `O` owner only, `M` owner or a manager of that branch.
+
+## Accounts and people
+
+| Method and path | Auth | Body -> answer |
+| --- | --- | --- |
+| POST /signup | none | `{account, name, phone, password, branch:{name, area, rate, openU, openL}}` -> 201 `Me` + cookie. Starts the trial |
+| POST /login | none | `{phone, password}` -> `Me` + cookie |
+| POST /logout | user | -> 204 |
+| GET /me | user | -> `Me = {user:{id,name,role}, account:{id,name}, branches:[Branch], subscription:{status, until}}`, only branches the user may see |
+| POST /me/password | user | `{current, next}` -> 204, ends other sessions |
+| GET /branches | user | -> `[Branch = {id,name,area,active,timezone,devices,lastSeenAt}]` |
+| POST /branches | user O | `{name, area, rate, openU, openL, copyItemsFrom?}` -> 201 `Branch` |
+| PATCH /branches/{id} | user O | `{name?, area?, active?}` -> `Branch` |
+| GET /users | user O | -> `[User = {id,name,role,phone?,active,branchIds,hasPin}]` |
+| POST /users | user O | `{name, role, phone?, password?, pin?, branchIds}` -> 201 `User`. Manager needs phone and password; cashier needs pin |
+| PATCH /users/{id} | user O | any of those plus `active` -> `User`. The last active owner cannot be turned off or demoted: `conflict` |
+| GET /branches/{id}/devices | user M | -> `[Device = {id,name,number,lastSeenAt,pending,version,revoked}]` |
+| POST /branches/{id}/devices | user M | `{name}` -> 201 `{device, token}`. The token is shown once |
+| DELETE /devices/{id} | user M | -> 204, the token stops at once |
+
+Pins and passwords never come back. Phones are stored as E.164 (`+961...`) and are unique across the platform.
+
+## Till sync
+
+| Method and path | Auth | Body -> answer |
+| --- | --- | --- |
+| POST /sync | device | `{events:[ShopEvent], after:seq, pending, version}` -> `{accepted:[id], rejected:[{id, reason}], events:[{seq, event}], more, people:[TillUser], branch:{name}, subscription:{status}}` |
+
+- At most 500 events up and 1000 down per call; `more` says to call again.
+- An event id seen before counts as accepted and changes nothing. A rejected event is one the server can never take (bad shape, unknown type, amounts that do not add up); the till keeps it aside and goes on.
+- `events` holds everything after `after`, the caller's own included.
+- `TillUser = {id, name, role, pinSalt, pinHash}` for the active users of the branch.
+- A late subscription never blocks sync.
+
+## Reports (from server tables)
+
+| Method and path | Auth | Answer |
+| --- | --- | --- |
+| GET /reports/summary?from=YYYY-MM-DD&to=&branch= | user | `{sales, profit, spent, count, average, days:[{day,sales}], hours:[{hour,sales}], pay:[{pay,sales}], users:[{id,name,sales}], branches:[{id,name,sales,count}], top:[{name,qty,sales}]}`. No `branch`: every branch the user may see |
+| GET /reports/invoices?from=&to=&branch=&cursor= | user | invoices, newest first |
+| GET /reports/invoices.csv?from=&to=&branch= | user | CSV with BOM, streamed; cells that start like a formula are quoted |
+| GET /reports/attention | user | `[{kind: low_stock or debt or offline or short_drawer, branchId, text, ...}]` |
+
+## Platform admin (`/api/v1/admin`)
+
+| Method and path | Answer |
+| --- | --- |
+| POST /login, POST /logout, GET /me | as for users, own cookie |
+| GET /overview | accounts, branches, devices online, trials, late, expected monthly amount, offer used and limit |
+| GET /accounts?q=&filter=attention,trial,late&cursor= | `[{id,name,phone,branches,users,lastSeenAt,pending,subscription}]` |
+| GET /accounts/{id} | the same with branches and devices |
+| PATCH /accounts/{id} | `{active}`: a stopped account cannot sign in; its tills go on selling and syncing |
+| GET, POST /plans, PATCH /plans/{id} | `Plan = {id,name,baseCents,perBranchCents,perUserCents,active}` |
+| PATCH /accounts/{id}/subscription | `{planId?, discountPct?, discountUntil?}` |
+| POST /accounts/{id}/payments | `{amountCents, months, note}` -> moves `paidUntil` on |
+| GET /accounts/{id}/payments | list |
+| GET /audit?account=&cursor= | who changed what |
+
+No admin answer holds a shop's sales, items, customers or debts. A test walks every admin response for this.
+
+## Subscription maths
+
+`monthly = base + perBranch * active branches + perUser * active users`, less `discountPct` until `discountUntil`, rounded half up to the cent. Status: `trial` until `trialEnds`, `active` until `paidUntil`, then `late`. A launch offer (how many accounts, what percent, how many months) lives in a table: an account takes a place with its first payment, atomically, until places run out. All amounts and limits are data, not code; the seed holds only made-up ones.
+
+## WhatsApp
+
+| Method and path | What |
+| --- | --- |
+| GET /webhook/whatsapp | Meta's verification handshake |
+| POST /webhook/whatsapp | Signed with `X-Hub-Signature-256`; wrong or missing signature 401. Answers 200 at once and works from a queue; a message id seen before is ignored |
+
+A sender is matched to an owner or manager by phone; anyone else gets one polite line and no information. `1` today, `2` yesterday, `3` low stock; other text goes to the `Assistant` trait, which picks one of these reports and never writes a number itself. With several branches the answer lists each and the total. The daily summary goes out once per branch group per day at the owner's hour through the approved template. Everything sent passes through an outbox with retries and a dedupe key.

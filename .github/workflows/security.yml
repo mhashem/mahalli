@@ -1,0 +1,36 @@
+name: Security
+on:
+  push: { branches: [main] }
+  pull_request:
+  schedule: [{ cron: "17 4 * * 1" }]
+permissions: { contents: read }
+jobs:
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: ~/.cargo/bin/cargo-audit, key: cargo-audit-0.22 }
+      - name: Rust advisories
+        run: |
+          command -v cargo-audit || cargo install cargo-audit --locked --version '^0.22'
+          cd backend && cargo audit --deny warnings
+      - name: npm advisories
+        run: cd web && npm audit --audit-level=moderate
+      - name: Secrets in history
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.0 git /repo --no-banner --redact
+  codeql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: { contents: read, security-events: write }
+    strategy:
+      fail-fast: false
+      matrix: { language: [javascript-typescript, rust, actions] }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: github/codeql-action/init@faf3e3d1797bc5b1e86869552ce4a683cbc8d678 # v4.39.7
+        with: { languages: "${{ matrix.language }}", build-mode: none, queries: security-extended }
+      - uses: github/codeql-action/analyze@faf3e3d1797bc5b1e86869552ce4a683cbc8d678 # v4.39.7

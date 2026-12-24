@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<title>تطبيق صاحب المحل</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#1746D1}a:hover{color:#0F2F91}
+button{font-family:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid #F6C877;outline-offset:2px}
+</style>
+</helmet>
+<div dir="rtl" style="width: 390px; height: 844px; box-sizing: border-box; background: #14202B; color: #FFFFFF; font-family: 'Readex Pro', system-ui, sans-serif; font-size: 16px; line-height: 1.45; display: flex; flex-direction: column; overflow: hidden">
+<div style="flex: none; padding: 26px 22px 20px; display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 16px; color: #C5D0DB">ميني ماركت الضيعة، مفتوح</div>
+<h1 style="margin: 0; font-size: 17px; font-weight: 500">{{ dayT }}</h1>
+<div style="font-size: 58px; font-weight: 700; line-height: 1.1">{{ dayV }}</div>
+<div style="color: #C5D0DB">{{ dayS }}</div>
+<div style="display: flex; gap: 8px; margin-top: 14px"><sc-for list="{{ days }}" as="d" hint-placeholder-count="3"><button onClick="{{ d.go }}" aria-pressed="{{ d.on }}" style="flex: 1; min-height: 46px; border: 0; border-radius: 23px; background: {{ d.bg }}; color: {{ d.fg }}; font-size: 15px; font-weight: 600">{{ d.label }}</button></sc-for></div>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; background: #EEF2F6; color: #14202B; border-radius: 28px 28px 0 0; padding: 22px 16px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0 6px; font-size: 19px; font-weight: 700">{{ todoT }}</h2>
+<sc-for list="{{ cards }}" as="c" hint-placeholder-count="3"><div style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px"><div><div style="font-size: 18px; font-weight: 600">{{ c.t }}</div><div style="color: #4A5968">{{ c.s }}</div></div><div style="display: flex; gap: 8px"><button onClick="{{ c.yes }}" style="flex: 2; min-height: 52px; border: 0; border-radius: 14px; background: #1746D1; color: #FFFFFF; font-size: 17px; font-weight: 700">{{ c.y }}</button><button onClick="{{ c.no }}" style="flex: 1; min-height: 52px; border: 0; border-radius: 14px; background: #E6EBF0; font-size: 16px; font-weight: 600">{{ c.n }}</button></div></div></sc-for>
+<sc-if value="{{ clear }}" hint-placeholder-val="{{ false }}"><div style="background: #D5E8DA; color: #123B22; border-radius: 20px; padding: 22px 18px; font-size: 19px; font-weight: 600">كلو تمام. ريّح راسك.</div></sc-if>
+<sc-if value="{{ last }}" hint-placeholder-val="{{ false }}"><div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 6px"><span style="color: #3F4D5A">{{ last }}</span><button onClick="{{ undo }}" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: #F6C877; color: #3D2300; font-size: 15px; font-weight: 700">تراجع</button></div></sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+const DAYS = [['اليوم', 'بعنا اليوم', '$201.00', '24 فاتورة، ورنا عالصندوق'], ['مبارح', 'بعنا مبارح', '$192.00', 'الصندوق كان مزبوط'], ['7 أيام', 'بآخر 7 أيام', '$1,234.00', 'أحسن يوم الجمعة']];
+const CARDS = [['حسم 10% على فاتورة بـ \u2066$24\u2069', 'رنا ناطرة جوابك', 'وافق', 'لا', 'وافقت على الحسم'], ['حليب قرّب يخلص، باقي 4', 'بالعادة بتطلب 24', 'اطلب 24', 'بعدين', 'انحط حليب عاللايحة'], ['أبو حسن صار عليه \u2066$39.30\u2069', 'ما دفع من 3 أسابيع', 'ذكّره', 'بعدين', 'رسالة التذكير جاهزة']];
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { d: 0, done: [], last: '' }; }
+renderVals() {
+const s = this.state, D = DAYS[s.d], left = CARDS.map((c, i) => [c, i]).filter(x => !s.done.includes(x[1])), end = (i, m) => () => this.setState({ done: s.done.concat([i]), last: m });
+return { dayT: D[1], dayV: '\u2066' + D[2] + '\u2069', dayS: D[3], days: DAYS.map((d, i) => ({ label: d[0], on: s.d === i, bg: s.d === i ? '#F6C877' : '#2C3B49', fg: s.d === i ? '#3D2300' : '#FFFFFF', go: () => this.setState({ d: i }) })),
+todoT: left.length ? 'بدهن كبسة منك' : 'ما في شي ناطرك', clear: !left.length, cards: left.map(x => ({ t: x[0][0], s: x[0][1], y: x[0][2], n: x[0][3], yes: end(x[1], x[0][4]), no: end(x[1], 'تركناها') })), last: s.last, undo: () => this.setState({ done: s.done.slice(0, -1), last: '' }) };
+}
+}
+</script>
+</body>
+</html>

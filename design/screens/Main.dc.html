@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<title>تطبيق الـ POS</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#1746D1}a:hover{color:#0F2F91}
+button,input{font-family:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid #1746D1;outline-offset:2px}
+.t{border-collapse:separate;border-spacing:0}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+</style>
+</helmet>
+<div ref="{{ rootRef }}" dir="rtl" style="position: relative; height: {{ rootH }}; min-height: 600px; box-sizing: border-box; background: #EEF2F6; color: #14202B; font-family: 'Readex Pro', system-ui, sans-serif; font-size: 16px; line-height: 1.45; display: flex; flex-direction: {{ rootDir }}; overflow: hidden">
+
+<sc-if value="{{ isLogin }}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; background: #14202B; color: #FFFFFF; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 24px; overflow-y: auto; scrollbar-width: none">
+<svg viewBox="0 0 96 96" width="84" height="84" role="img" aria-label="محلّي"><rect width="96" height="96" rx="24" fill="#F6C877"></rect><path d="M20.00 15H38.67L36.67 34A11.33 11.33 0 0 1 14.00 34Z" fill="#14202B"></path><path d="M38.67 15H57.33L59.33 34A11.33 11.33 0 0 1 36.67 34Z" fill="#FFFFFF"></path><path d="M57.33 15H76.00L82.00 34A11.33 11.33 0 0 1 59.33 34Z" fill="#14202B"></path><path d="M31.5 65.5L43.5 77L65 57" fill="none" stroke="#1746D1" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<h1 style="margin: 0; font-size: 28px; font-weight: 700">مين عم يشتغل؟</h1>
+<div style="display: flex; gap: 10px">
+<sc-for list="{{ users }}" as="u" hint-placeholder-count="2">
+<button onClick="{{ u.pick }}" aria-pressed="{{ u.on }}" style="min-height: 64px; min-width: 140px; padding: 0 18px; border: 0; border-radius: 16px; background: {{ u.bg }}; color: {{ u.fg }}; font-size: 17px; font-weight: 600">{{ u.name }}</button>
+</sc-for>
+</div>
+<div aria-live="polite" style="font-size: 34px; letter-spacing: 10px; min-height: 48px" dir="ltr">{{ pinDots }}</div>
+<div dir="ltr" style="display: grid; grid-template-columns: repeat(3, 84px); gap: 12px">
+<sc-for list="{{ pinKeys }}" as="k" hint-placeholder-count="12">
+<button onClick="{{ k.tap }}" aria-label="{{ k.aria }}" disabled="{{ k.off }}" style="height: 68px; border: 0; border-radius: 18px; background: {{ k.bg }}; color: #FFFFFF; font-size: 26px; font-weight: 600">{{ k.label }}</button>
+</sc-for>
+</div>
+<div style="font-size: 14px; color: #C5D0DB">للتجربة: أي 4 أرقام</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ showSide }}" hint-placeholder-val="{{ true }}">
+<nav aria-label="الأقسام" style="flex: none; width: 108px; box-sizing: border-box; background: #14202B; padding: 14px 10px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; scrollbar-width: none">
+<sc-for list="{{ nav }}" as="n" hint-placeholder-count="8">
+<button onClick="{{ n.go }}" aria-pressed="{{ n.on }}" style="min-height: 74px; border: 0; border-radius: 16px; background: {{ n.bg }}; color: {{ n.fg }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 14px; font-weight: 500">
+<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ n.icon }}"></path></svg>{{ n.label }}</button>
+</sc-for>
+</nav>
+</sc-if>
+
+<sc-if value="{{ inApp }}" hint-placeholder-val="{{ true }}">
+<div style="flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column">
+<header style="flex: none; min-height: 68px; box-sizing: border-box; padding: 10px {{ pad }}; display: flex; align-items: center; gap: 10px; background: #FFFFFF">
+<h1 style="margin: 0; flex: 1; min-width: 0; font-size: 21px; font-weight: 700">{{ title }}</h1>
+<button onClick="{{ toggleNet }}" style="min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: {{ netBg }}; color: {{ netFg }}; font-size: 14px; font-weight: 500">{{ netLabel }}</button>
+<button onClick="{{ lock }}" style="min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: #E6EBF0; font-size: 14px; font-weight: 500">{{ userName }}</button>
+</header>
+
+<sc-if value="{{ isSell }}" hint-placeholder-val="{{ true }}">
+<div style="flex: 1; min-height: 0; display: flex">
+<sc-if value="{{ showGrid }}" hint-placeholder-val="{{ true }}">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<div style="flex: none; padding: 14px {{ pad }} 0; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; gap: 8px">
+<input type="search" aria-label="فتّش عن غرض" placeholder="فتّش عن غرض" value="{{ q }}" onChange="{{ setQ }}" style="flex: 1; min-width: 0; height: 52px; box-sizing: border-box; border: 1.5px solid #758595; border-radius: 14px; padding: 0 16px; background: #FFFFFF; font-size: 16px">
+<button onClick="{{ talk }}" aria-label="احكي الطلب" style="flex: none; width: 52px; height: 52px; border: 0; border-radius: 14px; background: #D5E8DA; color: #123B22; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></button>
+<button onClick="{{ scan }}" style="height: 52px; padding: 0 16px; border: 0; border-radius: 14px; background: #14202B; color: #FFFFFF; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M11 8v8M14 8v8M17 8v8"></path></svg>barcode</button>
+</div>
+<div style="display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px">
+<sc-for list="{{ cats }}" as="c" hint-placeholder-count="6">
+<button onClick="{{ c.go }}" aria-pressed="{{ c.on }}" style="flex: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; font-size: 15px; font-weight: 500; background: {{ c.bg }}; color: {{ c.fg }}">{{ c.label }}</button>
+</sc-for>
+</div>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; padding: 12px {{ pad }} 16px">
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 12px">
+<sc-for list="{{ products }}" as="p" hint-placeholder-count="12">
+<button onClick="{{ p.add }}" style="position: relative; min-height: 124px; padding: 14px; border: 0; border-radius: 16px; background: {{ p.tint }}; text-align: start; display: flex; flex-direction: column; justify-content: space-between; gap: 8px">
+<span style="font-size: 16px; font-weight: 600; line-height: 1.35; padding-inline-end: 26px">{{ p.name }}</span>
+<span style="display: flex; justify-content: space-between; align-items: baseline; gap: 6px; width: 100%"><span style="font-size: 18px; font-weight: 700">{{ p.price }}</span><span style="font-size: 13px; font-weight: 500; color: {{ p.leftC }}">{{ p.left }}</span></span>
+<sc-if value="{{ p.qty }}" hint-placeholder-val="{{ false }}"><span style="position: absolute; top: 10px; left: 10px; min-width: 28px; height: 28px; box-sizing: border-box; padding: 0 7px; border-radius: 14px; background: #1746D1; color: #FFFFFF; font-size: 15px; font-weight: 700; line-height: 28px; text-align: center">{{ p.qty }}</span></sc-if>
+</button>
+</sc-for>
+</div>
+<sc-if value="{{ noProducts }}" hint-placeholder-val="{{ false }}"><p style="margin: 40px 0; text-align: center; color: #4A5968">ما في غرض بهالاسم</p></sc-if>
+</div>
+<sc-if value="{{ showBar }}" hint-placeholder-val="{{ false }}">
+<div style="flex: none; padding: 10px 14px; background: #FFFFFF"><button onClick="{{ openCart }}" style="width: 100%; min-height: 64px; padding: 0 20px; border: 0; border-radius: 16px; background: #1746D1; color: #FFFFFF; display: flex; justify-content: space-between; align-items: center; font-size: 18px; font-weight: 700"><span>الفاتورة ({{ cartN }})</span><span>{{ total }}</span></button></div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ showCart }}" hint-placeholder-val="{{ true }}">
+<section aria-label="الفاتورة" style="flex: {{ cartFlex }}; min-width: 0; box-sizing: border-box; background: #FFFFFF; padding: 16px {{ pad }}; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; scrollbar-width: none">
+<sc-if value="{{ stCart }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; align-items: center; gap: 8px">
+<sc-if value="{{ compact }}" hint-placeholder-val="{{ false }}"><button onClick="{{ closeCart }}" style="min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: #E6EBF0; font-size: 15px">رجوع</button></sc-if>
+<button onClick="{{ cycleCust }}" style="flex: 1; min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: #E6EBF0; font-size: 15px; font-weight: 500; text-align: start">{{ custLabel }}</button>
+<button onClick="{{ hold }}" style="min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: #F6DFBD; color: #5A3405; font-size: 15px; font-weight: 500">{{ holdLabel }}</button>
+</div>
+<div style="flex: 1; min-height: 120px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; scrollbar-width: none">
+<sc-if value="{{ empty }}" hint-placeholder-val="{{ false }}"><p style="margin: auto; color: #4A5968">بلّش بأول غرض</p></sc-if>
+<sc-for list="{{ lines }}" as="l" hint-placeholder-count="3">
+<div style="flex: none; display: flex; align-items: center; gap: 8px; background: #F1F4F7; border-radius: 14px; padding: 8px 12px">
+<div style="flex: 1; min-width: 0"><div style="font-weight: 500">{{ l.name }}</div><div style="font-size: 14px; color: #4A5968">{{ l.sum }}</div></div>
+<button onClick="{{ l.dec }}" aria-label="{{ l.decA }}" style="width: 44px; height: 44px; border: 0; border-radius: 12px; background: #FFFFFF; font-size: 22px">−</button>
+<span style="min-width: 24px; text-align: center; font-size: 18px; font-weight: 600">{{ l.qty }}</span>
+<button onClick="{{ l.inc }}" aria-label="{{ l.incA }}" style="width: 44px; height: 44px; border: 0; border-radius: 12px; background: #FFFFFF; font-size: 22px">+</button>
+</div>
+</sc-for>
+</div>
+<div style="display: flex; align-items: center; gap: 8px">
+<span style="font-size: 15px; color: #4A5968">حسم</span>
+<sc-for list="{{ discs }}" as="d" hint-placeholder-count="3">
+<button onClick="{{ d.go }}" aria-pressed="{{ d.on }}" style="flex: 1; min-height: 44px; border: 0; border-radius: 12px; background: {{ d.bg }}; color: {{ d.fg }}; font-size: 15px; font-weight: 600">{{ d.label }}</button>
+</sc-for>
+</div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap"><span style="font-size: 40px; font-weight: 700; line-height: 1.15">{{ total }}</span><span style="font-size: 17px; color: #4A5968">{{ totalL }}</span></div>
+<button onClick="{{ toPay }}" disabled="{{ empty }}" style="flex: none; min-height: 68px; border: 0; border-radius: 16px; background: {{ payBg }}; color: #FFFFFF; font-size: 23px; font-weight: 700">قبض</button>
+</sc-if>
+
+<sc-if value="{{ stPay }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><div><div style="font-size: 32px; font-weight: 700; line-height: 1.2">{{ total }}</div><div style="color: #4A5968">{{ totalL }}</div></div><button onClick="{{ backCart }}" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: #E6EBF0; font-size: 15px">رجوع</button></div>
+<div style="font-size: 15px; font-weight: 600">قديش عطاك بالدولار؟</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px"><sc-for list="{{ usdKeys }}" as="k" hint-placeholder-count="6"><button onClick="{{ k.add }}" style="min-height: 52px; border: 0; border-radius: 12px; background: #D5E8DA; color: #123B22; font-size: 17px; font-weight: 600">{{ k.label }}</button></sc-for></div>
+<div style="font-size: 15px; font-weight: 600">وبالليرة؟</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px"><sc-for list="{{ lbpKeys }}" as="k" hint-placeholder-count="3"><button onClick="{{ k.add }}" style="min-height: 52px; border: 0; border-radius: 12px; background: #DAE3FB; color: #14307F; font-size: 16px; font-weight: 600">{{ k.label }}</button></sc-for></div>
+<div style="background: #F1F4F7; border-radius: 16px; padding: 14px 16px"><div style="display: flex; justify-content: space-between; color: #4A5968"><span>وصلك</span><span>{{ paid }}</span></div><div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><span style="color: #4A5968">{{ changeT }}</span><span style="font-size: 23px; font-weight: 700">{{ change }}</span></div></div>
+<button onClick="{{ payCash }}" disabled="{{ notEnough }}" style="flex: none; min-height: 64px; border: 0; border-radius: 16px; background: {{ doneBg }}; color: #FFFFFF; font-size: 21px; font-weight: 700">تمّت البيعة</button>
+<div style="display: flex; gap: 8px"><button onClick="{{ payCard }}" style="flex: 1; min-height: 52px; border: 0; border-radius: 14px; background: #E6EBF0; font-size: 16px; font-weight: 600">بطاقة</button><button onClick="{{ payDebt }}" style="flex: 1; min-height: 52px; border: 0; border-radius: 14px; background: #F6DFBD; color: #5A3405; font-size: 16px; font-weight: 600">{{ debtLabel }}</button></div>
+<sc-if value="{{ pickCust }}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{ custPick }}" as="c" hint-placeholder-count="4"><button onClick="{{ c.pick }}" style="min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: #F6DFBD; color: #5A3405; font-size: 15px">{{ c.name }}</button></sc-for></div></sc-if>
+</sc-if>
+
+<sc-if value="{{ stDone }}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 12px">
+<svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#1F6B3B"></circle><path d="M18 33l10 10 19-21" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<div style="font-size: 27px; font-weight: 700">{{ doneT }}</div><div style="font-size: 20px; color: #4A5968">{{ doneS }}</div>
+<div style="display: flex; gap: 8px; margin-top: 8px"><button onClick="{{ printIt }}" style="flex: 1; min-height: 52px; border: 0; border-radius: 14px; background: #E6EBF0; font-size: 16px; font-weight: 600">اطبع الوصل</button><button onClick="{{ sendIt }}" style="flex: 1; min-height: 52px; border: 0; border-radius: 14px; background: #E6EBF0; font-size: 16px; font-weight: 600">ابعته للزبون</button></div>
+</div>
+<button onClick="{{ undoSale }}" style="flex: none; min-height: 48px; border: 0; background: transparent; color: #3F4D5A; font-size: 16px; font-weight: 500; text-decoration: underline">غلطت؟ تراجع عن البيعة</button>
+<button onClick="{{ newSale }}" style="flex: none; min-height: 68px; border: 0; border-radius: 16px; background: #1746D1; color: #FFFFFF; font-size: 22px; font-weight: 700">زبون جديد</button>
+</sc-if>
+</section>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ isInv }}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; min-height: 0; display: flex; gap: 16px; padding: 16px {{ pad }}">
+<sc-if value="{{ listOn }}" hint-placeholder-val="{{ true }}">
+<div style="flex: 1; min-width: 0; overflow-y: auto; scrollbar-width: none; background: #FFFFFF; border-radius: 18px">
+<sc-for list="{{ invRows }}" as="r" hint-placeholder-count="10">
+<button onClick="{{ r.pick }}" aria-pressed="{{ r.on }}" style="width: 100%; min-height: 64px; padding: 10px 18px; border: 0; border-bottom: 1px solid #E6EBF0; background: {{ r.bg }}; display: flex; align-items: center; gap: 12px; text-align: start"><span style="flex: 1; min-width: 0"><span style="display: block; font-size: 16px; font-weight: 600">فاتورة {{ r.id }}</span><span style="display: block; font-size: 14px; color: #4A5968">{{ r.meta }}</span></span><span style="font-size: 18px; font-weight: 700; color: {{ r.fg }}">{{ r.sum }}</span></button>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{ detailOn }}" hint-placeholder-val="{{ true }}">
+<div style="flex: {{ sideFlex }}; min-width: 0; box-sizing: border-box; background: #FFFFFF; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; scrollbar-width: none">
+<sc-if value="{{ compact }}" hint-placeholder-val="{{ false }}"><button onClick="{{ unselect }}" style="align-self: flex-start; min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: #E6EBF0; font-size: 15px">رجوع</button></sc-if>
+<h2 style="margin: 0; font-size: 22px; font-weight: 700">فاتورة {{ inv.id }}</h2><div style="color: #4A5968">{{ inv.meta }}</div>
+<sc-for list="{{ inv.lines }}" as="l" hint-placeholder-count="3"><div style="display: flex; justify-content: space-between; gap: 8px; font-size: 16px"><span>{{ l.name }} × {{ l.qty }}</span><span style="font-weight: 600">{{ l.sum }}</span></div></sc-for>
+<div style="border-top: 2px dashed #758595; padding-top: 12px; display: flex; justify-content: space-between; font-size: 22px; font-weight: 700"><span>المجموع</span><span>{{ inv.sum }}</span></div>
+<button onClick="{{ printIt }}" style="min-height: 52px; border: 0; border-radius: 14px; background: #E6EBF0; font-size: 16px; font-weight: 600">اطبع مرة تانية</button>
+<button onClick="{{ refund }}" disabled="{{ inv.back }}" style="min-height: 52px; border: 0; border-radius: 14px; background: {{ inv.refBg }}; color: {{ inv.refFg }}; font-size: 16px; font-weight: 600">{{ inv.refL }}</button>
+</div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ isStock }}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; min-height: 0; display: flex; gap: 16px; padding: 16px {{ pad }}">
+<sc-if value="{{ listOn }}" hint-placeholder-val="{{ true }}">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><input type="search" aria-label="فتّش بالبضاعة" placeholder="فتّش بالبضاعة" value="{{ q }}" onChange="{{ setQ }}" style="flex: 999 1 260px; min-width: 0; height: 48px; box-sizing: border-box; border: 1.5px solid #758595; border-radius: 14px; padding: 0 16px; background: #FFFFFF; font-size: 16px"><button onClick="{{ toggleLow }}" aria-pressed="{{ lowOnly }}" style="flex: 1 0 auto; min-height: 48px; padding: 0 16px; border: 0; border-radius: 14px; background: {{ lowBg }}; color: {{ lowFg }}; font-size: 15px; font-weight: 600">قرّب يخلص ({{ lowN }})</button><button onClick="{{ addItem }}" style="flex: 1 0 auto; min-height: 48px; padding: 0 16px; border: 0; border-radius: 14px; background: #1746D1; color: #FFFFFF; font-size: 15px; font-weight: 600">غرض جديد</button></div>
+<div style="flex: 1; min-height: 0; overflow: auto; scrollbar-width: none; background: #FFFFFF; border-radius: 18px">
+<sc-if value="{{ wide }}" hint-placeholder-val="{{ true }}">
+<table class="t" style="width: 100%; text-align: start; font-size: 16px">
+<thead><tr><th scope="col" style="width: 34%; padding: 14px 18px; text-align: start; font-size: 14px; color: #4A5968; border-bottom: 1px solid #C5D0DB">الغرض</th><th scope="col" style="width: 16%; padding: 14px 8px; text-align: start; font-size: 14px; color: #4A5968; border-bottom: 1px solid #C5D0DB">الكلفة</th><th scope="col" style="width: 16%; padding: 14px 8px; text-align: start; font-size: 14px; color: #4A5968; border-bottom: 1px solid #C5D0DB">السعر</th><th scope="col" style="width: 16%; padding: 14px 8px; text-align: start; font-size: 14px; color: #4A5968; border-bottom: 1px solid #C5D0DB">الربح</th><th scope="col" style="width: 18%; padding: 14px 8px; text-align: start; font-size: 14px; color: #4A5968; border-bottom: 1px solid #C5D0DB">الباقي</th></tr></thead>
+<tbody><sc-for list="{{ stockRows }}" as="r" hint-placeholder-count="12"><tr><th scope="row" style="padding: 4px 10px; text-align: start; background: {{ r.bg }}; border-bottom: 1px solid #E6EBF0"><button onClick="{{ r.pick }}" aria-pressed="{{ r.on }}" style="width: 100%; min-height: 48px; padding: 0 8px; border: 0; background: transparent; text-align: start; font-size: 16px; font-weight: 600">{{ r.name }}</button></th><td style="padding: 4px 8px; background: {{ r.bg }}; border-bottom: 1px solid #E6EBF0">{{ r.cost }}</td><td style="padding: 4px 8px; background: {{ r.bg }}; border-bottom: 1px solid #E6EBF0; font-weight: 600">{{ r.price }}</td><td style="padding: 4px 8px; background: {{ r.bg }}; border-bottom: 1px solid #E6EBF0">{{ r.gain }}</td><td style="padding: 4px 8px; background: {{ r.bg }}; border-bottom: 1px solid #E6EBF0; font-weight: 700; color: {{ r.fg }}">{{ r.left }}</td></tr></sc-for></tbody>
+</table>
+</sc-if>
+<sc-if value="{{ compact }}" hint-placeholder-val="{{ false }}"><sc-for list="{{ stockRows }}" as="r" hint-placeholder-count="8"><button onClick="{{ r.pick }}" style="width: 100%; min-height: 66px; padding: 10px 16px; border: 0; border-bottom: 1px solid #E6EBF0; background: transparent; display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: start"><span><span style="display: block; font-size: 16px; font-weight: 600">{{ r.name }}</span><span style="display: block; font-size: 14px; color: #4A5968">{{ r.price }}</span></span><span style="font-size: 16px; font-weight: 700; color: {{ r.fg }}">باقي {{ r.left }}</span></button></sc-for></sc-if>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{ detailOn }}" hint-placeholder-val="{{ true }}">
+<div style="flex: {{ sideFlex }}; min-width: 0; box-sizing: border-box; background: #FFFFFF; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; scrollbar-width: none">
+<sc-if value="{{ compact }}" hint-placeholder-val="{{ false }}"><button onClick="{{ unselect }}" style="align-self: flex-start; min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: #E6EBF0; font-size: 15px">رجوع</button></sc-if>
+<h2 style="margin: 0; font-size: 22px; font-weight: 700">{{ dTitle }}</h2>
+<sc-for list="{{ dFields }}" as="f" hint-placeholder-count="5"><label style="display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 500; color: #3F4D5A">{{ f.label }}<input value="{{ f.value }}" inputmode="{{ f.mode }}" onChange="{{ f.set }}" style="height: 48px; box-sizing: border-box; border: 1.5px solid #758595; border-radius: 12px; padding: 0 14px; font-size: 17px; font-weight: 600; color: #14202B"></label></sc-for>
+<sc-if value="{{ dOld }}" hint-placeholder-val="{{ true }}"><div style="font-size: 15px; font-weight: 600">وصلت بضاعة؟</div><div style="display: flex; gap: 8px"><sc-for list="{{ recv }}" as="k" hint-placeholder-count="3"><button onClick="{{ k.add }}" style="flex: 1; min-height: 52px; border: 0; border-radius: 12px; background: #14202B; color: #FFFFFF; font-size: 17px; font-weight: 600">{{ k.label }}</button></sc-for></div></sc-if>
+<button onClick="{{ saveItem }}" style="flex: none; min-height: 58px; border: 0; border-radius: 14px; background: #1746D1; color: #FFFFFF; font-size: 18px; font-weight: 700">احفظ</button>
+</div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ isDebts }}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; min-height: 0; display: flex; gap: 16px; padding: 16px {{ pad }}">
+<sc-if value="{{ listOn }}" hint-placeholder-val="{{ true }}">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<div style="background: #F6C877; border-radius: 18px; padding: 16px 20px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><span style="font-weight: 600">إلك برّا</span><span style="font-size: 30px; font-weight: 700">{{ debtSum }}</span></div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; background: #FFFFFF; border-radius: 18px"><sc-for list="{{ custRows }}" as="r" hint-placeholder-count="5"><button onClick="{{ r.pick }}" aria-pressed="{{ r.on }}" style="width: 100%; min-height: 70px; padding: 10px 18px; border: 0; border-bottom: 1px solid #E6EBF0; background: {{ r.bg }}; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: start"><span><span style="display: block; font-size: 17px; font-weight: 600">{{ r.name }}</span><span style="display: block; font-size: 14px; color: #4A5968">{{ r.meta }}</span></span><span style="font-size: 19px; font-weight: 700">{{ r.sum }}</span></button></sc-for></div>
+</div>
+</sc-if>
+<sc-if value="{{ detailOn }}" hint-placeholder-val="{{ true }}">
+<div style="flex: {{ sideFlex }}; min-width: 0; box-sizing: border-box; background: #FFFFFF; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; scrollbar-width: none">
+<sc-if value="{{ compact }}" hint-placeholder-val="{{ false }}"><button onClick="{{ unselect }}" style="align-self: flex-start; min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: #E6EBF0; font-size: 15px">رجوع</button></sc-if>
+<h2 style="margin: 0; font-size: 22px; font-weight: 700">{{ cu.name }}</h2><div style="font-size: 34px; font-weight: 700; line-height: 1.2">{{ cu.sum }}</div>
+<div style="font-size: 15px; font-weight: 600">قديش دفع؟</div><div style="display: flex; gap: 8px"><sc-for list="{{ cu.pays }}" as="k" hint-placeholder-count="4"><button onClick="{{ k.add }}" style="flex: 1; min-height: 52px; border: 0; border-radius: 12px; background: #D5E8DA; color: #123B22; font-size: 16px; font-weight: 600">{{ k.label }}</button></sc-for></div>
+<div style="font-size: 15px; font-weight: 600; margin-top: 6px">الحركة</div>
+<sc-for list="{{ cu.moves }}" as="m" hint-placeholder-count="4"><div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: #3F4D5A">{{ m.t }}</span><span style="font-weight: 600; color: {{ m.fg }}">{{ m.v }}</span></div></sc-for>
+</div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ isExp }}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; padding: 16px {{ pad }}; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 16px">
+<div style="flex: 1 1 300px; min-width: 0; background: #FFFFFF; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 12px"><h2 style="margin: 0; font-size: 20px; font-weight: 700">مصروف جديد</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{ expTypes }}" as="e" hint-placeholder-count="5"><button onClick="{{ e.go }}" aria-pressed="{{ e.on }}" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: {{ e.bg }}; color: {{ e.fg }}; font-size: 15px; font-weight: 500">{{ e.label }}</button></sc-for></div>
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 500">المبلغ بالدولار<input inputmode="decimal" value="{{ expAmt }}" onChange="{{ setExp }}" style="height: 56px; box-sizing: border-box; border: 1.5px solid #758595; border-radius: 12px; padding: 0 14px; font-size: 22px; font-weight: 600"></label>
+<button onClick="{{ addExp }}" style="min-height: 58px; border: 0; border-radius: 14px; background: #1746D1; color: #FFFFFF; font-size: 18px; font-weight: 700">سجّل المصروف</button></div>
+<div style="flex: 1 1 300px; min-width: 0; background: #FFFFFF; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 14px"><div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-size: 20px; font-weight: 700">مصاريف اليوم</h2><span style="font-size: 22px; font-weight: 700">{{ expSum }}</span></div><sc-for list="{{ expRows }}" as="e" hint-placeholder-count="3"><div style="display: flex; justify-content: space-between"><span>{{ e.t }}</span><span style="font-weight: 600">{{ e.v }}</span></div></sc-for></div>
+<div style="flex: 1 1 300px; min-width: 0; background: #FFFFFF; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 14px"><h2 style="margin: 0; font-size: 20px; font-weight: 700">الموردين: شو عليك</h2><sc-for list="{{ sups }}" as="s" hint-placeholder-count="3"><div style="display: flex; align-items: center; gap: 10px"><span style="flex: 1"><span style="display: block; font-weight: 600">{{ s.name }}</span><span style="display: block; font-size: 14px; color: #4A5968">{{ s.v }}</span></span><button onClick="{{ s.pay }}" disabled="{{ s.zero }}" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: #E6EBF0; font-size: 15px; font-weight: 600">{{ s.btn }}</button></div></sc-for></div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isDrawer }}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; padding: 16px {{ pad }}; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 16px">
+<div style="flex: 1 1 320px; min-width: 0; background: #FFFFFF; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 14px"><h2 style="margin: 0; font-size: 22px; font-weight: 700">عدّ الصندوق</h2><p style="margin: 0; color: #4A5968">اكتب اللي لقيته، والبرنامج بيقارن.</p>
+<label style="display: flex; flex-direction: column; gap: 4px; font-weight: 500">دولار<input inputmode="decimal" value="{{ countU }}" onChange="{{ setU }}" style="height: 60px; box-sizing: border-box; border: 1.5px solid #758595; border-radius: 14px; padding: 0 16px; font-size: 24px; font-weight: 600"></label>
+<label style="display: flex; flex-direction: column; gap: 4px; font-weight: 500">ليرة<input inputmode="numeric" value="{{ countL }}" onChange="{{ setL }}" style="height: 60px; box-sizing: border-box; border: 1.5px solid #758595; border-radius: 14px; padding: 0 16px; font-size: 24px; font-weight: 600"></label>
+<button onClick="{{ closeDay }}" disabled="{{ noCount }}" style="min-height: 64px; border: 0; border-radius: 16px; background: {{ closeBg }}; color: #FFFFFF; font-size: 20px; font-weight: 700">سكّر الوردية</button>
+<sc-if value="{{ closed }}" hint-placeholder-val="{{ false }}"><div aria-live="polite" style="border-radius: 14px; padding: 14px 16px; background: {{ resBg }}; color: {{ resFg }}"><div style="font-size: 20px; font-weight: 700">{{ resT }}</div><div>{{ resS }}</div></div></sc-if></div>
+<div style="flex: 1 1 320px; min-width: 0; background: #FFFFFF; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 14px"><h2 style="margin: 0; font-size: 22px; font-weight: 700">حركة الصندوق</h2><sc-for list="{{ drawerRows }}" as="r" hint-placeholder-count="5"><div style="display: flex; justify-content: space-between; gap: 10px"><span style="color: #3F4D5A">{{ r.t }}</span><span style="font-weight: 600; text-align: end">{{ r.v }}</span></div></sc-for></div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isRep }}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; padding: 16px {{ pad }} 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{ periods }}" as="p" hint-placeholder-count="3"><button onClick="{{ p.go }}" aria-pressed="{{ p.on }}" style="min-height: 46px; padding: 0 15px; border: 0; border-radius: 23px; background: {{ p.bg }}; color: {{ p.fg }}; font-size: 15px; font-weight: 600">{{ p.label }}</button></sc-for><button onClick="{{ exportIt }}" style="min-height: 46px; margin-inline-start: auto; padding: 0 18px; border: 0; border-radius: 14px; background: #FFFFFF; font-size: 15px; font-weight: 600">نزّل Excel</button></div>
+<div style="background: #14202B; color: #FFFFFF; border-radius: 18px; padding: 20px; display: flex; flex-wrap: wrap; gap: 18px 36px"><sc-for list="{{ kpis }}" as="k" hint-placeholder-count="5"><div style="flex: 1 1 130px"><div style="font-size: 15px; color: #C5D0DB">{{ k.t }}</div><div style="font-size: 28px; font-weight: 700; line-height: 1.3">{{ k.v }}</div></div></sc-for></div>
+<div style="display: flex; flex-wrap: wrap; gap: 14px">
+<div style="flex: 2 1 330px; min-width: 0; box-sizing: border-box; background: #FFFFFF; border-radius: 18px; padding: 20px"><h2 style="margin: 0 0 14px; font-size: 18px; font-weight: 700">{{ chartT }}</h2><div style="display: flex; align-items: flex-end; gap: 6px; height: 214px"><sc-for list="{{ bars }}" as="b" hint-placeholder-count="12"><div style="flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 5px"><span style="font-size: 12px; font-weight: 600; white-space: nowrap">{{ b.v }}</span><div style="width: 100%; max-width: 54px; height: {{ b.h }}; border-radius: 6px 6px 0 0; background: #1746D1"></div><span style="font-size: 12px; color: #3F4D5A; white-space: nowrap">{{ b.t }}</span></div></sc-for></div></div>
+<div style="flex: 1 1 280px; min-width: 0; box-sizing: border-box; background: #FFFFFF; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 11px"><h2 style="margin: 0; font-size: 18px; font-weight: 700">أكتر شي انباع</h2><sc-for list="{{ tops }}" as="r" hint-placeholder-count="5"><div><div style="display: flex; justify-content: space-between; font-size: 15px"><span>{{ r.t }}</span><span style="font-weight: 600">{{ r.v }}</span></div><div style="height: 8px; margin-top: 4px; border-radius: 4px; background: #E6EBF0"><div style="height: 8px; width: {{ r.w }}; border-radius: 4px; background: #1746D1"></div></div></div></sc-for></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 14px"><sc-for list="{{ repLists }}" as="g" hint-placeholder-count="3"><div style="flex: 1 1 260px; min-width: 0; box-sizing: border-box; background: #FFFFFF; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-size: 18px; font-weight: 700">{{ g.t }}</h2><sc-for list="{{ g.rows }}" as="r" hint-placeholder-count="4"><div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: #3F4D5A">{{ r.t }}</span><span style="font-weight: 600">{{ r.v }}</span></div></sc-for></div></sc-for></div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isSet }}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; padding: 16px {{ pad }}; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 16px">
+<div style="flex: 1 1 320px; min-width: 0; background: #FFFFFF; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 14px"><h2 style="margin: 0; font-size: 20px; font-weight: 700">سعر الصرف</h2><label style="display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 500">قديش الدولار بالليرة<input inputmode="numeric" value="{{ rateV }}" onChange="{{ setRate }}" style="height: 60px; box-sizing: border-box; border: 1.5px solid #758595; border-radius: 14px; padding: 0 16px; font-size: 24px; font-weight: 700"></label><p style="margin: 0; font-size: 15px; color: #4A5968">بيتغيّر فوراً على كل الأسعار.</p></div>
+<div style="flex: 1 1 320px; min-width: 0; background: #14202B; color: #FFFFFF; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 12px"><h2 style="margin: 0; font-size: 20px; font-weight: 700">تطبيق على الشاشة</h2><p style="margin: 0; font-size: 16px; color: #DDE3EA">بيفتح على كل الشاشة، بلا متصفّح وبلا عنوان فوق.</p><button onClick="{{ install }}" style="min-height: 56px; margin-top: auto; border: 0; border-radius: 14px; background: #F6C877; color: #3D2300; font-size: 18px; font-weight: 700">نزّله على هالجهاز</button></div>
+<div style="flex: 1 1 320px; min-width: 0; background: #FFFFFF; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-size: 20px; font-weight: 700">كيف بيشتغل</h2><sc-for list="{{ toggles }}" as="t" hint-placeholder-count="4"><button onClick="{{ t.go }}" role="switch" aria-checked="{{ t.on }}" style="min-height: 52px; padding: 0; border: 0; background: transparent; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 16px; text-align: start"><span>{{ t.label }}</span><span style="flex: none; width: 54px; height: 32px; box-sizing: border-box; padding: 4px; border-radius: 16px; background: {{ t.bg }}; display: flex; justify-content: {{ t.side }}"><span style="width: 24px; height: 24px; border-radius: 12px; background: #FFFFFF"></span></span></button></sc-for></div>
+<div style="flex: 1 1 320px; min-width: 0; background: #FFFFFF; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 14px"><h2 style="margin: 0; font-size: 20px; font-weight: 700">الموظفين</h2><div style="display: flex; justify-content: space-between"><span style="font-weight: 600">صاحب المحل</span><span style="color: #4A5968">كل شي</span></div><div style="display: flex; justify-content: space-between; gap: 12px"><span style="font-weight: 600">رنا</span><span style="color: #4A5968">بيع، دفتر، صندوق</span></div><h2 style="margin: 8px 0 0; font-size: 20px; font-weight: 700">الأجهزة والنسخ</h2><div style="display: flex; justify-content: space-between"><span>الطابعة</span><span style="font-weight: 600">موصولة</span></div><div style="display: flex; justify-content: space-between; gap: 12px"><span>النسخة الاحتياطية</span><span style="font-weight: 600">{{ backup }}</span></div></div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isMore }}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; padding: 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 12px"><sc-for list="{{ moreNav }}" as="n" hint-placeholder-count="4"><button onClick="{{ n.go }}" style="min-height: 124px; border: 0; border-radius: 18px; background: #FFFFFF; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; font-size: 17px; font-weight: 600"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#1746D1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ n.icon }}"></path></svg>{{ n.label }}</button></sc-for></div>
+</sc-if>
+
+<sc-if value="{{ compact }}" hint-placeholder-val="{{ false }}">
+<nav aria-label="الأقسام" style="flex: none; background: #14202B; padding: 6px 6px 10px; display: flex"><sc-for list="{{ botNav }}" as="n" hint-placeholder-count="5"><button onClick="{{ n.go }}" aria-pressed="{{ n.on }}" style="flex: 1; min-width: 0; min-height: 58px; border: 0; border-radius: 14px; background: {{ n.bg }}; color: {{ n.fg }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 13px; font-weight: 500"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ n.icon }}"></path></svg>{{ n.label }}</button></sc-for></nav>
+</sc-if>
+</div>
+</sc-if>
+<sc-if value="{{ toast }}" hint-placeholder-val="{{ false }}"><div role="status" style="position: absolute; inset-inline: 16px; top: 78px; margin: 0 auto; width: fit-content; max-width: 90%; padding: 12px 20px; border-radius: 14px; background: #14202B; color: #FFFFFF; font-size: 16px; font-weight: 500; display: flex; align-items: center; gap: 14px"><span>{{ toast }}</span><sc-if value="{{ canUndo }}" hint-placeholder-val="{{ false }}"><button onClick="{{ undo }}" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #F6C877; color: #3D2300; font-size: 15px; font-weight: 700">تراجع</button></sc-if></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"start":{"editor":"enum","options":["sell","pay","inv","stock","debts","exp","drawer","rep","set","more","login"],"default":"sell"},"frameH":{"editor":null},"small":{"editor":null},"$preview":{"width":1366,"height":860}}'>
+const ITEMS = [
+['bread','خبز عربي','bakery',75,60,46,8],['kaak','كعك بسمسم','bakery',100,70,24,5],['toast','توست','bakery',150,112,11,4],['milk','حليب 1 ليتر','dairy',190,155,16,6],['labneh','لبنة 500 غ','dairy',325,260,13,4],['eggs','بيض 30','dairy',450,385,9,3],
+['water','مي 1.5 ليتر','drinks',50,32,64,12],['juice','عصير برتقال','drinks',125,90,22,6],['cola','كولا','drinks',90,65,38,10],['coffee','قهوة 200 غ','drinks',400,310,7,6],['rice','رز 1 كيلو','food',210,165,24,6],['sugar','سكر 1 كيلو','food',140,115,6,6],
+['oil','زيت 1.8 ليتر','food',575,490,8,3],['tuna','تونا','food',165,120,31,8],['soap','صابون جلي','clean',180,130,14,4],['tissue','محارم','clean',220,160,3,5]
+].map(a => ({ id: a[0], name: a[1], cat: a[2], price: a[3], cost: a[4], stock: a[5], min: a[6] }));
+const CATS = [['all','الكل'],['bakery','خبز'],['dairy','ألبان وبيض'],['drinks','مشروبات'],['food','مونة'],['clean','تنظيف']];
+const TINT = { bakery: '#F8E7C9', dairy: '#DCE9F8', drinks: '#D3EEEA', food: '#F6DDD3', clean: '#E4DFF5' };
+const IC = { sell: 'M4 5h2l2 10h10l2-7H7M9 19.5h.01M17 19.5h.01', inv: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', stock: 'M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8', debts: 'M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM9 4v16M12 9h4M12 13h4', exp: 'M12 4v12M7 11l5 5 5-5M4 20h16', drawer: 'M3 10h18v9H3zM6 10V5h12v5M10 14.5h4', rep: 'M4 20h16M7 16v-5M12 16V6M17 16V9', set: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', more: 'M5 12h.01M12 12h.01M19 12h.01' };
+const NAMES = { sell: 'بيع', inv: 'فواتير', stock: 'بضاعة', debts: 'الدفتر', exp: 'مصاريف', drawer: 'الصندوق', rep: 'تقارير', set: 'إعدادات', more: 'المزيد' };
+const PAY = { usd: 'كاش دولار', lbp: 'كاش ليرة', card: 'بطاقة', debt: 'عالدفتر' };
+const usd = c => '\u2066' + (c < 0 ? '-' : '') + '$' + (Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '\u2069';
+const lira = n => '\u2066' + Math.round(n).toLocaleString('en-US') + '\u2069 ل.ل';
+const cents = v => Math.round(Number(String(v).replace(',', '.')) * 100) || 0;
+const now = () => { const d = new Date(); return '\u2066' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + '\u2069'; };
+/** 24 example invoices of today: every report figure is added up from these. */
+function seed() {
+let x = 7; const rnd = n => { x = (x * 1103515245 + 12345) % 2147483648; return Math.floor(x / 65536) % n; };
+const pays = ['usd', 'usd', 'lbp', 'usd', 'debt', 'lbp', 'usd', 'card'], who = ['c1', 'c2', 'c3'];
+return Array.from({ length: 24 }, (_, i) => {
+const lines = {}, k = 1 + rnd(3); for (let j = 0; j < k; j++) lines[ITEMS[(rnd(8) * (1 + rnd(2))) % 16].id] = 1 + rnd(3);
+const h = 8 + Math.floor(i / 2), sum = ITEMS.reduce((t, p) => t + (lines[p.id] || 0) * p.price, 0), cost = ITEMS.reduce((t, p) => t + (lines[p.id] || 0) * p.cost, 0), pay = pays[i % 8];
+return { id: 1041 + i, h: h, time: '\u2066' + String(h).padStart(2, '0') + ':' + String(5 + (i * 23) % 50).padStart(2, '0') + '\u2069', lines: lines, sum: sum, cost: cost, pay: pay, user: h < 15 ? 'رنا' : 'صاحب المحل', cust: pay === 'debt' ? who[(i >> 3) % 3] : null, du: pay === 'usd' ? sum : 0, dl: pay === 'lbp' ? Math.round(sum * 895 / 1000) * 1000 : 0 };
+});
+}
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+const start = props.start || 'sell', inv = seed();
+const custs = [['c1', 'أبو حسن', 3200], ['c2', 'أم كريم', 750], ['c3', 'جورج', 1875], ['c4', 'ست نهى', 0]].map(c => ({ id: c[0], name: c[1], moves: (c[2] ? [{ t: 'من قبل', v: c[2] }] : []).concat(inv.filter(i => i.cust === c[0]).map(i => ({ t: 'فاتورة ' + i.id, v: i.sum }))) }));
+this.state = { w: props.small ? 390 : 1366, tab: start === 'pay' ? 'sell' : start, step: start === 'pay' ? 'pay' : 'cart', cartOpen: start === 'pay', user: 'صاحب المحل', pin: '', items: ITEMS, cat: 'all', q: '', cart: { bread: 2, milk: 1, labneh: 1 }, disc: 0, cust: null, held: null, pick: false, paidU: start === 'pay' ? 1000 : 0, paidL: 0, online: true, wait: 0, inv: inv, sel: null, low: false, draft: null, custs: custs, exps: [['كهربا', 1200], ['توصيل', 500]], expT: 'كهربا', expA: '', sups: [['شركة الألبان', 8400], ['موزّع المشروبات', 6150], ['الفرن', 0]], supPaid: 0, debtIn: 0, countU: '', countL: '', res: null, per: 'day', rate: 89500, opt: { print: true, disc: true, low: true, blind: true }, done: null, toast: '', scanI: 3 };
+this.rootRef = el => { this.el = el; };
+}
+componentDidMount() { this.measure = () => { if (this.el && !this.props.small) { const w = this.el.offsetWidth; if (w && w !== this.state.w) this.setState({ w: w }); } }; this.measure(); window.addEventListener('resize', this.measure); }
+componentWillUnmount() { window.removeEventListener('resize', this.measure); clearTimeout(this.tm); }
+say(t) { clearTimeout(this.tm); this.setState({ toast: t }); this.tm = setTimeout(() => this.setState({ toast: '', undo: false }), 4000); }
+/** One step back, for whatever was saved last: nothing the cashier taps is final. */
+undo() { if (!this.prev) return; clearTimeout(this.tm); this.setState(Object.assign({}, this.prev, { toast: '', undo: false, draft: null, sel: this.state.sel === 'new' ? null : this.state.sel })); this.prev = null; }
+/** Every saved change goes on the waiting list while the internet is off. */
+save(patch) { const s = this.state; this.prev = {}; ['items', 'inv', 'custs', 'exps', 'sups', 'supPaid', 'debtIn', 'cart', 'disc', 'cust', 'step', 'paidU', 'paidL', 'cartOpen', 'done', 'res', 'wait', 'expA'].forEach(k => { this.prev[k] = s[k]; }); this.setState(Object.assign({ undo: true }, patch, this.state.online ? {} : { wait: this.state.wait + 1 })); }
+go(tab) { this.setState({ tab: tab, sel: null, draft: null, q: '', cartOpen: false, toast: '', undo: false }); }
+sub() { const c = this.state.cart; return this.state.items.reduce((t, i) => t + (c[i.id] || 0) * i.price, 0); }
+total() { return Math.round(this.sub() * (100 - this.state.disc) / 100); }
+qty(id, d) { const s = this.state, cart = Object.assign({}, s.cart), n = Math.min((cart[id] || 0) + d, s.items.find(i => i.id === id).stock); if (n > 0) cart[id] = n; else delete cart[id]; this.setState({ cart: cart, step: 'cart' }); }
+back(due) { const s = this.state, c = Math.max(0, Math.round(s.paidU + s.paidL * 100 / s.rate) - due); return { u: Math.floor(c / 100) * 100, l: Math.round((c % 100) * s.rate / 100 / 1000) * 1000 }; }
+cash(c) { return [c.u ? '\u2066$' + c.u / 100 + '\u2069' : '', c.l ? lira(c.l) : ''].filter(Boolean).join(' و') || 'ولا شي'; }
+bal(c) { return c.moves.reduce((t, m) => t + m.v, 0); }
+finish(pay, cid) {
+const s = this.state, t = this.total(), id = s.inv[s.inv.length - 1].id + 1, c = this.back(t), cost = s.items.reduce((n, i) => n + (s.cart[i.id] || 0) * i.cost, 0), cash = pay === 'cash';
+const v = { id: id, h: new Date().getHours(), time: now(), lines: s.cart, sum: t, cost: cost, pay: cash ? (s.paidL * 100 / s.rate > s.paidU ? 'lbp' : 'usd') : pay, user: s.user, cust: cid || null, du: cash ? s.paidU - c.u : 0, dl: cash ? s.paidL - c.l : 0 };
+const custs = s.custs.map(x => x.id === cid && pay === 'debt' ? Object.assign({}, x, { moves: x.moves.concat([{ t: 'فاتورة ' + id, v: t }]) }) : x), who = custs.find(x => x.id === cid);
+this.save({ inv: s.inv.concat([v]), items: s.items.map(i => s.cart[i.id] ? Object.assign({}, i, { stock: i.stock - s.cart[i.id] }) : i), custs: custs, cart: {}, disc: 0, cust: null, pick: false, paidU: 0, paidL: 0, step: 'done', res: null,
+done: pay === 'debt' ? ['تسجّلت عالدفتر', who.name + ' صار عليه ' + usd(this.bal(who))] : ['تمّت البيعة', cash ? 'رجّعلو: ' + this.cash(c) : 'انقبضت بالبطاقة'] });
+}
+refund() {
+const s = this.state, v = s.inv.find(i => i.id === s.sel) || s.inv[s.inv.length - 1]; if (v.back) return;
+this.save({ inv: s.inv.map(i => i === v ? Object.assign({}, i, { back: true }) : i), items: s.items.map(i => v.lines[i.id] ? Object.assign({}, i, { stock: i.stock + v.lines[i.id] }) : i), custs: s.custs.map(c => c.id === v.cust && v.pay === 'debt' ? Object.assign({}, c, { moves: c.moves.concat([{ t: 'رجّع ' + v.id, v: -v.sum }]) }) : c), res: null });
+this.say('رجعت البيعة، والبضاعة رجعت عالرف');
+}
+expect() { const s = this.state, live = s.inv.filter(i => !i.back); return { u: 10000 + live.reduce((t, i) => t + i.du, 0) + s.debtIn - s.exps.reduce((t, e) => t + e[1], 0) - s.supPaid, l: 3000000 + live.reduce((t, i) => t + i.dl, 0) }; }
+closeDay() { const s = this.state, x = this.expect(), a = cents(s.countU || 0) - x.u, b = Number(String(s.countL || 0).replace(/,/g, '')) - x.l, out = []; if (a) out.push((a < 0 ? 'ناقص ' : 'زايد ') + usd(Math.abs(a))); if (b) out.push((b < 0 ? 'ناقص ' : 'زايد ') + lira(Math.abs(b))); this.save({ res: { ok: !out.length, s: out.join('، ') || 'كل شي متل ما لازم.' } }); }
+edit(i) { this.setState({ sel: i.id, draft: { name: i.name, price: (i.price / 100).toFixed(2), cost: (i.cost / 100).toFixed(2), stock: String(i.stock), min: String(i.min) } }); }
+saveItem() {
+const s = this.state, d = s.draft || this.draftOf(s.items[0]), v = { name: d.name.trim(), price: cents(d.price), cost: cents(d.cost), stock: Math.max(0, parseInt(d.stock, 10) || 0), min: Math.max(0, parseInt(d.min, 10) || 0) };
+if (!v.name || !v.price) return this.say('اكتب الاسم والسعر');
+if (s.sel === 'new') this.save({ items: s.items.concat([Object.assign({ id: 'n' + s.items.length, cat: 'food' }, v)]), sel: null, draft: null });
+else { const id = s.sel || s.items[0].id; this.save({ items: s.items.map(i => i.id === id ? Object.assign({}, i, v) : i) }); }
+this.say('انحفظ');
+}
+draftOf(i) { return { name: i.name, price: (i.price / 100).toFixed(2), cost: (i.cost / 100).toFixed(2), stock: String(i.stock), min: String(i.min) }; }
+report() {
+const s = this.state, live = s.inv.filter(i => !i.back), sum = f => live.reduce((t, i) => t + f(i), 0), day = sum(i => i.sum), exp = s.exps.reduce((t, e) => t + e[1], 0);
+const past = { day: null, week: [['الجمعة', 21240], ['السبت', 18810], ['الأحد', 9450], ['الاثنين', 17900], ['الثلاثاء', 16700], ['الأربعاء', 19200]], month: [['أسبوع 1', 118400], ['أسبوع 2', 109750], ['أسبوع 3', 124300]] }[s.per];
+let bars; if (!past) { const a = Math.min(8, ...live.map(i => i.h)), z = Math.max(19, ...live.map(i => i.h)); bars = []; for (let h = a; h <= z; h += 2) bars.push([String(h), live.filter(i => i.h >= h && i.h < h + 2).reduce((t, i) => t + i.sum, 0)]); }
+else bars = past.concat([[s.per === 'week' ? 'اليوم' : 'هالأسبوع', day + (s.per === 'week' ? 0 : 103300)]]);
+const all = bars.reduce((t, b) => t + b[1], 0), f = day ? all / day : 0, top = Math.max(1, ...bars.map(b => b[1])), n = Math.round(live.length * f), gain = Math.round(sum(i => i.sum - i.cost) * f), ex = exp + (s.per === 'day' ? 0 : s.per === 'week' ? 6500 : 48000);
+const q = s.items.map(i => [i.name, Math.round(sum(v => v.lines[i.id] || 0) * f)]).sort((a, b) => b[1] - a[1]).slice(0, 5), g = (k, v) => usd(Math.round(live.filter(i => i[k] === v).reduce((t, i) => t + i.sum, 0) * f)), row = (t, v) => ({ t: t, v: v });
+return { kpis: [row('المبيعات', usd(all)), row('الربح قبل المصاريف', usd(gain)), row('المصاريف', usd(ex)), row('عدد الفواتير', n), row('معدّل الفاتورة', usd(n ? all / n : 0))],
+bars: bars.map(b => ({ t: b[0], v: '\u2066$' + Math.round(b[1] / 100) + '\u2069', h: Math.max(3, Math.round(b[1] / top * 160)) + 'px' })), tops: q.map(r => ({ t: r[0], v: r[1], w: Math.round(r[1] / (q[0][1] || 1) * 100) + '%' })),
+lists: [{ t: 'كيف دفعوا', rows: Object.keys(PAY).map(k => row(PAY[k], g('pay', k))) }, { t: 'مين باع', rows: ['رنا', 'صاحب المحل'].map(k => row(k, g('user', k))) }, { t: 'البضاعة هلّق', rows: [row('قيمتها بالكلفة', usd(s.items.reduce((t, i) => t + i.stock * i.cost, 0))), row('قرّب يخلص', s.items.filter(i => i.stock <= i.min).length), row('ديون الزباين', usd(s.custs.reduce((t, c) => t + this.bal(c), 0)))] }] };
+}
+renderVals() {
+const s = this.state, P = this.props, compact = s.w < 820, wide = !compact, t = this.total(), empty = !Object.keys(s.cart).length, BLUE = '#1746D1', INK = '#14202B', OFF = '#5D6C7B', owner = s.user !== 'رنا', tab = s.tab, login = tab === 'login';
+const got = s.paidU + s.paidL * 100 / s.rate, enough = got >= t - 60000 / s.rate && got > 0, chip = on => ({ on: on, bg: on ? INK : '#FFFFFF', fg: on ? '#FFFFFF' : INK });
+const allow = owner ? ['sell', 'inv', 'stock', 'debts', 'exp', 'drawer', 'rep', 'set'] : ['sell', 'inv', 'debts', 'drawer'];
+const nv = k => ({ label: NAMES[k], icon: IC[k], on: tab === k, bg: tab === k ? '#FFFFFF' : 'transparent', fg: tab === k ? INK : '#FFFFFF', go: () => this.go(k) });
+const bot = owner ? ['sell', 'stock', 'debts', 'rep', 'more'] : ['sell', 'inv', 'debts', 'drawer'], find = i => !s.q || i.name.includes(s.q.trim()), low = i => i.stock <= i.min;
+const iv = s.inv.find(i => i.id === s.sel) || s.inv[s.inv.length - 1], meta = i => i.time + ' · ' + PAY[i.pay] + ' · ' + i.user, cu = s.custs.find(c => c.id === s.sel) || s.custs[0], bal = this.bal(cu);
+const it = s.sel === 'new' ? null : s.items.find(i => i.id === s.sel) || s.items[0], d = s.draft || this.draftOf(it || s.items[0]), x = this.expect(), R = tab === 'rep' ? this.report() : { kpis: [], bars: [], tops: [], lists: [] };
+const pays = (c, v) => { if (!v) return; this.save({ custs: s.custs.map(k => k === c ? Object.assign({}, k, { moves: k.moves.concat([{ t: 'دفع ' + now(), v: -v }]) }) : k), debtIn: s.debtIn + v, res: null }); this.say('تسجّلت الدفعة'); };
+const live = s.inv.filter(i => !i.back), expSum = s.exps.reduce((a, e) => a + e[1], 0), selSet = p => () => this.setState(p);
+return {
+rootRef: this.rootRef, rootH: P.frameH ? P.frameH + 'px' : '100vh', rootDir: compact ? 'column' : 'row', compact: compact && !login, wide: wide, pad: compact ? '14px' : '20px', inApp: !login, isLogin: login, showSide: wide && !login,
+nav: allow.map(nv), botNav: bot.map(k => k === 'more' ? Object.assign(nv(k), !bot.includes(tab) ? { on: true, bg: '#FFFFFF', fg: INK } : {}) : nv(k)), moreNav: ['inv', 'drawer', 'exp', 'set'].map(nv), title: tab === 'sell' && wide ? 'ميني ماركت الضيعة' : NAMES[tab] || '',
+users: ['صاحب المحل', 'رنا'].map(n => ({ name: n, on: s.user === n, bg: s.user === n ? '#FFFFFF' : '#2C3B49', fg: s.user === n ? INK : '#FFFFFF', pick: selSet({ user: n, pin: '' }) })), pinDots: '●'.repeat(s.pin.length) + '○'.repeat(4 - s.pin.length),
+pinKeys: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map(k => ({ label: k, off: !k, bg: k ? '#2C3B49' : 'transparent', aria: k === '⌫' ? 'امحي' : k, tap: () => { const p = k === '⌫' ? s.pin.slice(0, -1) : s.pin + k; if (p.length > 3) { this.go('sell'); this.setState({ pin: '' }); } else this.setState({ pin: p }); } })),
+userName: s.user, lock: selSet({ tab: 'login', pin: '' }), netLabel: s.online ? 'في إنترنت' : 'بلا إنترنت' + (s.wait ? ' (' + s.wait + ' ناطر)' : ''), netBg: s.online ? '#D5E8DA' : '#F6C877', netFg: s.online ? '#123B22' : '#3D2300', toggleNet: () => { const n = s.wait; this.setState({ online: !s.online, wait: 0 }); this.say(s.online ? 'البيع ماشي بلا إنترنت' : n ? 'انبعت ' + n + ' وما ضاع شي' : 'رجع الإنترنت'); },
+isSell: tab === 'sell', isInv: tab === 'inv', isStock: tab === 'stock', isDebts: tab === 'debts', isExp: tab === 'exp', isDrawer: tab === 'drawer', isRep: tab === 'rep', isSet: tab === 'set', isMore: tab === 'more',
+listOn: wide || !s.sel, detailOn: wide || !!s.sel, sideFlex: wide ? '0 0 360px' : '1', unselect: selSet({ sel: null, draft: null }),
+showGrid: wide || !s.cartOpen, showCart: wide || s.cartOpen, showBar: compact && !empty, cartFlex: wide ? '0 0 392px' : '1', openCart: selSet({ cartOpen: true, step: 'cart' }), closeCart: selSet({ cartOpen: false }),
+q: s.q, setQ: e => this.setState({ q: e.target.value }), talk: () => { const a = s.items[0], b = s.items[3]; if (a.stock > 2 && b.stock) this.setState({ step: 'cart', cart: Object.assign({}, s.cart, { [a.id]: Math.min(a.stock, (s.cart[a.id] || 0) + 2), [b.id]: Math.min(b.stock, (s.cart[b.id] || 0) + 1) }) }); this.say('سمعتك: «تنين خبز وحليب»'); }, scan: () => { const k = s.items[s.scanI % s.items.length]; this.qty(k.id, 1); this.setState({ scanI: s.scanI + 5 }); this.say('انزاد: ' + k.name); },
+cats: CATS.map(c => Object.assign(chip(s.cat === c[0]), { label: c[1], go: selSet({ cat: c[0] }) })), cartN: Object.values(s.cart).reduce((a, b) => a + b, 0),
+products: s.items.filter(i => (s.cat === 'all' || i.cat === s.cat) && find(i)).map(i => { const n = i.stock - (s.cart[i.id] || 0); return { name: i.name, price: usd(i.price), tint: TINT[i.cat], qty: s.cart[i.id] || '', left: n > 0 ? 'باقي ' + n : 'خلص', leftC: n <= i.min ? '#8F1D12' : '#3F4D5A', add: () => this.qty(i.id, 1) }; }), noProducts: !s.items.some(i => (s.cat === 'all' || i.cat === s.cat) && find(i)),
+stCart: s.step === 'cart', stPay: s.step === 'pay', stDone: s.step === 'done', empty: empty, lines: s.items.filter(i => s.cart[i.id]).map(i => ({ name: i.name, qty: s.cart[i.id], sum: usd(i.price * s.cart[i.id]), inc: () => this.qty(i.id, 1), dec: () => this.qty(i.id, -1), incA: 'زيد ' + i.name, decA: 'نقّص ' + i.name })),
+custLabel: s.cust ? s.custs.find(c => c.id === s.cust).name : 'زبون عادي', cycleCust: () => { const ids = [null].concat(s.custs.map(c => c.id)); this.setState({ cust: ids[(ids.indexOf(s.cust) + 1) % ids.length] }); },
+holdLabel: s.held && empty ? 'رجّع المعلّقة' : 'علّقها', hold: () => { if (empty && s.held) this.setState({ cart: s.held, held: null }); else if (!empty && !s.held) { this.setState({ held: s.cart, cart: {}, disc: 0 }); this.say('الفاتورة معلّقة، خود الزبون اللي بعده'); } else if (s.held) this.say('في فاتورة معلّقة قبلها'); },
+discs: [0, 5, 10].map(n => { const on = s.disc === n; return { label: n ? n + '%' : 'بلا', on: on, bg: on ? INK : '#E6EBF0', fg: on ? '#FFFFFF' : INK, go: () => !owner && n && !s.opt.disc ? this.say('الحسم بدو صاحب المحل') : this.setState({ disc: n }) }; }),
+total: usd(t), totalL: lira(Math.round(t * s.rate / 100 / 1000) * 1000), payBg: empty ? OFF : BLUE, toPay: selSet({ step: 'pay', paidU: 0, paidL: 0, pick: false }), backCart: selSet({ step: 'cart' }), newSale: () => { this.prev = null; this.setState({ step: 'cart', cartOpen: false, undo: false }); },
+usdKeys: [1, 5, 10, 20, 50].map(n => ({ label: '\u2066$' + n + '\u2069', add: selSet({ paidU: s.paidU + n * 100 }) })).concat([{ label: 'مزبوط', add: selSet({ paidU: t, paidL: 0 }) }]), lbpKeys: [[100000, '100 ألف'], [500000, '500 ألف'], [1000000, 'مليون']].map(k => ({ label: k[1], add: selSet({ paidL: s.paidL + k[0] }) })),
+paid: [s.paidU ? usd(s.paidU) : '', s.paidL ? lira(s.paidL) : ''].filter(Boolean).join(' و') || '—', changeT: got && !enough ? 'بعد ناقص' : 'رجّعلو', change: got && !enough ? usd(t - got) : this.cash(this.back(t)), notEnough: !enough, doneBg: enough ? '#1F6B3B' : OFF, payCash: () => this.finish('cash', s.cust), payCard: () => this.finish('card', s.cust),
+debtLabel: s.cust ? 'عدفتر ' + s.custs.find(c => c.id === s.cust).name : 'عالدفتر', payDebt: () => s.cust ? this.finish('debt', s.cust) : this.setState({ pick: !s.pick }), pickCust: s.pick, custPick: s.custs.map(c => ({ name: c.name, pick: () => this.finish('debt', c.id) })),
+doneT: s.done ? s.done[0] : '', doneS: s.done ? s.done[1] : '', printIt: () => this.say('عم يطبع الوصل'), sendIt: () => this.say('الوصل جاهز للإرسال'),
+invRows: s.inv.slice().reverse().map(i => ({ id: i.id, meta: meta(i) + (i.back ? ' · مرتجعة' : ''), sum: usd(i.sum), on: iv === i, bg: wide && iv === i ? '#E3EAFB' : 'transparent', fg: i.back ? '#8F1D12' : INK, pick: selSet({ sel: i.id }) })),
+inv: { id: iv.id, meta: meta(iv), sum: usd(iv.sum), back: !!iv.back, refL: iv.back ? 'مرتجعة' : 'رجّع البيعة', refBg: iv.back ? '#E6EBF0' : '#FBE0DB', refFg: iv.back ? '#3F4D5A' : '#7A170E', lines: s.items.filter(i => iv.lines[i.id]).map(i => ({ name: i.name, qty: iv.lines[i.id], sum: usd(i.price * iv.lines[i.id]) })) }, refund: () => this.refund(),
+lowOnly: s.low, lowN: s.items.filter(low).length, lowBg: s.low ? '#8F1D12' : '#FBE0DB', lowFg: s.low ? '#FFFFFF' : '#7A170E', toggleLow: selSet({ low: !s.low }), addItem: selSet({ sel: 'new', draft: { name: '', price: '', cost: '', stock: '0', min: '5' } }),
+stockRows: s.items.filter(i => find(i) && (!s.low || low(i))).sort((a, b) => low(b) - low(a)).map(i => ({ name: i.name, price: usd(i.price), cost: usd(i.cost), gain: usd(i.price - i.cost), left: i.stock, fg: low(i) ? '#8F1D12' : INK, on: it === i, bg: it === i ? '#E3EAFB' : 'transparent', pick: () => this.edit(i) })),
+dTitle: s.sel === 'new' ? 'غرض جديد' : it.name, dOld: s.sel !== 'new', dFields: [['name', 'الاسم', 'text'], ['price', 'سعر البيع بالدولار', 'decimal'], ['cost', 'الكلفة بالدولار', 'decimal'], ['stock', 'الباقي (جرد)', 'numeric'], ['min', 'نبّهني لما يوصل لـ', 'numeric']].map(f => ({ label: f[1], mode: f[2], value: d[f[0]], set: e => this.setState({ draft: Object.assign({}, d, { [f[0]]: e.target.value }), sel: s.sel || it.id }) })),
+recv: [6, 12, 24].map(n => ({ label: '+' + n, add: () => { this.save({ items: s.items.map(i => i === it ? Object.assign({}, i, { stock: i.stock + n }) : i), draft: null, sel: it.id }); this.say('انزاد ' + n + ' ' + it.name); } })), saveItem: () => this.saveItem(),
+debtSum: usd(s.custs.reduce((a, c) => a + this.bal(c), 0)), custRows: s.custs.map(c => ({ name: c.name, meta: c.moves.length ? 'آخر حركة: ' + c.moves[c.moves.length - 1].t : 'ما عليه شي', sum: usd(this.bal(c)), on: cu === c, bg: wide && cu === c ? '#E3EAFB' : 'transparent', pick: selSet({ sel: c.id }) })),
+cu: { name: cu.name, sum: usd(bal), pays: [500, 1000, 2000].map(v => ({ label: '\u2066$' + v / 100 + '\u2069', add: () => pays(cu, Math.min(v, bal)) })).concat([{ label: 'كلّن', add: () => pays(cu, bal) }]), moves: cu.moves.slice().reverse().map(m => ({ t: m.t, v: usd(m.v), fg: m.v < 0 ? '#1F6B3B' : INK })) },
+expTypes: ['كهربا', 'إيجار', 'معاش', 'توصيل', 'غيرو'].map(e => { const on = s.expT === e; return { label: e, on: on, bg: on ? INK : '#E6EBF0', fg: on ? '#FFFFFF' : INK, go: selSet({ expT: e }) }; }), expAmt: s.expA, setExp: e => this.setState({ expA: e.target.value }), addExp: () => { const v = cents(s.expA); if (v <= 0) return this.say('اكتب المبلغ'); this.save({ exps: s.exps.concat([[s.expT, v]]), expA: '', res: null }); this.say('تسجّل المصروف'); }, expRows: s.exps.map(e => ({ t: e[0], v: usd(e[1]) })), expSum: usd(expSum),
+sups: s.sups.map((k, n) => ({ name: k[0], v: k[1] ? 'إلو ' + usd(k[1]) : 'ما إلو شي', zero: !k[1], btn: k[1] ? 'دفعناله' : 'خالص', pay: () => { this.save({ sups: s.sups.map((z, m) => m === n ? [z[0], 0] : z), supPaid: s.supPaid + k[1], res: null }); this.say('تسجّلت الدفعة'); } })),
+countU: s.countU, countL: s.countL, setU: e => this.setState({ countU: e.target.value, res: null }), setL: e => this.setState({ countL: e.target.value, res: null }), noCount: s.countU === '' && s.countL === '', closeBg: s.countU === '' && s.countL === '' ? OFF : BLUE, closeDay: () => this.closeDay(), closed: !!s.res, resT: s.res && s.res.ok ? 'الصندوق مزبوط' : 'الصندوق مش مزبوط', resS: s.res ? s.res.s : '', resBg: s.res && s.res.ok ? '#D5E8DA' : '#FBE0DB', resFg: s.res && s.res.ok ? '#123B22' : '#7A170E',
+drawerRows: [['فتحنا بـ', usd(10000) + ' و' + lira(3000000)], ['مبيعات كاش دولار', usd(live.reduce((a, i) => a + i.du, 0))], ['مبيعات كاش ليرة', lira(live.reduce((a, i) => a + i.dl, 0))], ['دفعات من الدفتر', usd(s.debtIn)], ['مصاريف وموردين', usd(-expSum - s.supPaid)]].concat(owner ? [['لازم يكون فيه', usd(x.u) + ' و' + lira(x.l)]] : [['لازم يكون فيه', 'بيبيّن بعد العدّ']]).map(r => ({ t: r[0], v: r[1] })),
+periods: [['day', 'اليوم'], ['week', '7 أيام'], ['month', 'الشهر']].map(p => Object.assign(chip(s.per === p[0]), { label: p[1], go: selSet({ per: p[0] }) })), kpis: R.kpis, bars: R.bars, tops: R.tops, repLists: R.lists, chartT: { day: 'المبيعات حسب الساعة', week: 'المبيعات حسب اليوم', month: 'المبيعات حسب الأسبوع' }[s.per], exportIt: () => this.say('التقرير جاهز للتنزيل'),
+install: () => this.say('صار على الشاشة الرئيسية'), rateV: String(s.rate), setRate: e => { const n = parseInt(e.target.value.replace(/\D/g, ''), 10); this.setState({ rate: n > 0 ? n : 1 }); }, backup: s.online ? 'اليوم ' + now() : 'ناطرة الإنترنت',
+toggles: [['print', 'اطبع وصل لكل بيعة'], ['disc', 'الكاشير بيقدر يعمل حسم'], ['low', 'نبّهني لما يقرّب يخلص غرض'], ['blind', 'الكاشير بيعدّ بلا ما يشوف الرقم']].map(k => ({ label: k[1], on: s.opt[k[0]], bg: s.opt[k[0]] ? '#1F6B3B' : '#758595', side: s.opt[k[0]] ? 'flex-end' : 'flex-start', go: selSet({ opt: Object.assign({}, s.opt, { [k[0]]: !s.opt[k[0]] }) }) })), toast: s.toast, canUndo: !!s.undo, undo: () => this.undo(), undoSale: () => this.undo()
+};
+}
+}
+</script>
+</body>
+</html>

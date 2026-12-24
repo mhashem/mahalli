@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<title>شاشة الزبون</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#1746D1}a:hover{color:#0F2F91}
+button,input{font-family:inherit;color:inherit}
+.t{border-collapse:separate;border-spacing:0}
+</style>
+</helmet>
+<div dir="rtl" style="width: 1024px; height: 600px; box-sizing: border-box; font-family: 'Readex Pro', system-ui, sans-serif; line-height: 1.4; display: flex; color: #14202B">
+<div style="flex: 1; min-width: 0; box-sizing: border-box; padding: 48px; background: #FFFFFF; display: flex; flex-direction: column; gap: 22px">
+<h1 style="margin: 0 0 8px; font-size: 26px; font-weight: 600; color: #4A5968">أغراضك</h1>
+<div style="display: flex; justify-content: space-between; gap: 16px; font-size: 30px"><span>خبز عربي × 2</span><span dir="ltr" style="font-weight: 600">$1.50</span></div><div style="display: flex; justify-content: space-between; gap: 16px; font-size: 30px"><span>حليب 1 ليتر × 1</span><span dir="ltr" style="font-weight: 600">$1.90</span></div><div style="display: flex; justify-content: space-between; gap: 16px; font-size: 30px"><span>لبنة 500 غ × 1</span><span dir="ltr" style="font-weight: 600">$3.25</span></div>
+</div>
+<div style="flex: none; width: 490px; box-sizing: border-box; padding: 48px; background: #1746D1; color: #FFFFFF; display: flex; flex-direction: column; justify-content: center; gap: 6px">
+<div style="font-size: 28px; font-weight: 500">المجموع</div>
+<div dir="ltr" style="text-align: right; font-size: 112px; font-weight: 700; line-height: 1.05">$6.65</div>
+<div style="font-size: 38px; font-weight: 600">595,000 ل.ل</div>
+<div style="margin-top: 26px; font-size: 24px">أهلا وسهلا فيك</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1024,"height":600}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

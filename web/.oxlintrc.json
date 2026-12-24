@@ -1,0 +1,187 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "import", "unicorn", "oxc", "jsx-a11y"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error"
+  },
+  "rules": {
+    "complexity": [
+      "error",
+      {
+        "max": 10
+      }
+    ],
+    "max-lines": [
+      "error",
+      {
+        "max": 400,
+        "skipBlankLines": true,
+        "skipComments": true
+      }
+    ],
+    "max-lines-per-function": [
+      "error",
+      {
+        "max": 60,
+        "skipBlankLines": true,
+        "skipComments": true
+      }
+    ],
+    "max-depth": ["error", 3],
+    "import/no-cycle": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error",
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    "react/react-in-jsx-scope": "off",
+    "import/no-unassigned-import": "off",
+    "no-console": "error",
+    "react/no-danger": "error"
+  },
+  "overrides": [
+    {
+      "files": ["src/domain/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/data/**",
+                  "**/ui/**",
+                  "**/app/**",
+                  "**/till/**",
+                  "**/owner/**",
+                  "**/admin/**",
+                  "react",
+                  "react-dom"
+                ],
+                "message": "domain is pure. See Web layers in docs/architecture.md"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/data/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/ui/**",
+                  "**/app/**",
+                  "**/till/**",
+                  "**/owner/**",
+                  "**/admin/**",
+                  "react",
+                  "react-dom"
+                ],
+                "message": "data knows only domain. See Web layers in docs/architecture.md"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/ui/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/domain/**",
+                  "**/data/**",
+                  "**/app/**",
+                  "**/till/**",
+                  "**/owner/**",
+                  "**/admin/**"
+                ],
+                "message": "ui knows nothing of ours. See Web layers in docs/architecture.md"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/app/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/till/**", "**/owner/**", "**/admin/**"],
+                "message": "app sits below the screens. See Web layers in docs/architecture.md"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/till/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/owner/**", "**/admin/**"],
+                "message": "doors do not share. See Web layers in docs/architecture.md"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/owner/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/till/**", "**/admin/**"],
+                "message": "doors do not share. See Web layers in docs/architecture.md"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/admin/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/till/**", "**/owner/**"],
+                "message": "doors do not share. See Web layers in docs/architecture.md"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["test/**", "e2e/**"],
+      "rules": {
+        "max-lines-per-function": "off",
+        "typescript/no-non-null-assertion": "off"
+      }
+    }
+  ]
+}

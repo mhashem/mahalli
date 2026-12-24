@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<title>Admin Dashboard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#1746D1}a:hover{color:#0F2F91}
+button,input{font-family:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid #1746D1;outline-offset:2px}
+.t{border-collapse:separate;border-spacing:0}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+</style>
+</helmet>
+<div dir="rtl" style="min-height: {{ rootH }}; box-sizing: border-box; background: #EEF2F6; color: #14202B; font-family: 'Readex Pro', system-ui, sans-serif; font-size: 16px; line-height: 1.45; display: flex; flex-wrap: wrap; align-items: stretch">
+<nav aria-label="أقسام الإدارة" style="flex: 1 0 200px; max-width: {{ navMax }}; box-sizing: border-box; background: #14202B; padding: 18px 14px; display: flex; flex-direction: {{ navDir }}; gap: 6px; overflow-x: auto; scrollbar-width: none">
+<sc-if value="{{ wide }}" hint-placeholder-val="{{ true }}"><div style="color: #FFFFFF; font-size: 20px; font-weight: 700; padding: 6px 12px 18px">الإدارة</div></sc-if>
+<sc-for list="{{ nav }}" as="n" hint-placeholder-count="4"><button onClick="{{ n.go }}" aria-pressed="{{ n.on }}" style="flex: none; min-height: 50px; padding: 0 14px; border: 0; border-radius: 14px; background: {{ n.bg }}; color: {{ n.fg }}; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 16px; font-weight: 500; text-align: start"><span>{{ n.label }}</span><sc-if value="{{ n.n }}" hint-placeholder-val="{{ false }}"><span style="min-width: 26px; height: 26px; box-sizing: border-box; padding: 0 7px; border-radius: 13px; background: #F6C877; color: #3D2300; font-size: 14px; font-weight: 700; line-height: 26px; text-align: center">{{ n.n }}</span></sc-if></button></sc-for>
+</nav>
+<main style="flex: 999 1 340px; min-width: 0; box-sizing: border-box; padding: {{ pad }}; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px"><h1 style="margin: 0; flex: 1 1 200px; font-size: 26px; font-weight: 700">{{ title }}</h1><button onClick="{{ addShop }}" style="min-height: 48px; padding: 0 20px; border: 0; border-radius: 14px; background: #1746D1; color: #FFFFFF; font-size: 16px; font-weight: 600">محل جديد</button></div>
+
+<sc-if value="{{ isHome }}" hint-placeholder-val="{{ true }}">
+<div style="background: #FFFFFF; border-radius: 18px; padding: 20px 24px; display: flex; flex-wrap: wrap; gap: 18px 24px"><sc-for list="{{ kpis }}" as="k" hint-placeholder-count="4"><div style="flex: 1 1 124px"><div style="font-size: 15px; color: #4A5968">{{ k.t }}</div><div style="font-size: 32px; font-weight: 700; line-height: 1.25">{{ k.v }}</div><div style="font-size: 14px; color: #4A5968">{{ k.s }}</div></div></sc-for></div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<section style="flex: 2 1 330px; min-width: 0; box-sizing: border-box; background: #FFFFFF; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-size: 20px; font-weight: 700">{{ alertT }}</h2><sc-for list="{{ alerts }}" as="a" hint-placeholder-count="4"><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: {{ a.bg }}; border-radius: 14px; padding: 12px 16px"><div style="flex: 1 1 200px"><div style="font-size: 17px; font-weight: 600">{{ a.name }}</div><div style="font-size: 15px; color: #3F4D5A">{{ a.why }}</div></div><button onClick="{{ a.go }}" style="min-height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: #14202B; color: #FFFFFF; font-size: 15px; font-weight: 600">{{ a.act }}</button></div></sc-for></section>
+<div style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<section style="background: #F6C877; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-size: 18px; font-weight: 700">أول 100 محل بعرض البداية</h2><div style="font-size: 40px; font-weight: 700; line-height: 1.1">{{ offerN }} <span style="font-size: 20px; font-weight: 500">من 100</span></div><div style="height: 12px; border-radius: 6px; background: #FFFFFF"><div style="height: 12px; width: {{ offerW }}; border-radius: 6px; background: #14202B"></div></div></section>
+<section style="background: #FFFFFF; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-size: 18px; font-weight: 700">النسخة الجديدة 1.4</h2><div style="color: #3F4D5A">{{ verTxt }}</div><button onClick="{{ rollOut }}" disabled="{{ allNew }}" style="min-height: 48px; border: 0; border-radius: 12px; background: #E6EBF0; font-size: 16px; font-weight: 600">{{ verBtn }}</button></section>
+<section style="background: #FFFFFF; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-size: 18px; font-weight: 700">كيف مربوطين</h2><sc-for list="{{ kinds }}" as="k" hint-placeholder-count="3"><div style="display: flex; justify-content: space-between"><span style="color: #3F4D5A">{{ k.t }}</span><span style="font-weight: 600">{{ k.v }}</span></div></sc-for></section>
+</div></div>
+</sc-if>
+
+<sc-if value="{{ isShops }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><input type="search" aria-label="فتّش عن محل" placeholder="فتّش عن محل أو منطقة" value="{{ q }}" onChange="{{ setQ }}" style="flex: 1 1 220px; min-width: 0; height: 48px; box-sizing: border-box; border: 1.5px solid #758595; border-radius: 14px; padding: 0 16px; background: #FFFFFF; font-size: 16px"><sc-for list="{{ filters }}" as="f" hint-placeholder-count="4"><button onClick="{{ f.go }}" aria-pressed="{{ f.on }}" style="min-height: 48px; padding: 0 16px; border: 0; border-radius: 24px; background: {{ f.bg }}; color: {{ f.fg }}; font-size: 15px; font-weight: 500">{{ f.label }}</button></sc-for></div>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px">
+<div style="flex: 999 1 330px; min-width: 0; background: #FFFFFF; border-radius: 18px; overflow-x: auto; scrollbar-width: none">
+<table class="t" style="width: 100%; min-width: 660px; font-size: 16px"><thead><tr><th scope="col" style="width: 30%; padding: 14px 18px; text-align: start; font-size: 14px; color: #4A5968; border-bottom: 1px solid #C5D0DB">المحل</th><th scope="col" style="width: 23%; padding: 14px 8px; text-align: start; font-size: 14px; color: #4A5968; border-bottom: 1px solid #C5D0DB">الربط</th><th scope="col" style="width: 25%; padding: 14px 8px; text-align: start; font-size: 14px; color: #4A5968; border-bottom: 1px solid #C5D0DB">آخر اتصال</th><th scope="col" style="width: 22%; padding: 14px 8px; text-align: start; font-size: 14px; color: #4A5968; border-bottom: 1px solid #C5D0DB">الاشتراك</th></tr></thead>
+<tbody><sc-for list="{{ rows }}" as="r" hint-placeholder-count="10"><tr><th scope="row" style="padding: 4px 10px; text-align: start; background: {{ r.bg }}; border-bottom: 1px solid #E6EBF0"><button onClick="{{ r.pick }}" aria-pressed="{{ r.on }}" style="width: 100%; min-height: 52px; padding: 0 8px; border: 0; background: transparent; text-align: start"><span style="display: block; font-size: 16px; font-weight: 600">{{ r.name }}</span><span style="display: block; font-size: 14px; font-weight: 400; color: #4A5968">{{ r.area }}</span></button></th><td style="padding: 4px 8px; background: {{ r.bg }}; border-bottom: 1px solid #E6EBF0">{{ r.kind }}</td><td style="padding: 4px 8px; background: {{ r.bg }}; border-bottom: 1px solid #E6EBF0; font-weight: 600; color: {{ r.syncC }}">{{ r.sync }}</td><td style="padding: 4px 8px; background: {{ r.bg }}; border-bottom: 1px solid #E6EBF0; color: {{ r.planC }}">{{ r.plan }}</td></tr></sc-for></tbody></table>
+<sc-if value="{{ noRows }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 30px; text-align: center; color: #4A5968">ما في محل هيك</p></sc-if>
+</div>
+<section style="flex: 1 1 300px; min-width: 0; box-sizing: border-box; background: #FFFFFF; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 12px"><h2 style="margin: 0; font-size: 22px; font-weight: 700">{{ d.name }}</h2><sc-for list="{{ d.facts }}" as="f" hint-placeholder-count="6"><div style="display: flex; justify-content: space-between; gap: 10px"><span style="color: #4A5968">{{ f.t }}</span><span style="font-weight: 600; text-align: end">{{ f.v }}</span></div></sc-for><button onClick="{{ askIn }}" style="min-height: 50px; border: 0; border-radius: 12px; background: #1746D1; color: #FFFFFF; font-size: 16px; font-weight: 600">{{ d.askL }}</button><button onClick="{{ renewSel }}" style="min-height: 50px; border: 0; border-radius: 12px; background: #E6EBF0; font-size: 16px; font-weight: 600">جدّد شهر</button><p style="margin: 0; font-size: 14px; color: #4A5968">مبيعات المحل ما بتبيّن هون. هيدي لصاحبه بس.</p></section>
+</div>
+</sc-if>
+
+<sc-if value="{{ isSubs }}" hint-placeholder-val="{{ false }}">
+<div style="background: #FFFFFF; border-radius: 18px; padding: 20px 24px; display: flex; flex-wrap: wrap; gap: 18px 40px"><sc-for list="{{ money }}" as="k" hint-placeholder-count="4"><div style="flex: 1 1 150px"><div style="font-size: 15px; color: #4A5968">{{ k.t }}</div><div style="font-size: 30px; font-weight: 700; line-height: 1.3">{{ k.v }}</div></div></sc-for></div>
+<section style="background: #FFFFFF; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 4px"><h2 style="margin: 0 0 8px; font-size: 20px; font-weight: 700">مين دوره يدفع</h2><sc-for list="{{ dues }}" as="r" hint-placeholder-count="6"><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #E6EBF0"><div style="flex: 1 1 180px"><div style="font-size: 17px; font-weight: 600">{{ r.name }}</div><div style="font-size: 15px; color: {{ r.c }}">{{ r.when }}</div></div><span style="font-size: 18px; font-weight: 700">{{ r.v }}</span><button onClick="{{ r.pay }}" style="min-height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: #D5E8DA; color: #123B22; font-size: 15px; font-weight: 600">دفع</button></div></sc-for></section>
+</sc-if>
+
+<sc-if value="{{ isHelp }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; gap: 16px"><sc-for list="{{ tickets }}" as="k" hint-placeholder-count="4"><section style="flex: 1 1 320px; min-width: 0; box-sizing: border-box; background: {{ k.bg }}; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 10px"><div style="display: flex; justify-content: space-between; gap: 10px"><h2 style="margin: 0; font-size: 18px; font-weight: 700">{{ k.name }}</h2><span style="font-size: 14px; color: #3F4D5A">{{ k.when }}</span></div><p style="margin: 0; font-size: 17px">{{ k.text }}</p><button onClick="{{ k.go }}" style="align-self: flex-start; min-height: 46px; margin-top: auto; padding: 0 20px; border: 0; border-radius: 12px; background: {{ k.bBg }}; color: {{ k.bFg }}; font-size: 15px; font-weight: 600">{{ k.act }}</button></section></sc-for></div>
+</sc-if>
+<div role="status" style="min-height: 24px; font-size: 16px; font-weight: 500; color: #1F6B3B">{{ msg }}</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"start":{"editor":"enum","options":["home","shops","subs","help"],"default":"home"},"price":{"editor":"int","default":20,"min":5,"max":100,"step":1,"unit":"$"},"small":{"editor":null},"frameH":{"editor":null},"$preview":{"width":1440,"height":900}}'>
+const KIND = { pos: 'الـ POS تبعنا', db: 'Database connector', print: 'Printer interceptor' };
+const SHOPS = [
+['ميني ماركت الضيعة','عاليه','pos',2,0,'1.4','ok',18],['دكان الحي','برج حمود','pos',1,0,'1.4','ok',9],['سمانة أبو علي','صور','db',4,0,'1.3','ok',22],['ملحمة السلام','طرابلس','pos',310,46,'1.3','ok',12],
+['خضرة الأرض','زحلة','pos',3,0,'1.4','trial',5],['دكان الزاوية','صيدا','print',2,0,'1.3','late',-3],['فرن البركة','بعلبك','pos',6,0,'1.4','ok',27],['مكتبة النور','النبطية','db',95,0,'1.3','ok',15],
+['ألبان الجبل','بكفيا','pos',1,0,'1.4','trial',11],['سوبر ماركت الساحة','جبيل','db',5,0,'1.4','ok',2],['محمصة الشرق','بيروت','pos',2,0,'1.4','late',-6],['عطارة الجد','بيروت','print',8,0,'1.2','ok',20]
+].map((a, i) => ({ id: i, name: a[0], area: a[1], kind: a[2], min: a[3], wait: a[4], ver: a[5], plan: a[6], due: a[7] }));
+const HELP = [['ملحمة السلام', 'من ساعة', 'قطع الإنترنت من الصبح. بيضيعوا البيعات؟', 'طمّنه: محفوظين'], ['دكان الحي', 'من ساعتين', 'كيف بزيد غرض جديد؟', 'ابعتله فيديو 20 ثانية'], ['مكتبة النور', 'مبارح', 'بدي زيد شريكي ليشوف الأرقام.', 'زيد الشريك'], ['فرن البركة', 'مبارح', 'الطابعة ما عم تطبع.', 'اطلب إذن للدخول']];
+const usd = n => '\u2066$' + n.toLocaleString('en-US') + '\u2069';
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { tab: props.start || 'home', shops: SHOPS, q: '', f: 'all', sel: 3, asked: {}, solved: {}, msg: '' }; }
+bad(s) { return s.min > 60 || s.plan === 'late'; }
+ago(m) { const h = m >= 60, n = h ? Math.round(m / 60) : m, w = h ? ['ساعة', 'ساعتين', 'ساعات'] : ['دقيقة', 'دقيقتين', 'دقايق']; return 'من ' + (n < 2 ? w[0] : n === 2 ? w[1] : n < 11 ? n + ' ' + w[2] : n + ' ' + w[0]); }
+set(id, p, msg) { this.setState({ shops: this.state.shops.map(s => s.id === id ? Object.assign({}, s, p) : s), msg: msg }); }
+renew(s) { this.set(s.id, { plan: 'ok', due: Math.max(0, s.due) + 30 }, 'تجدّد اشتراك ' + s.name + ' شهر'); }
+renderVals() {
+const s = this.state, INK = '#14202B', wide = !this.props.small, price = Number(this.props.price) || 20, half = price / 2, all = s.shops, bad = all.filter(x => this.bad(x)), paying = all.filter(x => x.plan === 'ok'), late = all.filter(x => x.plan === 'late'), trial = all.filter(x => x.plan === 'trial'), old = all.filter(x => x.ver !== '1.4'), open = HELP.filter((h, i) => !s.solved[i]).length;
+const plan = x => x.plan === 'late' ? 'متأخر ' + -x.due + ' أيام' : x.plan === 'trial' ? 'تجربة، باقي ' + x.due : 'باقي ' + x.due + ' يوم', go = t => () => this.setState({ tab: t, msg: '' }), chip = on => ({ on: on, bg: on ? INK : '#FFFFFF', fg: on ? '#FFFFFF' : INK });
+const F = { all: () => true, bad: x => this.bad(x), trial: x => x.plan === 'trial', old: x => x.ver !== '1.4' }, list = all.filter(x => F[s.f](x) && (!s.q || (x.name + x.area).includes(s.q.trim()))), d = all.find(x => x.id === s.sel) || all[0];
+return {
+rootH: this.props.frameH ? this.props.frameH + 'px' : '100vh', wide: wide, navMax: wide ? '220px' : 'none', navDir: wide ? 'column' : 'row', pad: wide ? '24px' : '16px', msg: s.msg,
+nav: [['home', 'نظرة عامة', bad.length], ['shops', 'المحلات', ''], ['subs', 'الاشتراكات', late.length || ''], ['help', 'الدعم', open || '']].map(n => ({ label: n[1], n: n[2] || '', on: s.tab === n[0], bg: s.tab === n[0] ? '#FFFFFF' : 'transparent', fg: s.tab === n[0] ? INK : '#FFFFFF', go: go(n[0]) })),
+title: { home: 'صباح الخير', shops: 'المحلات', subs: 'الاشتراكات', help: 'الدعم' }[s.tab], isHome: s.tab === 'home', isShops: s.tab === 'shops', isSubs: s.tab === 'subs', isHelp: s.tab === 'help',
+addShop: () => { const id = all.length; this.setState({ shops: all.concat([{ id: id, name: 'محل جديد ' + (id + 1), area: 'بيروت', kind: 'pos', min: 1, wait: 0, ver: '1.4', plan: 'trial', due: 14 }]), sel: id, tab: 'shops', f: 'all', q: '', msg: 'انزاد المحل، وتجربته 14 يوم' }); },
+kpis: [['محلات عنا', all.length, trial.length + ' منهن تجربة'], ['شغّالين هلّق', all.filter(x => x.min <= 60).length, 'آخر اتصال أقل من ساعة'], ['بدهن انتباه', bad.length, 'اتصال أو اشتراك'], ['اشتراكات الشهر', usd(paying.length * half), 'سعر للتجربة: ' + usd(price) + '، بعرض البداية']].map(k => ({ t: k[0], v: k[1], s: k[2] })),
+alertT: bad.length ? 'هول بدهن ياك اليوم' : 'كلو تمام اليوم', alerts: bad.map(x => x.min > 60 ? { name: x.name, why: 'بلا اتصال ' + this.ago(x.min) + (x.wait ? '. ' + x.wait + ' بيعة محفوظة عنده وناطرة' : '. ما في شي ناطر'), bg: '#FBE0DB', act: 'شوف المحل', go: () => this.setState({ tab: 'shops', sel: x.id, f: 'all', q: '', msg: '' }) } : { name: x.name, why: 'اشتراكه متأخر ' + -x.due + ' أيام. البيع عنده بيضل ماشي', bg: '#F6E6C8', act: 'سجّل دفعة', go: () => this.renew(x) }),
+offerN: all.length, offerW: all.length + '%', verTxt: old.length ? 'عند ' + (all.length - old.length) + ' من ' + all.length + ' محلات. بتنزل بالليل، والمحل مسكّر.' : 'وصلت لكل المحلات.', verBtn: old.length ? 'ابعتها للباقي (' + old.length + ')' : 'خلصت', allNew: !old.length, rollOut: () => this.setState({ shops: all.map(x => Object.assign({}, x, { ver: '1.4' })), msg: 'رح تنزل الليلة' }),
+kinds: Object.keys(KIND).map(k => ({ t: KIND[k], v: all.filter(x => x.kind === k).length })),
+q: s.q, setQ: e => this.setState({ q: e.target.value }), filters: [['all', 'الكل'], ['bad', 'بدهن انتباه'], ['trial', 'تجربة'], ['old', 'نسخة قديمة']].map(f => Object.assign(chip(s.f === f[0]), { label: f[1], go: () => this.setState({ f: f[0] }) })),
+rows: list.map(x => ({ name: x.name, area: x.area, kind: KIND[x.kind], sync: this.ago(x.min), syncC: x.min > 60 ? '#8F1D12' : INK, plan: plan(x), planC: x.plan === 'late' ? '#8F1D12' : INK, on: x === d, bg: x === d ? '#E3EAFB' : 'transparent', pick: () => this.setState({ sel: x.id, msg: '' }) })), noRows: !list.length,
+d: { name: d.name, askL: s.asked[d.id] ? 'ناطرين موافقته' : 'اطلب إذن للمساعدة', facts: [['المنطقة', d.area], ['الربط', KIND[d.kind]], ['آخر اتصال', this.ago(d.min)], ['بيعات ناطرة عنده', d.wait], ['النسخة', d.ver], ['الاشتراك', plan(d)]].map(f => ({ t: f[0], v: f[1] })) },
+askIn: () => this.setState({ asked: Object.assign({}, s.asked, { [d.id]: true }), msg: 'انبعت الطلب لصاحب المحل. ما منفوت بلا موافقته.' }), renewSel: () => this.renew(d),
+money: [['عم يدفعوا', paying.length], ['تجربة', trial.length], ['متأخرين', late.length], ['مجموع الشهر', usd(paying.length * half)]].map(k => ({ t: k[0], v: k[1] })),
+dues: all.slice().sort((a, b) => a.due - b.due).slice(0, 7).map(x => ({ name: x.name, when: plan(x), c: x.plan === 'late' ? '#8F1D12' : '#4A5968', v: usd(half), pay: () => this.renew(x) })),
+tickets: HELP.map((h, i) => { const ok = s.solved[i]; return { name: h[0], when: h[1], text: h[2], act: ok ? 'خلصت' : h[3], bg: ok ? '#E1ECE4' : '#FFFFFF', bBg: ok ? '#FFFFFF' : '#1746D1', bFg: ok ? '#123B22' : '#FFFFFF', go: () => this.setState({ solved: Object.assign({}, s.solved, { [i]: !ok }) }) }; })
+};
+}
+}
+</script>
+</body>
+</html>
