@@ -15,7 +15,7 @@ Everything that happens at a till is an event (`web/src/domain/events.ts`): `sol
 The tables that reports read are written only by `store::read_tables`, which lets `domain::state` do the adding up:
 
 - New events: the rows they touch are read into a `State`, the events are added, and the rows are written back.
-- `undone` of a sale that nothing was built on (no later event for the same sale, no item, count, customer or closing after it): the sale is taken off. After any other undo the whole branch is added up again, about 4 seconds for 330,000 events; only that branch waits.
+- `undone` of a sale that nothing was built on (no later event for the same sale, no count, delivery, new customer or closing after it): the sale is taken off. After any other undo the whole branch is added up again, about 4 seconds for 330,000 events; only that branch waits.
 - `sales.day` and `hour` are in the branch's time zone. `day_sales` and `day_items` hold the sums of the sales that count, so a report reads a few rows a day and never the lines. `sale_lines.amount` is what a line brought after the discount: the lines of a sale add up to its total.
 - `mahalli rebuild [branch-id]` makes these tables again from the events, for one branch or all. It changes nothing when all is well. Run it after a change to `domain::state` or to a branch's time zone.
 

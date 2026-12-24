@@ -144,3 +144,43 @@ async fn what_came_after_an_old_sale_is_worked_out_again(db: PgPool) {
     );
     assert!(is_sale(&mistakes[0]));
 }
+
+/// Each of these alone, between a sale and taking it back, makes the sale more than something to subtract.
+#[sqlx::test]
+async fn a_sale_is_taken_back_right_whatever_came_after_it(db: PgPool) {
+    let mut world = World::new(db).await;
+    for after in [
+        vec![json!({ "type": "stockCounted", "itemId": "counted", "qty": 3 })],
+        vec![json!({ "type": "stockReceived", "itemId": "not counted", "qty": 3 })],
+        vec![json!({ "type": "customerSaved", "customerId": "c", "name": "c" })],
+        vec![json!({ "type": "shiftClosed", "countedU": 5, "countedL": 0 })],
+        vec![json!({ "type": "branchOpened", "name": "b", "rate": 1, "openU": 5, "openL": 0 })],
+        vec![json!({ "type": "refunded", "saleId": "s1" })],
+        vec![sale("s1", &["counted"], None)],
+        vec![
+            json!({ "type": "itemRemoved", "itemId": "counted" }),
+            item("counted", 7),
+        ],
+        vec![sale("s2", &["counted"], None), item("counted", 7)],
+    ] {
+        for customer in [None, Some("c")] {
+            let till = world.till().await;
+            for body in [
+                item("counted", 100),
+                item("not counted", 100),
+                json!({ "type": "stockCounted", "itemId": "counted", "qty": 10 }),
+            ] {
+                world.taken(till, body).await;
+            }
+            let sold = world
+                .taken(till, sale("s1", &["counted", "not counted"], customer))
+                .await;
+            for body in &after {
+                world.taken(till, body.clone()).await;
+            }
+            world.taken(till, undone(&sold)).await;
+            world.assert_adds_up(&format!("{customer:?}, {after:?}")).await;
+            world = world.next().await;
+        }
+    }
+}

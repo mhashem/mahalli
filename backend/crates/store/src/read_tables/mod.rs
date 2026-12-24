@@ -104,7 +104,8 @@ async fn taken_back(
 }
 
 /// Whether what these events did can no longer just be taken off: they are not sales, or something after one had to
-/// do with the same sale, or with items, customers or the drawer in a way that depends on the order.
+/// do with the same sale, or with a count, customer or drawer in a way that depends on the order. A saved or removed
+/// item does not matter by itself: it has a count again only after one of the others.
 async fn built_upon(conn: &mut PgConnection, branch_id: Uuid, old: &[(i64, ShopEvent)]) -> Result<bool> {
     let Some(first) = old.iter().map(|(seq, _)| *seq).min() else {
         return Ok(false);
@@ -117,8 +118,7 @@ async fn built_upon(conn: &mut PgConnection, branch_id: Uuid, old: &[(i64, ShopE
            select from events sale join events later on later.branch_id = $1 and later.seq > sale.seq
              and later.seq > $3
            where sale.branch_id = $1 and sale.seq = any($2) and (
-             later.type in ('itemSaved', 'itemRemoved', 'stockCounted', 'stockReceived', 'customerSaved',
-               'shiftClosed', 'branchOpened')
+             later.type in ('stockCounted', 'stockReceived', 'customerSaved', 'shiftClosed', 'branchOpened')
              or later.type in ('sold', 'refunded') and later.body->>'saleId' = sale.body->>'saleId'
            )
          )",
