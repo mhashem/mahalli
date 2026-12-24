@@ -34,6 +34,12 @@ Pins and passwords never come back. Phones are stored as E.164 (`+961...`) and a
 - At most 500 events up and 1000 down per call; `more` says to call again.
 - An event id seen before counts as accepted and changes nothing. A rejected event is one the server can never take (bad shape, unknown type, amounts that do not add up); the till keeps it aside and goes on.
 - `retry` names events refused only for now, because their `at` is too far ahead of the server's clock. They stay in the till's queue, count as `pending` and are sent again with every sync; what comes after them is not held up. An `undone` whose event is in `retry` belongs there too.
+- What the server refuses, from one event alone (`domain::check`). The till must keep to the same limits when people type, because a refused sale never reaches the reports:
+  - amounts are whole numbers from 0 to 100,000,000 cents or 1,000,000,000,000 lira; a rate is a whole number from 1 to 10,000,000; a count is 0 to 1,000,000, and 1 or more on a sale's line; an invoice number is 1 to 1,000,000,000;
+  - names and kinds have at most 200 characters, ids 1 to 64, barcodes at most 64, and none holds a zero character; an event's `id`, `by` and `eventId` are UUIDs;
+  - a sale has 1 to 500 lines, its total is the lines less the discount (a half cent goes up), cash covers it and the change is exact, a card or a debt has no cash, and a debt has a customer;
+  - `at` is at most 1 day ahead of the server; an event beyond that goes in `retry`, not in `rejected`. However old is fine: a till can be offline for long.
+- `reason` is a short English text for logs, such as `total: not the lines less the discount`. It is not for the cashier.
 - `events` holds everything after `after`, the caller's own included.
 - `TillUser = {id, name, role, pinSalt, pinHash}` for the active users of the branch. `pinSalt` (16 random bytes) and `pinHash` (32 bytes) are standard base64 with padding; the hash is PBKDF2-HMAC-SHA256 of the PIN's ASCII digits with 210,000 rounds. To check an implementation: PIN `1234` with salt `AAECAwQFBgcICQoLDA0ODw==` gives `lC7thYbwSqjMSxRTfrArtgG2cXSbb5XAei0iYfg+dac=`.
 - `pending` is how many events still wait on the till after the ones in this call. `version` is the app's version, a string.
