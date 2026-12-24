@@ -69,7 +69,11 @@ done
 same "http" "$(curl --silent --output /dev/null --write-out '%{http_code}' http://localhost/)" 308
 web https://localhost/metrics >"$work/metrics"
 if grep --quiet http_requests "$work/metrics"; then echo "metrics are public" >&2; exit 1; fi
-docker compose exec -T db sh -c "! psql --host=127.0.0.1 --username=postgres --no-password --command='select 1'" 2>/dev/null
+# By name and not 127.0.0.1, so it comes in as the server does.
+if docker compose exec -T --env PGPASSWORD="$DB_PASSWORD" db psql --host=db --username=postgres --command='select 1' 2>/dev/null; then
+  echo "the superuser can sign in over the network" >&2; exit 1
+fi
+docker compose exec -T --env PGPASSWORD="$DB_PASSWORD" db psql --host=db --username=mahalli --command='select 1' >/dev/null
 
 step "backup, a lost database, restore"
 branch='{"name":"الفرع","area":"صيدا","rate":89500,"openU":5000,"openL":0}'

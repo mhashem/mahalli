@@ -23,7 +23,9 @@ jobs:
         with: { workspaces: backend }
       - name: PostgreSQL tools of the same version as the server
         run: |
-          sudo apt-get update -q && sudo apt-get install -qy postgresql-client-16
+          sudo apt-get update -q && sudo apt-get install -qy postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -qy postgresql-client-16
           echo /usr/lib/postgresql/16/bin >>"$GITHUB_PATH"
       - run: ./gate.sh backend
   web:
