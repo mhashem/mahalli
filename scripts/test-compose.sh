@@ -34,9 +34,9 @@ wait_for() { # status, path
   done
   echo "$2 never answered $1" >&2; exit 1
 }
-sql() { docker compose exec -T db psql --username=postgres --tuples-only --no-align "$@"; }
-rows() { # of every table of a database
-  sql --dbname="$1" --command="select format('select %L, count(*), md5(string_agg(t::text, ''|'' order by t::text)) from %I t', tablename, tablename) from pg_tables where schemaname = 'public' order by 1 \gexec"
+sql() { docker compose exec -T db psql --set=ON_ERROR_STOP=1 --username=postgres --tuples-only --no-align "$@"; }
+rows() { # of every table of a database. By stdin, because --command does not know \gexec
+  sql --dbname="$1" <<<"select format('select %L, count(*), md5(string_agg(t::text, ''|'' order by t::text)) from %I t', tablename, tablename) from pg_tables where schemaname = 'public' order by 1 \gexec"
 }
 server() { docker compose ps --all --quiet server; }
 
@@ -77,13 +77,17 @@ docker compose exec -T --env PGPASSWORD="$DB_PASSWORD" db psql --host=db --usern
 
 step "backup, a lost database, restore"
 branch='{"name":"الفرع","area":"صيدا","rate":89500,"openU":5000,"openL":0}'
-post /signup "{\"account\":\"دكان\",\"name\":\"سامي\",\"phone\":\"03 777 123\",\"password\":\"$password\",\"branch\":$branch}" --fail >/dev/null
+owner="{\"account\":\"دكان\",\"name\":\"سامي\",\"phone\":\"03 777 123\",\"password\":\"$password\",\"branch\":$branch}"
+post /signup "$owner" --fail >/dev/null
+same "the same phone again" "$(post /signup "$owner" --output /dev/null --write-out '%{http_code}')" 409
 before=$(web --fail https://localhost/api/v1/me https://localhost/api/v1/branches https://localhost/api/v1/users)
 file=$(scripts/backup.sh "$work/backups")
 docker compose stop server
 sql --command='alter database mahalli rename to mahalli_before' --command='create database mahalli owner mahalli'
 scripts/restore.sh "$file"
-same "rows" "$(rows mahalli)" "$(rows mahalli_before)"
+kept=$(rows mahalli_before)
+grep --quiet '^accounts|1|' <<<"$kept"
+same "rows" "$(rows mahalli)" "$kept"
 docker compose start server
 wait_for 200 /readyz
 same "answers" "$(web --fail https://localhost/api/v1/me https://localhost/api/v1/branches https://localhost/api/v1/users)" "$before"
@@ -120,6 +124,7 @@ docker compose stop server
 same "exit code" "$(docker inspect --format '{{.State.ExitCode}}' "$(server)")" 0
 docker compose logs --no-log-prefix server >>"$work/logs"
 jq --exit-status --slurp 'length > 50' "$work/logs" >/dev/null
-if grep --quiet '777123\|777 123\|سامي' "$work/logs"; then echo "someone's data is in the logs" >&2; exit 1; fi
+docker compose logs >"$work/all-logs" # PostgreSQL's and Caddy's too
+if grep --quiet '777123\|777 123\|سامي' "$work/all-logs"; then echo "someone's data is in the logs" >&2; exit 1; fi
 
 echo "All of it works"

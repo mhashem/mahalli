@@ -7,6 +7,7 @@ From an empty Linux machine to a running Mahalli, then update, roll back and res
 - A Linux machine with 2 cores, 20 GB of disk, and ports 80 and 443 open to the internet. 2 GB of memory runs it; building needs 4 GB, or build elsewhere (below).
 - A domain with an `A` record to the machine. Leave out `AAAA`: Docker's network here is IPv4 only, so every IPv6 caller would look like one address and share one login limit.
 - Docker with the compose plugin, 25 or newer: <https://docs.docker.com/engine/install/>. Then `sudo systemctl enable --now docker`.
+- Everything below runs as root, because Docker and `/var/backups` need it: `sudo -i` first, once each time you sign in.
 
 ## First start
 
@@ -25,7 +26,7 @@ curl https://your.domain/readyz      # ready
 
 The server makes its tables when it starts. Caddy gets the certificate by itself; if it does not, look at `docker compose logs caddy`: the domain does not point here yet, or port 80 is closed.
 
-**To build elsewhere** (same kind of processor), run there `VERSION=... docker compose build` and then `docker save mahalli:$VERSION | gzip | ssh machine 'gunzip | docker load'`.
+**To build elsewhere** (same kind of processor), run there `export VERSION=...`, `DOMAIN=- DB_PASSWORD=- docker compose build` and then `docker save mahalli:$VERSION | gzip | ssh machine 'gunzip | docker load'`.
 
 ## Backup
 
@@ -33,10 +34,10 @@ The server makes its tables when it starts. Caddy gets the certificate by itself
 scripts/backup.sh /var/backups/mahalli      # prints the file; keeps 30 days (BACKUP_DAYS)
 ```
 
-Every night, with `sudo crontab -e` (cron says nothing when a line fails, so look at the folder now and then):
+Every night, with `crontab -e` (cron says nothing when a line fails, so look at the folder now and then):
 
 ```
-15 3 * * * cd /home/you/mahalli && scripts/backup.sh /var/backups/mahalli >>/var/log/mahalli-backup.log 2>&1
+15 3 * * * cd /root/mahalli && scripts/backup.sh /var/backups/mahalli >>/var/log/mahalli-backup.log 2>&1
 ```
 
 A backup on the same disk does not survive the disk. Copy the folder to another place each night, encrypted: the files hold people's names, phones and password hashes. Try a restore every few months.

@@ -46,6 +46,8 @@ services:
   db:
     <<: *always
     image: postgres:16.16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+    # Without this its log shows the values of a row that it refuses, such as a phone.
+    command: [postgres, -c, log_error_verbosity=terse]
     environment:
       POSTGRES_PASSWORD: ${DB_PASSWORD}
       DB_PASSWORD: ${DB_PASSWORD}
