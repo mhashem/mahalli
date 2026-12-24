@@ -31,7 +31,7 @@ Login limit, over 15 minutes: 5 failures for a phone, then `too_many` even with 
 
 | Method and path | Auth | Body -> answer |
 | --- | --- | --- |
-| POST /sync | device | `{events:[ShopEvent], after:seq, afterId, pending, version}` -> `{accepted:[id], rejected:[{id, reason}], retry:[id], events:[{seq, event}], more, people:[TillUser], branch:{name}, subscription:{status}}` |
+| POST /sync | device | `{events:[ShopEvent], after:seq, afterMark, pending, version}` -> `{accepted:[id], rejected:[{id, reason}], retry:[id], events:[{seq, mark, event}], more, people:[TillUser], branch:{name}, subscription:{status}}` |
 
 - At most 500 events up and 1000 down per call; `more` says to call again.
 - An event id seen before counts as accepted and changes nothing. A rejected event is one the server can never take (bad shape, unknown type, amounts that do not add up); the till keeps it aside and goes on.
@@ -43,7 +43,7 @@ Login limit, over 15 minutes: 5 failures for a phone, then `too_many` even with 
   - `at` is at most 1 day ahead of the server; an event beyond that goes in `retry`, not in `rejected`. However old is fine: a till can be offline for long.
 - `reason` is a short English text for logs, such as `total: not the lines less the discount`. It is not for the cashier.
 - `events` holds everything after `after`, the caller's own included.
-- `afterId` is the id of the event the till has at `after`, null at 0. When the server's event at `after` has another id, or there is none, its log is not the one the till pulled: it was put back from a backup. It then stores nothing and answers 409 with the code `log_changed`. The till pulls the whole log again from 0, then sends again every event of its own that the new log lacks, in their order. So events can come a second time long after they were accepted, also from a device other than the one that first sent them, when a till was enrolled again.
+- `mark` is a random value (a UUID) that the server gives each row at the moment it stores it; a row that is stored again gets a new one. `afterMark` is the mark the till got with the event at `after`, null at 0. When the server's row at `after` has another mark, or there is none, its log is not the one the till pulled: it was put back from a backup. It then stores nothing and answers 409 with the code `log_changed`. The till pulls the whole log again from 0, then sends again every event of its own that the new log lacks, in their order. So events can come a second time long after they were accepted, also from a device other than the one that first sent them, when a till was enrolled again.
 - An `undone` is accepted when its event was made by the same device, or by a device of the same branch that is now revoked: a till that was enrolled again may take back what it did before. Otherwise it is rejected.
 - `pending` is how many events still wait on the till after the ones in this call. `version` is the app's version, a string.
 - `seq` starts at 1, only grows within a branch, and an event becomes visible to a pull only when every event with a smaller `seq` is: a till never asks again for what lies before its `after`, except after `log_changed`.

@@ -45,8 +45,8 @@ export interface Batch {
   device: Device;
   era: number;
   after: number;
-  /** The id of the event at `after`, by which the server knows that its log is still the one we pulled. */
-  afterId: string | null;
+  /** The mark of the event at `after`, by which the server knows that its log is still the one we pulled. */
+  afterMark: string | null;
   events: ShopEvent[];
   /** How many the server lacks after these. */
   pending: number;
@@ -106,6 +106,8 @@ export class TillStore {
       async (tx) => {
         const old = await read(tx, 'device');
         if (old && old.branchId !== device.branchId) await this.leaveBranch(tx);
+        // by chance, so that a tab from before the disk was emptied sees that this is another log
+        if (!old) write(tx, 'era', 1 + Math.floor(Math.random() * 2 ** 40));
         write(tx, 'device', device);
       },
       'strict',
@@ -183,7 +185,7 @@ export class TillStore {
         device,
         era: (await read(tx, 'era')) ?? 0,
         after,
-        afterId: last?.event.id ?? null,
+        afterMark: last?.mark ?? null,
         events,
         pending: unsent.length - events.length,
         left: free.length - events.length,
@@ -223,9 +225,11 @@ export class TillStore {
     const own = await all<Own>(tx, 'outbox');
     const places = new Map(own.map((x) => [x.event.id, x.n]));
     const fresh = answer.events.filter((x) => x.seq > cursor);
-    for (const { seq, event } of fresh) {
+    for (const { seq, mark, event } of fresh) {
       const n = places.get(event.id);
-      tx.objectStore('log').put((n === undefined ? { seq, event } : { seq, event, n }) satisfies Stored);
+      tx.objectStore('log').put(
+        (n === undefined ? { seq, mark, event } : { seq, mark, event, n }) satisfies Stored,
+      );
     }
     this.settle(tx, own, answer);
     const head = (await read(tx, 'head')) ?? NEW_HEAD;

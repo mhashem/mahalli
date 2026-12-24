@@ -104,7 +104,8 @@ export class Book {
 
   /** No waiting in here: what this tab wrote after the snapshot was read is still in `own` and stays. */
   private show({ device, head, directory, own, aside }: Snapshot, sameBase: boolean): void {
-    const newer = this.own.filter((x) => x.n > head.n);
+    // numbers never go down on one disk: if they did, it was emptied, and what this tab holds is of the old one
+    const newer = head.n < this.seen ? [] : this.own.filter((x) => x.n > head.n);
     this.device = device;
     this.directory = directory;
     this.aside = aside;

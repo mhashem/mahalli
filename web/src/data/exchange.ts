@@ -63,7 +63,7 @@ export class Exchange {
     let answer: Answer;
     do {
       const last = events.at(-1);
-      const next = { ...batch, events: [], pending, after: last?.seq ?? 0, afterId: last?.event.id ?? null };
+      const next = { ...batch, events: [], pending, after: last?.seq ?? 0, afterMark: last?.mark ?? null };
       answer = await this.askForNew(next, signal);
       for (const x of answer.events) events.push(x);
     } while (answer.more && answer.events.length > 0);
@@ -82,8 +82,8 @@ export class Exchange {
   }
 
   private async ask(batch: Batch, signal: AbortSignal): Promise<Answer> {
-    const { device, after, afterId, events, pending } = batch;
-    const body = { events, after, afterId, pending, version: VERSION };
+    const { device, after, afterMark, events, pending } = batch;
+    const body = { events, after, afterMark, pending, version: VERSION };
     const options = { body, token: device.token, timeout: TIMEOUT, signal, fetch: this.parts.fetch };
     try {
       return await call<Answer>('POST', '/sync', options);

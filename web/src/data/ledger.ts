@@ -4,6 +4,8 @@ import type { ShopEvent } from '../domain/events.ts';
 /** An event the server has put in order. */
 export interface Stored {
   seq: number;
+  /** Random, given when the server stored it: the same mark means the same log up to here. */
+  mark: string;
   event: ShopEvent;
   /** Its place among this device's own events, when it is one: a server that lost it gets it again. */
   n?: number;
