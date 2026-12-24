@@ -106,6 +106,9 @@ describe('reading an item', () => {
     ['L.L. 67,125', 75],
     ['٦٧١٢٥ ليرة', 75],
     ['LBP 67125', 75],
+    ['67,125 ليرة لبنانية', 75],
+    ['USD $1.50', 150],
+    ['$.50', 50],
   ])('the price %s', (price, cents) => expect(first(`الاسم\tالسعر\nشوكولا\t${price}`).price).toBe(cents));
   it('in lira by the name of the column', () =>
     expect(first('الاسم\tالسعر بالليرة\nشوكولا\t89.500').price).toBe(100));
@@ -134,13 +137,14 @@ describe('the rows it could not read', () => {
         'علكة\t0\t',
         'علكة\t-1\t',
         'علكة\t9999999\t',
+        'علكة\t$1 $200\t',
         'شوكولا\t2\t',
         'مصاصة\t1\t0111',
         'المجموع\t25\t',
       ].join('\n'),
     );
     expect(ready.map((r) => [r.row, r.item.name])).toEqual([[2, 'شوكولا']]);
-    expect(unread.map((u) => u.row)).toEqual([4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(unread.map((u) => u.row)).toEqual([4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
     expect(unread[0]).toEqual({ row: 4, text: '\u2068مشروبات\u2069', why: 'بلا سعر' });
     expect(unread.at(-2)).toMatchObject({ why: 'مكرّر، متل السطر 2' });
   });

@@ -2,8 +2,9 @@ import { parseLira, parseNumber } from '../../../domain/money.ts';
 import { plain } from '../../sell/find.ts';
 
 export type Coin = 'usd' | 'lbp';
-const LIRA = /ل\s*\.?\s*ل\.?|l\s*\.?\s*l\.?|lbp|lira|ليره|ليرات/;
+const LIRA = /ل\s*\.?\s*ل\.?|l\s*\.?\s*l\.?|lbp|lira|ليره(?: لبنانيه)?|ليرات/;
 const DOLLAR = /\$|usd|dollars?|دولار/;
+const MARK = new RegExp(`(?:${LIRA.source}|${DOLLAR.source})`);
 
 /** Which money a cell or the name of a column speaks of, or null when it does not say. */
 export function coinOf(text: string): Coin | null {
@@ -17,11 +18,11 @@ export function coinOf(text: string): Coin | null {
 
 /** A number with nothing around it but its money. Null when it is something else, such as "بكرا" or "-5". */
 export function readNumber(cell: string, coin: Coin): number | null {
-  const text = plain(cell)
+  const parts = plain(cell)
     .replace(/[\u200e\u200f\u2066-\u2069'\u00a0\u202f]/g, '')
-    .replace(DOLLAR, '')
-    .replace(LIRA, '')
-    .replace(/^[\s.]+|[\s.]+$/g, '')
-    .replace(/(\d)\s+(?=\d{3}(\D|$))/g, '$1');
+    .split(MARK)
+    .flatMap((p) => p?.replace(/^\s+|[\s.]+$/g, '').replace(/^\./, '0.') || []);
+  if (parts.length !== 1) return null; // "$1 $200" is two numbers
+  const text = (parts[0] ?? '').replace(/(\d)\s+(?=\d{3}(\D|$))/g, '$1');
   return coin === 'lbp' ? parseLira(text) : parseNumber(text);
 }
