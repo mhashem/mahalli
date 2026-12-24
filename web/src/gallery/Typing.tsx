@@ -44,6 +44,15 @@ function Fields() {
 function Pads() {
   const [amount, setAmount] = useState('12.5');
   const [message, setMessage] = useState('');
+  const [checking, setChecking] = useState(false);
+  const check = () => {
+    setMessage('');
+    setChecking(true);
+    setTimeout(() => {
+      setChecking(false);
+      setMessage('الرقم غلط، جرّب مرة تانية');
+    }, 300);
+  };
   return (
     <>
       <Show name="NumberPad" says="لما بدو رقم غير الفئات. لليرة، «000» محل النقطة.">
@@ -56,7 +65,7 @@ function Pads() {
       </Show>
       <Show name="PinPad" says="4 أرقام، وبيفتح لحاله. على أرضية غامقة.">
         <div className="show__ink">
-          <PinPad message={message} onDone={() => setMessage('الرقم غلط، جرّب مرة تانية')} />
+          <PinPad message={message} disabled={checking} onDone={check} />
         </div>
       </Show>
     </>

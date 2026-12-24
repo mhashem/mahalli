@@ -161,6 +161,16 @@ test('a finger that scrolls or leaves the tile adds nothing', async ({ page }) =
   await expect(tile.locator('.mh-tile__qty')).toHaveText(/^\s*2\s/);
 });
 
+test('after a wrong PIN that took time to check, the keyboard still types', async ({ page }) => {
+  const pad = page.locator('[data-show="PinPad"]');
+  // the last digit is pressed on its own key, so the focus is on a key while the pad waits
+  for (const k of ['1', '2', '3', '4'])
+    await pad.getByRole('button', { name: k, exact: true }).press('Enter');
+  await expect(pad.getByRole('alert')).toHaveText('الرقم غلط، جرّب مرة تانية');
+  await page.keyboard.type('56');
+  await expect(pad.getByRole('status')).toContainText('انكتب 2 من 4');
+});
+
 test('a sheet starts on the field that asks for it, and a long one on a place we can see', async ({
   page,
 }) => {
