@@ -159,6 +159,13 @@ async fn no_admin_answer_holds_what_a_shop_sells(db: PgPool) {
             account.clone(),
             json!({ "active": true }),
         ),
+        (
+            "PATCH",
+            "/admin/offer",
+            "/admin/offer".into(),
+            json!({ "limit": 10, "discountPct": 50, "months": 3 }),
+        ),
+        ("GET", "/admin/offer", "/admin/offer".into(), Value::Null),
         ("GET", "/admin/plans", "/admin/plans".into(), Value::Null),
         ("GET", "/admin/overview", "/admin/overview".into(), Value::Null),
         ("GET", "/admin/accounts", "/admin/accounts".into(), Value::Null),
