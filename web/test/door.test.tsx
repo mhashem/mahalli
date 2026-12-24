@@ -138,7 +138,7 @@ function Thing({ id }: { id: number }) {
     <>
       <Loaded from={thing}>{(t) => <p>{t.name}</p>}</Loaded>
       <button onClick={thing.reload}>again</button>
-      <button onClick={() => thing.put({ name: 'put' })}>put</button>
+      <button onClick={() => thing.put({ name: 'changed' })}>put</button>
     </>
   );
 }
@@ -182,7 +182,7 @@ describe('useFetch and Loaded', () => {
     render(gate(<Thing id={1} />));
     await seen('one');
     await tap('put');
-    await seen('put');
+    await seen('changed');
     expect(calls.filter((c) => c === 'GET /things/1')).toHaveLength(1);
   });
 });
@@ -272,11 +272,12 @@ describe('useSending', () => {
   });
 });
 
+function Here() {
+  const { parts, query } = usePlace('/admin');
+  return <p>{`${parts.join('>')} ${query.get('filter')}`}</p>;
+}
+
 describe('usePlace', () => {
-  function Here() {
-    const { parts, query } = usePlace('/admin');
-    return <p>{`${parts.join('>')} ${query.get('filter')}`}</p>;
-  }
   it.each([
     ['/admin', ' null'],
     ['/admin/', ' null'],
