@@ -11,8 +11,8 @@ use std::time::{Duration, Instant};
 
 use reqwest::{Client, RequestBuilder, Response, redirect};
 use serde_json::{Value, json};
-use sqlx::PgPool;
 use sqlx::types::Uuid;
+use sqlx::{PgPool, Postgres, Transaction};
 use tempfile::TempDir;
 
 /// Made anew for each run, so no password is written in the code.
@@ -101,6 +101,25 @@ pub fn url(db: &PgPool) -> String {
     let server = std::env::var("DATABASE_URL").unwrap();
     let (server, _) = server.rsplit_once('/').unwrap();
     format!("{server}/{}", options.get_database().unwrap())
+}
+
+/// Until `calls` queries wait for a lock that the test holds.
+pub async fn wait_for_blocked(db: &PgPool, calls: i64) {
+    let blocked = "select count(*) from pg_locks where not granted
+                   and database = (select oid from pg_database where datname = current_database())";
+    while sqlx::query_scalar::<_, i64>(blocked).fetch_one(db).await.unwrap() < calls {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+}
+
+/// Holds up every login until the transaction ends.
+pub async fn hold_up_logins(db: &PgPool) -> Transaction<'static, Postgres> {
+    let mut lock = db.begin().await.unwrap();
+    sqlx::query("lock table login_attempts in access exclusive mode")
+        .execute(&mut *lock)
+        .await
+        .unwrap();
+    lock
 }
 
 pub struct Mahalli {
@@ -214,20 +233,16 @@ impl Logs {
     }
 
     pub fn wait_for(&self, message: &str) -> Value {
+        self.wait_until(|line| line["fields"]["message"] == message)
+    }
+
+    pub fn wait_until(&self, is_it: impl Fn(&Value) -> bool) -> Value {
         let start = Instant::now();
         loop {
-            let found = self
-                .all()
-                .into_iter()
-                .find(|line| line["fields"]["message"] == message);
-            if let Some(line) = found {
+            if let Some(line) = self.all().into_iter().find(&is_it) {
                 return line;
             }
-            assert!(
-                start.elapsed() < PATIENCE,
-                "never logged {message}: {:#?}",
-                self.all()
-            );
+            assert!(start.elapsed() < PATIENCE, "never logged: {:#?}", self.all());
             thread::sleep(Duration::from_millis(10));
         }
     }

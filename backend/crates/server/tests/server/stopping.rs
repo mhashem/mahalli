@@ -3,19 +3,14 @@ use std::time::Duration;
 use sqlx::PgPool;
 use tokio::net::TcpStream;
 
-use crate::support::Settings;
+use crate::support::{Settings, hold_up_logins, wait_for_blocked};
 
 #[sqlx::test(migrations = false)]
 async fn sigterm_lets_a_running_request_finish(db: PgPool) {
     let mut server = Settings::of(&db).start_ready().await;
-    // The login cannot go on until this lock is gone.
-    let mut lock = db.begin().await.unwrap();
-    sqlx::query("lock table login_attempts in access exclusive mode")
-        .execute(&mut *lock)
-        .await
-        .unwrap();
+    let lock = hold_up_logins(&db).await;
     let login = tokio::spawn(server.wrong_login("03 000 009").send());
-    wait_for_a_blocked_query(&db).await;
+    wait_for_blocked(&db, 1).await;
 
     server.ask_to_stop();
     server.logs.wait_for("stopping");
@@ -36,14 +31,6 @@ async fn it_stops_at_once_when_nothing_runs(db: PgPool) {
     server.ask_to_stop();
     let end = tokio::time::timeout(Duration::from_secs(3), server.wait_for_end()).await;
     assert_eq!(end.unwrap().code(), Some(0));
-}
-
-async fn wait_for_a_blocked_query(db: &PgPool) {
-    let blocked = "select count(*) from pg_locks where not granted
-                   and database = (select oid from pg_database where datname = current_database())";
-    while sqlx::query_scalar::<_, i64>(blocked).fetch_one(db).await.unwrap() == 0 {
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
 }
 
 async fn wait_until_refused(address: &str) {

@@ -65,16 +65,10 @@ impl Cable {
         self.cut.send_modify(|n| *n += 1);
     }
 
-    /// As when the machine of the database hangs: connections stay open and nothing comes back.
+    /// As when the machine of the database hangs or is gone: connections that are open now stay open and
+    /// nothing ever comes back on them. After the thaw new ones work, the old ones stay silent.
     pub fn freeze(&self, frozen: bool) {
         self.frozen.send_replace(frozen);
-        self.cut_if_thawed(frozen);
-    }
-
-    fn cut_if_thawed(&self, frozen: bool) {
-        if !frozen {
-            self.cut.send_modify(|n| *n += 1);
-        }
     }
 }
 
@@ -103,6 +97,6 @@ async fn carry(mut client: TcpStream, target: String, frozen: &mut watch::Receiv
             _ = frozen.wait_for(|frozen| *frozen) => {}
         }
     }
-    // Holds the connection open in silence until it is cut.
+    // Holds the connection open in silence until the cable is pulled.
     std::future::pending::<()>().await;
 }

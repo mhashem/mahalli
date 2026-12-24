@@ -8,6 +8,7 @@ use std::time::{Duration, SystemTime};
 use mahalli_api::Auth;
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use sqlx::types::Uuid;
 
 use crate::support::{Mahalli, Settings, url};
 
@@ -38,10 +39,9 @@ struct Empty {
 
 impl Empty {
     async fn next_to(db: &PgPool) -> Self {
-        let url = format!("{}_restored", url(db));
-        let name = url.rsplit_once('/').unwrap().1.to_owned();
+        let name = format!("mahalli_restored_{}", Uuid::new_v4().simple());
+        let url = format!("{}/{name}", url(db).rsplit_once('/').unwrap().0);
         let empty = Self { name, url };
-        empty.drop_from(db).await;
         run(db, format!("create database \"{}\"", empty.name)).await;
         empty
     }

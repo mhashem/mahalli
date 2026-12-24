@@ -12,8 +12,8 @@ async fn an_answer_can_be_found_in_the_logs(db: PgPool) {
     let id = reply.headers()["x-request-id"].to_str().unwrap();
     assert_ne!(id, "mine");
 
-    let line = server.logs.wait_for("answered");
-    assert_eq!(line["span"]["id"], *id);
+    let line = server.logs.wait_until(|line| line["span"]["id"] == *id);
+    assert_eq!(line["fields"]["message"], "answered");
     assert_eq!(line["span"]["method"], "GET");
     assert_eq!(line["span"]["route"], "/api/v1/me");
     assert_eq!(line["fields"]["status"], 401);

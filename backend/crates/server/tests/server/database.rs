@@ -5,7 +5,7 @@ use serde_json::Value;
 use sqlx::PgPool;
 
 use crate::network::Cable;
-use crate::support::{Mahalli, Settings, web_files};
+use crate::support::{Mahalli, Settings, hold_up_logins, wait_for_blocked, web_files};
 
 /// Any call that needs the database.
 const NEEDS_DATABASE: &str = "/api/v1/me";
@@ -34,14 +34,17 @@ async fn is_away_and_says_so(server: &Mahalli) {
     // The first call comes before anyone noticed.
     answers_503_quickly(server).await;
     server.wait_until(503, "/readyz").await;
-    assert_eq!(server.get("/healthz").await.status(), 200);
     assert_eq!(server.get_internal("/readyz").await.status(), 503);
-    assert_eq!(
-        server.get("/").await.status(),
-        200,
-        "the till's page needs no database"
-    );
+    needs_no_database(server, "/healthz").await;
+    needs_no_database(server, "/").await;
+    refuses_at_once(server).await;
+}
 
+async fn needs_no_database(server: &Mahalli, path: &str) {
+    assert_eq!(server.get(path).await.status(), 200, "{path}");
+}
+
+async fn refuses_at_once(server: &Mahalli) {
     let start = Instant::now();
     for _ in 0..20 {
         answers_503_quickly(server).await;
@@ -78,6 +81,24 @@ async fn a_database_that_hangs_counts_as_away(db: PgPool) {
 
     cable.freeze(true);
     is_away_and_says_so(&server).await;
+    cable.freeze(false);
+    is_back(&server).await;
+}
+
+/// Every connection the server may have is in the middle of a query when its line dies.
+#[sqlx::test(migrations = false)]
+async fn lines_that_died_in_a_query_are_replaced(db: PgPool) {
+    let cable = Cable::plugged_in(&db);
+    let server = Settings::new(&cable.url()).start_ready().await;
+    let lock = hold_up_logins(&db).await;
+    let logins = (0..10).map(|n| server.wrong_login(&format!("03 000 10{n}")).send());
+    let logins: Vec<_> = logins.map(tokio::spawn).collect();
+    wait_for_blocked(&db, 10).await;
+
+    cable.freeze(true);
+    logins.iter().for_each(tokio::task::JoinHandle::abort);
+    lock.commit().await.unwrap();
+    server.wait_until(503, "/readyz").await;
     cable.freeze(false);
     is_back(&server).await;
 }
