@@ -45,7 +45,7 @@ Handlers are thin: check who asks, call store, map to a response. SQL lives only
 
 ## Web layers
 
-`domain` (pure) <- `data` (IndexedDB, sync, api client) <- `ui` (design-system components, no data) and `app` hooks <- `till`, `owner`, `admin` (screens). `till`, `owner` and `admin` never import each other and load as separate chunks. `ui` imports nothing of ours.
+`domain` (pure) <- `data` (IndexedDB, sync, api client) <- `ui` (design-system components, no data) and `app` hooks <- `till`, `owner`, `admin` (screens). `till`, `owner` and `admin` never import each other and load as separate chunks. `ui` imports nothing of ours. `app` may use `ui`. `main.tsx` is on top: it lists the doors and gives them to the router. `gallery` shows `ui` in development and is not built. Components and their props: `docs/ui.md`.
 
 ## Identity
 

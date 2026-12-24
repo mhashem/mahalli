@@ -1,10 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import AxeBuilder from '@axe-core/playwright';
+import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-const LIMIT = 130 * 1024;
+const LIMIT = 130_000;
 
 /** Opens a page and gives every script it asked for, with its size as sent. */
 async function scripts(page: Page, path: string) {

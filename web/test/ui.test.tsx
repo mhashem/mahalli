@@ -85,9 +85,9 @@ describe('Switch', () => {
         اطبع وصل لكل بيعة
       </Switch>,
     );
-    const it = screen.getByRole('switch', { name: 'اطبع وصل لكل بيعة' });
-    expect(it.getAttribute('aria-checked')).toBe('true');
-    await userEvent.click(it);
+    const box = screen.getByRole('switch', { name: 'اطبع وصل لكل بيعة' });
+    expect(box.getAttribute('aria-checked')).toBe('true');
+    await userEvent.click(box);
     expect(change).toHaveBeenCalledWith(false);
   });
 });
@@ -120,18 +120,18 @@ describe('MoneyKeys', () => {
   });
 });
 
-describe('NumberPad', () => {
-  function Pad({ extra }: { extra?: '.' | '000' }) {
-    const [value, setValue] = useState('');
-    return (
-      <>
-        <output>{value}</output>
-        <NumberPad label="المبلغ" value={value} onChange={setValue} extra={extra} />
-      </>
-    );
-  }
-  const shown = () => screen.getByRole('status').textContent;
+function Pad({ extra }: { extra?: '.' | '000' }) {
+  const [value, setValue] = useState('');
+  return (
+    <>
+      <output>{value}</output>
+      <NumberPad label="المبلغ" value={value} onChange={setValue} extra={extra} />
+    </>
+  );
+}
+const shown = () => screen.getByRole('status').textContent;
 
+describe('NumberPad', () => {
   it('writes an amount with at most two decimals and one point', async () => {
     render(<Pad extra="." />);
     for (const k of ['1', '2', '.', '5', '.', '0', '9']) await userEvent.click(button(k));

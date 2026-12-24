@@ -50,12 +50,12 @@ describe('Router', () => {
   });
 });
 
+function Broken(): never {
+  throw new Error('boom');
+}
 describe('ErrorBoundary', () => {
   it('calms about the sales and offers to open again', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const Broken = () => {
-      throw new Error('boom');
-    };
     render(
       <ErrorBoundary>
         <Broken />
@@ -67,29 +67,30 @@ describe('ErrorBoundary', () => {
   });
 });
 
+const undo = vi.fn();
+function Screen() {
+  const say = useToast();
+  return (
+    <>
+      <button onClick={() => say('تسجّلت الدفعة', undo)}>pay</button>
+      <button onClick={() => say('انحفظ')}>save</button>
+    </>
+  );
+}
+const show = () =>
+  render(
+    <ToastHost>
+      <Screen />
+    </ToastHost>,
+  );
+const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+
 describe('ToastHost', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    undo.mockClear();
   });
-  const undo = vi.fn();
-  function Screen() {
-    const say = useToast();
-    return (
-      <>
-        <button onClick={() => say('تسجّلت الدفعة', undo)}>pay</button>
-        <button onClick={() => say('انحفظ')}>save</button>
-      </>
-    );
-  }
-  const show = () =>
-    render(
-      <ToastHost>
-        <Screen />
-      </ToastHost>,
-    );
-  const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
-  const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
-
   it('stays 4 seconds in a live region that was there before', () => {
     show();
     const region = screen.getByRole('status');

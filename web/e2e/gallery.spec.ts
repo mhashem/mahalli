@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
+import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import * as ui from '../src/ui/index.ts';
 import { GALLERY } from './where.ts';
@@ -45,7 +45,7 @@ test('nothing to tap is smaller than 48 px', async ({ page }) => {
 
 test('the keyboard reaches everything, and we see where it is', async ({ page }) => {
   const count = await page.evaluate(() => {
-    const all = [...document.querySelectorAll('button:not(:disabled), input, [tabindex="0"]')];
+    const all = [...document.querySelectorAll('button:enabled, input:enabled, [tabindex="0"]')];
     const seen = all.filter((x) => x.checkVisibility());
     seen.forEach((x, i) => x.setAttribute('data-stop', String(i)));
     return seen.length;
@@ -58,7 +58,7 @@ test('the keyboard reaches everything, and we see where it is', async ({ page })
     const at = await page.evaluate(() => {
       const x = document.activeElement as HTMLElement;
       const s = getComputedStyle(x);
-      return { stop: x.dataset.stop ?? x.outerHTML, ring: `${s.outlineStyle} ${s.outlineWidth}` };
+      return { stop: x.dataset.stop ?? x.tagName, ring: `${s.outlineStyle} ${s.outlineWidth}` };
     });
     reached.add(at.stop);
     if (at.ring !== 'solid 3px') unseen.push(`${at.stop} ${at.ring}`);
@@ -87,29 +87,29 @@ for (const kind of ['Sheet', 'Dialog']) {
     await expect(opener).toBeFocused();
     await opener.click();
     await expect(box).toBeVisible();
-    await page.mouse.click(5, 5);
+    await page.mouse.click((page.viewportSize()?.width ?? 0) - 5, 5);
     await expect(box).toBeHidden();
   });
 }
 
 test('nothing moves for a person who asked for less motion', async ({ page }) => {
-  const moving = () => page.evaluate(() => document.getAnimations().length);
+  // the style, not a running animation, which may be over on a slow machine
+  const moves = () => page.getByRole('dialog').evaluate((x) => getComputedStyle(x).animationName);
   await page.getByRole('button', { name: 'افتح Sheet' }).click();
-  expect(await moving()).toBeGreaterThan(0);
+  expect(await moves()).not.toBe('none');
   await page.keyboard.press('Escape');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.getByRole('button', { name: 'افتح Sheet' }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  expect(await moving()).toBe(0);
+  expect(await moves()).toBe('none');
 });
 
 test('$1,234.56 reads in order next to Arabic words', async ({ page }) => {
-  await expect(page.getByTestId('bidi')).toHaveScreenshot('money.png', { maxDiffPixelRatio: 0.02 });
+  await expect(page.getByTestId('bidi')).toHaveScreenshot('money.png', { maxDiffPixels: 80 });
 });
 
 test('the page never scrolls sideways, down to a 320 px phone', async ({ page }) => {
-  const spill = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-  expect(await spill()).toBeLessThanOrEqual(0);
+  const width = () => page.evaluate(() => document.documentElement.scrollWidth);
+  expect(await width()).toBe(page.viewportSize()?.width);
   await page.setViewportSize({ width: 320, height: 640 });
-  expect(await spill()).toBeLessThanOrEqual(0);
+  expect(await width()).toBe(320);
 });
