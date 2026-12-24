@@ -168,6 +168,7 @@ async fn a_till_that_never_came_counts_from_the_day_it_was_enrolled(db: PgPool) 
 async fn filters_and_overview_follow_the_clock(db: PgPool) {
     let server = Server::new(db);
     let admin = server.admin().await;
+    server.admins_stay().await;
     let paid = open(&server, "دفع", "03 000 001").await;
     open(&server, "ما دفع", "03 000 002").await;
     let pay = json!({ "amountCents": 1_000, "months": 1, "note": "" });

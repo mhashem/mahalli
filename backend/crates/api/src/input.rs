@@ -2,6 +2,7 @@
 use std::ops::RangeInclusive;
 
 use mahalli_domain::phone::{Phone, ascii_digit};
+use time::OffsetDateTime;
 
 use crate::error::{ApiError, Result};
 
@@ -11,6 +12,10 @@ const PASSWORD_LENGTH: RangeInclusive<usize> = 8..=128;
 const RATE: RangeInclusive<i64> = 1..=10_000_000;
 const DRAWER_CENTS: RangeInclusive<i64> = 0..=100_000_000;
 const DRAWER_LIRA: RangeInclusive<i64> = 0..=1_000_000_000_000;
+/// What a plan can cost or a payment can be, and how many months it can be for.
+const PRICE_CENTS: RangeInclusive<i64> = 0..=100_000_000;
+const MONTHS: RangeInclusive<i32> = 1..=60;
+const PERCENT: RangeInclusive<i32> = 0..=100;
 
 pub fn name(typed: &str) -> Result<String> {
     let name = text(typed)?;
@@ -64,7 +69,25 @@ pub fn drawer_lira(lira: i64) -> Result<i64> {
     within(lira, &DRAWER_LIRA, "اكتب قديش في ليرة بالدرج")
 }
 
-fn within(value: i64, allowed: &RangeInclusive<i64>, message: &'static str) -> Result<i64> {
+pub fn price_cents(cents: i64) -> Result<i64> {
+    within(cents, &PRICE_CENTS, "اكتب المبلغ بالدولار")
+}
+
+pub fn months(months: i32) -> Result<i32> {
+    within(months, &MONTHS, "اكتب كم شهر، من 1 لـ 60")
+}
+
+pub fn percent(pct: i32) -> Result<i32> {
+    within(pct, &PERCENT, "الحسم من 0 لـ 100")
+}
+
+/// A moment in Unix milliseconds.
+pub fn moment(millis: i64) -> Result<OffsetDateTime> {
+    OffsetDateTime::from_unix_timestamp_nanos(i128::from(millis) * 1_000_000)
+        .map_err(|_| ApiError::BadRequest("التاريخ مش مظبوط"))
+}
+
+fn within<T: PartialOrd>(value: T, allowed: &RangeInclusive<T>, message: &'static str) -> Result<T> {
     if allowed.contains(&value) {
         Ok(value)
     } else {

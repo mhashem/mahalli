@@ -112,6 +112,12 @@ impl Server {
         self.guest().with_cookie(&reply)
     }
 
+    /// Keeps admins signed in through a test that passes months.
+    pub async fn admins_stay(&self) {
+        self.run("update admin_sessions set expires_at = '2030-01-01'")
+            .await;
+    }
+
     pub async fn run(&self, sql: &'static str) {
         sqlx::raw_sql(sql).execute(&self.db).await.unwrap();
     }

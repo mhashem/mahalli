@@ -211,6 +211,7 @@ async fn payments_carry_the_status_from_trial_to_active_to_late(db: PgPool) {
     let server = Server::new(db);
     let owner = server.owner("03 000 001").await;
     let admin = server.admin().await;
+    server.admins_stay().await;
     let account = Account::of(&admin, &owner).await;
     let stands = async || {
         let s = account.subscription().await;

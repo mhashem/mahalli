@@ -31,6 +31,19 @@ impl Phone {
     }
 }
 
+/// What was typed of a phone, in a form that is found inside the stored one: digits, without the zeros that
+/// are only dialled. `None` when it is not a phone.
+pub fn part(typed: &str) -> Option<String> {
+    let digits: String = typed
+        .chars()
+        .filter(|c| !is_separator(*c) && *c != '+')
+        .map(ascii_digit)
+        .collect();
+    let digits = digits.trim_start_matches('0');
+    let fits = !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit());
+    fits.then(|| digits.to_owned())
+}
+
 /// Turns Arabic and Persian digits into 0-9 and leaves every other character.
 pub fn ascii_digit(c: char) -> char {
     let value = match c {

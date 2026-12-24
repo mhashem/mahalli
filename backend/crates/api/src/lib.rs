@@ -3,12 +3,15 @@
 //! A handler says who may call it by its first argument ([`auth`]), checks the body ([`input`]), calls one
 //! function of the store and maps the answer. Each area is a module with its own `routes()`.
 mod accounts;
+mod admin;
 pub mod auth;
 mod branches;
 mod devices;
 mod error;
 mod extract;
 mod input;
+mod login;
+mod page;
 mod router;
 mod secrets;
 mod state;
@@ -17,6 +20,7 @@ mod users;
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
 
+pub use admin::create_admin;
 pub use error::ApiError;
 pub use router::{Auth, Route, Routes};
 pub use state::{AppState, Clock};
@@ -30,6 +34,7 @@ pub fn routes() -> Routes {
         .merge(branches::routes())
         .merge(users::routes())
         .merge(devices::routes())
+        .merge(admin::routes())
 }
 
 pub fn app(state: AppState) -> Router {
