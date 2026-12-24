@@ -1,35 +1,14 @@
 #![allow(clippy::unwrap_used)]
 
+mod support;
+
 use futures::future::join_all;
-use mahalli_store::branches::{NewBranch, Opening};
-use mahalli_store::{Actor, accounts, branches, events};
+use mahalli_store::events;
 use serde_json::json;
 use sqlx::PgPool;
 use time::OffsetDateTime;
-use uuid::Uuid;
 
-async fn a_branch(db: &PgPool) -> (Actor, Uuid) {
-    let account = accounts::NewAccount {
-        account: "account".into(),
-        name: "owner".into(),
-        phone: "+9613000001".into(),
-        password_hash: "hash".into(),
-        branch: NewBranch {
-            name: "branch".into(),
-            area: String::new(),
-            opening: Opening {
-                rate: 89_500,
-                open_u: 0,
-                open_l: 0,
-            },
-        },
-    };
-    let actor = accounts::open(db, &account, OffsetDateTime::now_utc())
-        .await
-        .unwrap();
-    let branch = branches::list(db, &actor).await.unwrap()[0].id;
-    (actor, branch)
-}
+use support::a_branch;
 
 #[sqlx::test]
 async fn events_added_at_once_get_every_number_once(db: PgPool) {

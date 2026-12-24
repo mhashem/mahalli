@@ -3,12 +3,16 @@ use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::{Actor, Result};
+use crate::{Actor, Error, Result};
 
+/// Starts a session for a user whose password was just checked against `checked`. Hashing takes long enough
+/// for the owner to change the user meanwhile, so the row is looked at again and held: either this sees the
+/// change and fails, or the change comes after and ends this session with the others.
 pub async fn start(
     db: &PgPool,
     token_hash: &[u8; 32],
     user_id: Uuid,
+    checked: &str,
     now: OffsetDateTime,
     expires_at: OffsetDateTime,
 ) -> Result<()> {
@@ -17,13 +21,21 @@ pub async fn start(
         .bind(now)
         .execute(db)
         .await?;
-    sqlx::query("insert into sessions (token_hash, user_id, expires_at) values ($1, $2, $3)")
-        .bind(token_hash)
-        .bind(user_id)
-        .bind(expires_at)
-        .execute(db)
-        .await?;
-    Ok(())
+    let started = sqlx::query(
+        "insert into sessions (token_hash, user_id, expires_at)
+         select $1, id, $3 from users where id = $2 and active and password_hash = $4 for share",
+    )
+    .bind(token_hash)
+    .bind(user_id)
+    .bind(expires_at)
+    .bind(checked)
+    .execute(db)
+    .await?;
+    if started.rows_affected() == 1 {
+        Ok(())
+    } else {
+        Err(Error::PasswordChanged)
+    }
 }
 
 /// Who holds this token, as they are now: a change of role, or a stop of user or account, holds at once.

@@ -6,7 +6,7 @@ use mahalli_api::{Auth, routes};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use crate::support::{Server, branch, cashier};
+use crate::support::{PASSWORD, Server, branch, cashier};
 
 /// Things of another account.
 struct Theirs {
@@ -147,9 +147,45 @@ async fn an_id_of_another_account_is_not_found(db: PgPool) {
         );
     }
     assert_eq!(everything().await, before);
+    // A mistyped path is not found either, so the same calls must work for the one whose ids they are.
+    for aimed in AIMED {
+        let (path, body) = (aimed.call)(&theirs);
+        let reply = victim.call(aimed.route.0, &path, &body).await;
+        assert!(
+            (200..300).contains(&reply.status),
+            "{:?}: {}",
+            aimed.route,
+            reply.body
+        );
+    }
     let own = stranger.get("/users").await.id_at("/0/id");
     let reply = stranger
         .patch(&format!("/users/{own}"), json!({ "branchIds": [theirs.branch] }))
         .await;
     reply.refused(404, "not_found");
+}
+
+#[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
+async fn a_route_is_guarded_the_way_its_label_says(db: PgPool) {
+    let server = Server::new(db);
+    let mut owner = server.owner("03 000 001").await;
+    for route in routes().list().iter().filter(|r| r.auth != Auth::Open) {
+        let path = route.path.replace("{id}", "00000000-0000-4000-8000-000000000000");
+        let method = route.method.as_str();
+        let reply = owner.call(method, &path, &json!({})).await;
+        assert_eq!(
+            reply.status == 401,
+            route.auth == Auth::Device,
+            "{method} {path} and a session cookie"
+        );
+        if route.auth == Auth::User && method != "GET" {
+            let unmarked = owner.clone().without_header("x-mahalli");
+            unmarked
+                .call(method, &path, &json!({}))
+                .await
+                .refused(403, "forbidden");
+        }
+        // Signing out is one of the routes.
+        owner = server.sign_in("03 000 001", &PASSWORD).await;
+    }
 }

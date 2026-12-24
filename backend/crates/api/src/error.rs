@@ -72,6 +72,7 @@ impl From<StoreError> for ApiError {
             StoreError::IncompleteUser => {
                 Self::BadRequest("الكاشير بدّو رمز من 4 أرقام، وغيرو بدّو رقم تلفون وكلمة سر")
             }
+            StoreError::PasswordChanged => Self::SIGN_IN,
             StoreError::TooMany { wait } => Self::TooMany { wait },
             StoreError::Database(error) => {
                 tracing::error!(%error, "database");

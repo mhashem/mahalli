@@ -19,6 +19,9 @@ pub enum Error {
     /// A portal user without phone or password, or a cashier without a pin or with a password.
     #[error("the user lacks what the role needs")]
     IncompleteUser,
+    /// Between the check of a password and its use, someone changed it or turned the user off.
+    #[error("the password that was checked no longer holds")]
+    PasswordChanged,
     #[error("too many attempts")]
     TooMany { wait: Duration },
     #[error(transparent)]

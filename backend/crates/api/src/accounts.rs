@@ -117,7 +117,7 @@ async fn sign_up(State(app): State<AppState>, Input(body): Input<SignUp>) -> Res
         password_hash: secrets::hash_password(input::new_password(&body.password)?).await?,
     };
     let actor = accounts::open(&app.db, &new, app.clock.now()).await?;
-    let cookie = start_session(&app, &actor).await?;
+    let cookie = start_session(&app, &actor, &new.password_hash).await?;
     Ok((StatusCode::CREATED, [cookie], look_up_me(&app, &actor).await?))
 }
 
@@ -140,7 +140,7 @@ async fn log_in(
     if !user.account_active {
         return Err(ApiError::Forbidden("الحساب موقّف، احكينا لنرجّعو"));
     }
-    let cookie = start_session(&app, &user.actor).await?;
+    let cookie = start_session(&app, &user.actor, &user.password_hash).await?;
     Ok(([cookie], look_up_me(&app, &user.actor).await?))
 }
 
@@ -172,13 +172,14 @@ async fn prove(
     Ok(found)
 }
 
-async fn start_session(app: &AppState, actor: &Actor) -> Result<(HeaderName, String)> {
+async fn start_session(app: &AppState, actor: &Actor, checked: &str) -> Result<(HeaderName, String)> {
     let (token, hash) = secrets::new_token();
     let now = app.clock.now();
     sessions::start(
         &app.db,
         &hash,
         actor.user_id,
+        checked,
         now,
         now + Duration::seconds(SESSION_SECONDS),
     )
@@ -212,10 +213,10 @@ async fn change_password(
     let next = input::new_password(&body.next)?;
     let own = credentials::of_actor(&app.db, &who.actor).await?;
     let phone = own.phone.clone();
-    prove(&app, &address, &phone, body.current, Some(own))
+    let own = prove(&app, &address, &phone, body.current, Some(own))
         .await?
         .ok_or(ApiError::Forbidden("كلمة السر الحالية غلط"))?;
     let hash = secrets::hash_password(next).await?;
-    credentials::replace(&app.db, &who.actor, &hash, &who.session).await?;
+    credentials::replace(&app.db, &who.actor, &own.password_hash, &hash, &who.session).await?;
     Ok(StatusCode::NO_CONTENT)
 }

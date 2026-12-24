@@ -2,7 +2,7 @@
 use serde_json::json;
 use sqlx::PgPool;
 
-use crate::{Actor, Result, audit, sessions};
+use crate::{Actor, Error, Result, audit, sessions};
 
 #[derive(sqlx::FromRow)]
 pub struct Credentials {
@@ -37,15 +37,28 @@ pub async fn of_actor(db: &PgPool, actor: &Actor) -> Result<Credentials> {
     Ok(own)
 }
 
-/// Sets the caller's own password and ends every session but the one that asked.
-pub async fn replace(db: &PgPool, actor: &Actor, password_hash: &str, session: &[u8; 32]) -> Result<()> {
+/// Sets the caller's own password, if it is still the one checked, and ends every session but the one that asked.
+pub async fn replace(
+    db: &PgPool,
+    actor: &Actor,
+    checked: &str,
+    password_hash: &str,
+    session: &[u8; 32],
+) -> Result<()> {
     let mut tx = db.begin().await?;
-    sqlx::query("update users set password_hash = $3 where id = $1 and account_id = $2")
-        .bind(actor.user_id)
-        .bind(actor.account_id)
-        .bind(password_hash)
-        .execute(&mut *tx)
-        .await?;
+    let changed = sqlx::query(
+        "update users set password_hash = $3
+         where id = $1 and account_id = $2 and active and password_hash = $4",
+    )
+    .bind(actor.user_id)
+    .bind(actor.account_id)
+    .bind(password_hash)
+    .bind(checked)
+    .execute(&mut *tx)
+    .await?;
+    if changed.rows_affected() == 0 {
+        return Err(Error::PasswordChanged);
+    }
     sessions::end_others(&mut tx, actor.user_id, session).await?;
     audit::record(&mut tx, actor, "password_changed", actor.user_id, json!({})).await?;
     tx.commit().await?;
