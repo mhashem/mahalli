@@ -28,7 +28,8 @@ It builds everything, starts it at <https://localhost> and fills a demo shop: tw
 | Owner's portal: branches, people, tills, reports, CSV | |
 | WhatsApp: today, yesterday, low stock and a daily summary, tested against a made-up Meta. Off until it has keys ([how](docs/whatsapp.md)) | A try with the real Meta; choosing the hour of the summary in the portal (#34) |
 | Platform admin: accounts, plans, payments, launch offer, audit | |
-| Backup, restore, update | One browser test of a whole day in two shops (#14) |
+| Backup, restore, update | |
+| A browser test of a whole day in two shops | The load test at its full 5 minutes (#14) |
 
 The [issues](https://github.com/mhashem/mahalli/issues) say what is being worked on.
 
@@ -40,12 +41,13 @@ The [issues](https://github.com/mhashem/mahalli/issues) say what is being worked
 | `web/` | React: the till `/`, the owner's portal `/owner`, the platform admin `/admin` |
 | `design/` | Colours, type, logo, components and every screen |
 | `scripts/` | Start, backup, restore, and the measurements |
-| `docs/` | [Goals](docs/goals.md), [architecture](docs/architecture.md), [API](docs/api.md), [deploy](docs/deploy.md), [how fast](docs/performance.md), [security](docs/security.md), [WhatsApp](docs/whatsapp.md), [review rules](docs/review.md) |
+| `docs/` | [Goals](docs/goals.md), [architecture](docs/architecture.md), [API](docs/api.md), [pictures of the screens](docs/screens.md), [deploy](docs/deploy.md), [how fast](docs/performance.md), [security](docs/security.md), [WhatsApp](docs/whatsapp.md), [review rules](docs/review.md) |
 
 ## Check
 
 ```sh
 ./gate.sh        # format, lint, complexity, layers, tests, build
+./gate.sh e2e    # the browser tests against the real server; `web/e2e/full` is a whole day in two shops
 ```
 
 The backend tests need PostgreSQL 16 at `DATABASE_URL`. Its tools (`pg_dump`, `pg_restore`, `psql`) must be of the same version.

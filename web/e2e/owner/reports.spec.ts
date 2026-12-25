@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { expect, test, type Caller } from '../server/test.ts';
-import { busyShop, OWNER, signIn, title } from './steps.ts';
+import { busyShop, kpis, OWNER, plain, signIn, title } from './steps.ts';
 
 interface Summary {
   from: string;
@@ -17,11 +17,6 @@ interface Summary {
 }
 const dollars = (cents: number) =>
   `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const plain = (text: string) => text.replace(/[\u2066-\u2069]/g, '');
-const kpis = async (page: Page) =>
-  (await page.locator('dl.mh-kpis > div').allInnerTexts()).map(
-    (t) => plain(t).split('\n').filter(Boolean)[1],
-  );
 /** The sum of the table behind the chart */
 const chart = async (page: Page) => {
   const cells = await page.locator('.mh-chart table td').allTextContents();
