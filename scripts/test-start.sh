@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Runs scripts/start.sh --demo as the README says and signs in with what it prints. For CI: it writes .env and removes
-# the volumes of this folder's project, so it refuses where there is an .env already.
+# Runs scripts/start.sh --demo as the README says and signs in with what it prints. For CI: it writes and removes .env,
+# so it refuses where there is one already. It uses a project and volumes of its own, and removes them.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [ -f .env ]; then echo "there is an .env here: this is for a clean checkout" >&2; exit 1; fi
 
+export COMPOSE_PROJECT_NAME=mahalli-start-test # never the volumes of a real shop
 work=$(mktemp -d)
 end() {
   code=$?
