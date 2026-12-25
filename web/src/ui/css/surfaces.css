@@ -184,6 +184,9 @@ button.mh-row {
 .mh-table :is(th, td):first-child {
   padding-inline: 18px;
 }
+.mh-table :is(th, td):last-child {
+  padding-inline-end: 18px;
+}
 .mh-table thead th {
   position: sticky;
   top: 0;

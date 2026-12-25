@@ -52,6 +52,7 @@
 }
 .import__columns .mh-field__note {
   overflow: hidden;
+  padding-block-end: 0.3em; /* room for the dots under the letters */
   text-overflow: ellipsis;
   white-space: nowrap;
 }
