@@ -9,7 +9,7 @@ export const MAX_QTY = 1_000_000;
 export const MAX_LINES = 500;
 export const MAX_ID = 64;
 export const MAX_NAME = 200;
-const MAX_NO = 1_000_000_000;
+const MAX_NO = 9_999_999_999;
 
 type Sold = Extract<Body, { type: 'sold' }>;
 /** The name of the field that is wrong, or null. */

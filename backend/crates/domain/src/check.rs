@@ -16,7 +16,8 @@ pub const MAX_LIRA: i64 = 1_000_000_000_000;
 /// Lira for a dollar.
 pub const MAX_RATE: i64 = 10_000_000;
 pub const MAX_QTY: i64 = 1_000_000;
-pub const MAX_NO: i64 = 1_000_000_000;
+/// A till's number times a million plus its counter. The ten digits that fit in the code on a receipt.
+pub const MAX_NO: i64 = 9_999_999_999;
 pub const MAX_LINES: usize = 500;
 /// Characters in an id a till makes, or in a barcode.
 pub const MAX_ID: usize = 64;

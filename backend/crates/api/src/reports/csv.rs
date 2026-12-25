@@ -8,6 +8,7 @@ use axum::http::header;
 use axum::response::{IntoResponse, Response};
 use futures_util::stream;
 use mahalli_domain::event::Pay;
+use mahalli_domain::invoice::invoice_label;
 use mahalli_store::reports::{self, Days, Invoice, Place};
 use mahalli_store::{Actor, Error};
 use uuid::Uuid;
@@ -105,7 +106,7 @@ impl File {
 fn write_row(text: &mut String, x: &Invoice) {
     let cells = [
         cell(&x.branch.name),
-        x.no.to_string(),
+        invoice_label(x.no),
         x.local_time.clone(),
         cell(x.by.name.as_deref().unwrap_or("مش معروف")),
         pay_name(x.pay).to_owned(),

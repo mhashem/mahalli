@@ -27,7 +27,7 @@ const till = useTill(); // src/app/useTill.ts. One till per page, however many c
 | Does | How it ends |
 | --- | --- |
 | `start()` | Reads the disk again after a `problem` |
-| `record(body)` | Resolves with the event when it is on disk. Print from that event: for `sold`, the invoice number is given at that moment and the `no` in the body is ignored. Rejects with an error whose `message` can be shown (disk full, nobody signed in, ...), and then nothing was recorded: keep the cart |
+| `record(body)` | Resolves with the event when it is on disk. Print from that event: for `sold`, the invoice number is given at that moment, the next of this till's own series (show it with `invoiceLabel`), and the `no` in the body is ignored. Rejects with an error whose `message` can be shown (disk full, nobody signed in, ...), and then nothing was recorded: keep the cart |
 | `recordAll(bodies)` | The same for things that belong together, such as 500 items of a sheet: one write to the disk, all or none |
 | `undo(eventId?)` | True when `undoable` was taken back. False when something newer happened, for example in another tab, or when `undoable` is not the event that was named |
 | `signIn(userId, pin)` | True when the PIN is right. Works offline |

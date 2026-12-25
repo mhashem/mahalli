@@ -1,3 +1,4 @@
+import { invoiceLabel } from '../domain/invoice.ts';
 import { Loaded, More } from '../app/Loaded.tsx';
 import { usePages } from '../app/useFetch.ts';
 import { useWide } from '../app/useWide.ts';
@@ -40,7 +41,7 @@ const sum = (i: Invoice) => (
   </span>
 );
 const columns = (zone: string): Column<Invoice>[] => [
-  { id: 'no', label: 'رقم', cell: (i) => (i.refunded ? `${i.no}، رجعت` : i.no) },
+  { id: 'no', label: 'رقم', cell: (i) => (i.refunded ? `${invoiceLabel(i.no)}، رجعت` : invoiceLabel(i.no)) },
   { id: 'when', label: 'أيمتى', cell: (i) => momentIn(zone, i.at) },
   { id: 'branch', label: 'الفرع', cell: (i) => i.branch.name },
   { id: 'by', label: 'مين باع', cell: (i) => i.by.name ?? 'حدا مش معروف' },
@@ -66,7 +67,7 @@ function List({ invoices, named, zone }: Omit<InvoicesProps, 'asked'> & { invoic
       {invoices.map((i) => (
         <ListRow
           key={key(i)}
-          title={`فاتورة ${i.no}${i.refunded ? '، رجعت' : ''}`}
+          title={`فاتورة ${invoiceLabel(i.no)}${i.refunded ? '، رجعت' : ''}`}
           meta={
             <>
               {[momentIn(zone, i.at), named && i.branch.name].filter(Boolean).join('، ')}

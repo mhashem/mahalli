@@ -1,3 +1,4 @@
+import { invoiceLabel } from '../../domain/invoice.ts';
 import { useMemo, useState } from 'react';
 import { useToast } from '../../app/ToastHost.tsx';
 import { useNow } from '../../app/useNow.ts';
@@ -23,7 +24,7 @@ function Rows({ rows, chosen, onPick }: { rows: Sale[]; chosen?: Sale; onPick: (
       {shown.map((s) => (
         <ListRow
           key={s.saleId}
-          title={`فاتورة ${s.no}`}
+          title={`فاتورة ${invoiceLabel(s.no)}`}
           meta={metaOf(s, nameOf(s.by), now)}
           value={
             <span className={s.refunded ? 'mh-danger' : undefined}>{<Money>{usd(s.total)}</Money>}</span>
@@ -49,7 +50,7 @@ export default function Invoices() {
     const no = invoiceOf(code);
     const sale = state.sales.findLast((s) => s.no === no);
     if (sale) setPicked(sale.saleId);
-    else say(no === null ? 'هيدا مش وصل من عنّا' : `ما في فاتورة رقمها ${no}`);
+    else say(no === null ? 'هيدا مش وصل من عنّا' : `ما في فاتورة رقمها ${invoiceLabel(no)}`);
   });
   if (state.sales.length === 0)
     return <Empty icon="invoices" title="ما في فواتير بعد" hint="كل بيعة بتخلص بتبيّن هون." />;

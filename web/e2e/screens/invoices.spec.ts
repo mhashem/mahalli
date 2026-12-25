@@ -1,10 +1,23 @@
 import { expect, type Page } from '@playwright/test';
+import { invoiceLabel } from '../../src/domain/invoice.ts';
 import { usd } from '../../src/domain/money.ts';
 import { report } from '../../src/domain/report.ts';
 import { invoiceCode } from '../../src/till/receipt/barcode.ts';
-import { backToList, button, check, goTo, openShop, test, openInvoice, tile } from './site.ts';
+import {
+  backToList,
+  button,
+  check,
+  enroll,
+  goTo,
+  openInvoice,
+  openShop,
+  signIn,
+  test,
+  tile,
+  TOKEN_2,
+} from './site.ts';
 
-const row = (page: Page, no: number) => button(page, new RegExp(`فاتورة ${no}`));
+const row = (page: Page, no: number | string) => button(page, new RegExp(`فاتورة ${no}`));
 
 test('a debt sale that is refunded gives back the debt, the goods and the report, and can be undone', async ({
   page,
@@ -127,4 +140,51 @@ test('a shop without sales says where they will be', async ({ page, site }) => {
   await goTo(page, 'فواتير');
   await expect(page.getByText('ما في فواتير بعد')).toBeVisible();
   await check(page);
+});
+
+test('two tills that were offline at the same time give receipts that open their own sale', async ({
+  page,
+  site,
+  browser,
+}) => {
+  site.server.enroll(TOKEN_2);
+  const other = await browser.newContext({ viewport: page.viewportSize() });
+  const second = await other.newPage();
+  await openShop(page, site);
+  await enroll(second, site, TOKEN_2);
+  await signIn(second, 'رنا');
+  const tills = [
+    { at: page, item: 'كولا', no: 1_001_001 },
+    { at: second, item: 'توست', no: 2_001_001 },
+  ];
+  for (const { at } of tills) await at.context().setOffline(true);
+  for (const { at, item, no } of tills) {
+    await tile(at, item).click();
+    await openInvoice(at);
+    await button(at, 'قبض').click();
+    await button(at, 'تمّت البيعة').click();
+    await expect(at.locator('.receipt')).toContainText(`فاتورة ${invoiceLabel(no)}`);
+    await button(at, 'زبون جديد').click();
+  }
+  for (const { at } of tills) await at.context().setOffline(false);
+  await expect.poll(() => site.state().sales.length).toBe(2);
+  await page.reload(); // asks for what the other till sent
+  await signIn(page);
+  await goTo(page, 'فواتير');
+  const box = page.getByRole('searchbox', { name: 'رقم الفاتورة' });
+  for (const { item, no } of tills) {
+    await expect(row(page, invoiceLabel(no))).toBeVisible();
+    await page.keyboard.type(invoiceCode(no));
+    await page.keyboard.press('Enter');
+    const side = page.getByRole('region', { name: 'الفاتورة' });
+    await expect(side.getByRole('heading', { name: `فاتورة ${invoiceLabel(no)}` })).toBeVisible();
+    await expect(side).toContainText(item);
+    await backToList(page);
+  }
+  await box.fill('2-10');
+  await expect(row(page, invoiceLabel(2_001_001))).toBeVisible();
+  await expect(row(page, invoiceLabel(1_001_001))).toBeHidden();
+  await box.fill('١٠٠١'); // a phone's number keys have no dash
+  await expect(row(page, invoiceLabel(1_001_001))).toBeVisible();
+  await other.close();
 });

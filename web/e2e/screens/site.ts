@@ -11,6 +11,8 @@ import { FakeServer } from '../../test/till/fake-server.ts';
 import { RANA } from '../../test/till/shop.ts';
 
 export const TOKEN = 'a1'.repeat(32);
+/** The code of a second till of the branch */
+export const TOKEN_2 = 'b2'.repeat(32);
 export const DEVICE = { id: 'd1', name: 'الكاشير', number: 1, branchId: 'b1' };
 
 /** The built app with its real service worker, in front of the pretend server of the data layer. */
@@ -39,9 +41,10 @@ class Site {
     const authorization = req.headers.authorization ?? null;
     if (req.url === '/api/v1/sync') return this.server.handle(authorization, JSON.parse(body));
     if (req.url === '/healthz') return { status: 200, body: 'ok' };
-    const known = this.server.tokens.has(authorization?.replace('Bearer ', '') ?? '');
-    return known
-      ? { status: 200, body: DEVICE }
+    const token = authorization?.replace('Bearer ', '') ?? '';
+    const device = token === TOKEN_2 ? { ...DEVICE, id: 'd2', number: 2 } : DEVICE;
+    return this.server.tokens.has(token)
+      ? { status: 200, body: device }
       : { status: 401, body: { error: { code: 'unauthorized', message: 'لأ' } } };
   }
   async answer(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -91,8 +94,8 @@ export const test = base.extend<{ site: Site }, { running: Site }>({
 });
 
 /** Opens the address that the owner's QR holds, and goes past the offer to install. */
-export async function enroll(page: Page, site: Site): Promise<void> {
-  await page.goto(`${site.url}#enroll=${TOKEN}`);
+export async function enroll(page: Page, site: Site, token = TOKEN): Promise<void> {
+  await page.goto(`${site.url}#enroll=${token}`);
   await page.getByRole('button', { name: 'بعدين' }).click();
   await expect(page.getByRole('heading', { name: 'مين عم يشتغل؟' })).toBeVisible();
 }

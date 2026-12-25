@@ -1,3 +1,4 @@
+import { invoiceLabel } from '../../domain/invoice.ts';
 import { createPortal } from 'react-dom';
 import { lbp, usd } from '../../domain/money.ts';
 import { saleLira } from '../../domain/sale.ts';
@@ -36,7 +37,7 @@ export function Receipt(of: ReceiptOf) {
     <article className="receipt">
       <h1>{shop}</h1>
       <p className="receipt__row receipt__cut">
-        <span>{`فاتورة ${sale.no}`}</span>
+        <span>{`فاتورة ${invoiceLabel(sale.no)}`}</span>
         <bdi>{`${day(sale.at)} ${clock(sale.at)}`}</bdi>
       </p>
       {sale.lines.map((l) => (

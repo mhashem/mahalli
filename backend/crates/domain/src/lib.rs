@@ -2,11 +2,12 @@
 //! from a till (`check`), who may see what (`access`), what an account pays (`subscription`) and what an owner asks over
 //! WhatsApp (`question`).
 //!
-//! `event`, `money` and `state` mirror `web/src/domain`. Both sides are tested on the files in `/fixtures`.
+//! `event`, `invoice`, `money` and `state` mirror `web/src/domain`. Both sides are tested on the files in `/fixtures`.
 
 pub mod access;
 pub mod check;
 pub mod event;
+pub mod invoice;
 pub mod keyed;
 pub mod money;
 pub mod phone;

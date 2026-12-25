@@ -112,7 +112,7 @@ const EVERYTHING: Body[] = [
   { type: 'stockReceived', itemId: 'bread', qty: 5 },
   { type: 'customerSaved', customerId: 'c1', name: 'أبو حسن' },
   { ...saleOf(3, 's1'), no: 1001 },
-  { ...saleOf(2, 's2'), no: 1002, pay: 'debt', customerId: 'c1', paidU: 0 },
+  { ...saleOf(2, 's2'), no: 2_001_002, pay: 'debt', customerId: 'c1', paidU: 0 },
   { type: 'refunded', saleId: 's1' },
   { type: 'debtPaid', customerId: 'c1', amount: 50 },
   { type: 'spent', kind: 'كهربا', amount: 500 },
@@ -124,5 +124,5 @@ it('has a new STATE_VERSION when the same events add up to something else', () =
   const state = fold(EVERYTHING.map((body, i) => ({ ...body, id: `e${i}`, at: i, by: 'u' })));
   const print = createHash('sha256').update(JSON.stringify(state)).digest('hex').slice(0, 16);
   // It fails? Raise STATE_VERSION in domain/state.ts, or tills go on from sums of the old kind. Then change this.
-  expect([STATE_VERSION, print]).toEqual([1, '9419ee831401176e']);
+  expect([STATE_VERSION, print]).toEqual([2, '84ab7d60da2eed17']);
 });

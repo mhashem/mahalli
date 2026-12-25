@@ -4,6 +4,7 @@
 
 use mahalli_domain::check;
 use mahalli_domain::event::ShopEvent;
+use mahalli_domain::invoice::invoice_label;
 use mahalli_domain::money::{Cash, change, covers, to_lira};
 use mahalli_domain::state::fold;
 use mahalli_domain::subscription::{Discount, Plan, Status, monthly, status};
@@ -190,5 +191,17 @@ fn takes_and_refuses_the_same_as_the_till() {
         body["at"] = 0.into();
         let answer = check::read(&body, 0);
         assert_eq!(answer.is_err(), refused.is_some(), "{name}: {answer:?}");
+    }
+}
+
+#[test]
+fn an_invoice_is_called_the_same_as_on_the_till() {
+    #[derive(Deserialize)]
+    struct Case {
+        no: i64,
+        label: String,
+    }
+    for case in fixture::<Vec<Case>>("invoices") {
+        assert_eq!(invoice_label(case.no), case.label);
     }
 }

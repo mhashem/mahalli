@@ -1,3 +1,4 @@
+import { invoiceLabel } from './invoice.ts';
 import type { Cents } from './money.ts';
 import type { Pay } from './events.ts';
 import type { Sale, State } from './state.ts';
@@ -125,7 +126,7 @@ export function toCsv(s: State, r: Report, nameOf: (userId: string) => string = 
     .filter((x) => x.at >= r.from)
     .forEach((x) =>
       rows.push([
-        x.no,
+        invoiceLabel(x.no),
         new Date(x.at).toLocaleString('en-GB'),
         nameOf(x.by),
         PAY_NAMES[x.pay],

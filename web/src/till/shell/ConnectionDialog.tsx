@@ -1,3 +1,4 @@
+import { invoiceLabel } from '../../domain/invoice.ts';
 import { useState } from 'react';
 import { useTill } from '../../app/useTill.ts';
 import type { ShopEvent } from '../../domain/events.ts';
@@ -14,7 +15,8 @@ const SAYS = {
   refused: 'صاحب المحل وقّف هالجهاز. البيع ماشي ومحفوظ هون، بس ما عم يوصل. حط رمز جديد ليرجع يوصل.',
 } as const;
 
-const named = (e: ShopEvent): string => (e.type === 'sold' ? `فاتورة ${e.no}: ${usd(e.total)}` : 'عملية');
+const named = (e: ShopEvent): string =>
+  e.type === 'sold' ? `فاتورة ${invoiceLabel(e.no)}: ${usd(e.total)}` : 'عملية';
 
 function Rejected() {
   const { rejected } = useTill();

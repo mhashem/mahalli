@@ -1,3 +1,4 @@
+import { invoiceLabel } from '../../domain/invoice.ts';
 import { useNow } from '../../app/useNow.ts';
 import { useTill } from '../../app/useTill.ts';
 import { lbp, usd } from '../../domain/money.ts';
@@ -39,7 +40,7 @@ export function InvoiceDetail({ sale }: { sale: Sale }) {
   const customer = state.customers.find((c) => c.id === sale.customerId);
   return (
     <>
-      <h2 className="side__title">{`فاتورة ${sale.no}`}</h2>
+      <h2 className="side__title">{`فاتورة ${invoiceLabel(sale.no)}`}</h2>
       <p className="invoice-meta">
         {metaOf(sale, nameOf(sale.by), now)}
         {customer && ` · ${customer.name}`}

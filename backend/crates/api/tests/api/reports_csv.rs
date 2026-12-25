@@ -23,8 +23,8 @@ async fn the_file_has_every_invoice_and_their_sum(db: PgPool) {
     let sales = [
         sold(&server, &sami, 1001, "usd", 123_456),
         sold(&server, "77aa77aa-0000-4000-8000-000000000001", 1002, "debt", 5),
-        sold(&server, &sami, 1003, "card", 700),
-        event(&server, json!({ "type": "refunded", "saleId": "s1003" })),
+        sold(&server, &sami, 2_001_003, "card", 700),
+        event(&server, json!({ "type": "refunded", "saleId": "s2001003" })),
     ];
     till.sync(&sales).await;
 
@@ -38,7 +38,7 @@ async fn the_file_has_every_invoice_and_their_sum(db: PgPool) {
         "attachment; filename=\"mahalli-2025-12-31-2026-01-01.csv\""
     );
     let expected = "\u{feff}الفرع,فاتورة,التاريخ,مين باع,كيف دفع,المجموع بالدولار,سعر الصرف,مرتجعة\r\n\
-         الفرع الأول,1003,2026-01-01 10:00,سامي,بطاقة,7.00,89500,إيه\r\n\
+         الفرع الأول,\u{2066}2-1003\u{2069},2026-01-01 10:00,سامي,بطاقة,7.00,89500,إيه\r\n\
          الفرع الأول,1002,2026-01-01 10:00,مش معروف,عالدفتر,0.05,89500,\r\n\
          الفرع الأول,1001,2026-01-01 10:00,سامي,كاش دولار,1234.56,89500,\r\n\
          مجموع المبيعات,,,,,1234.61,,\r\n";

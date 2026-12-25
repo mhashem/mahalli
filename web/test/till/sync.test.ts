@@ -106,7 +106,7 @@ describe('several tills', () => {
     await expect.poll(() => two.view.state.sales.length).toBe(20);
     await expect.poll(() => one.view.state).toEqual(two.view.state);
     const numbers = server.events().map((e) => (e.type === 'sold' ? e.no : 0));
-    expect(numbers).toEqual(Array.from({ length: 20 }, (_, i) => 1001 + i));
+    expect(numbers).toEqual(Array.from({ length: 20 }, (_, i) => 1_001_001 + i));
   });
 });
 
