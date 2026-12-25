@@ -85,11 +85,19 @@ impl Messenger for MetaMessenger {
         match sent {
             Ok(answer) if answer.status().is_success() => Ok(()),
             Ok(answer) => Err(refusal(answer).await),
-            Err(error) => Err(SendError::NotNow {
-                why: error.without_url().to_string(),
-                wait: None,
-            }),
+            Err(error) => Err(unanswered(error)),
         }
+    }
+}
+
+/// Without a connection it did not get there. After that nobody can say.
+fn unanswered(error: reqwest::Error) -> SendError {
+    let never_left = error.is_connect() || error.is_builder();
+    let why = error.without_url().to_string();
+    if never_left {
+        SendError::NotNow { why, wait: None }
+    } else {
+        SendError::Unclear { why }
     }
 }
 

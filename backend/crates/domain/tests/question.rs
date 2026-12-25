@@ -24,6 +24,7 @@ fn words_pick_a_report() {
                 "Today",
                 "sales today?",
                 "adde b3na lyom",
+                "واليوم؟",
             ][..],
             Today,
         ),
@@ -35,6 +36,9 @@ fn words_pick_a_report() {
                 "البارحة",
                 "YESTERDAY'S sales",
                 "mbere7",
+                "ومبارح؟",
+                "مبيعات لمبارح",
+                "م\u{61c}بارح",
             ],
             Yesterday,
         ),
@@ -71,6 +75,7 @@ fn anything_else_picks_none() {
         "قديش بعنا هالشهر",
         "أول مبارح",
         "اليوم أحسن من مبارح؟",
+        "قديش بعنا اليوم ومبارح",
         "👍",
     ] {
         assert_eq!(Question::read(text), None, "{text:?}");

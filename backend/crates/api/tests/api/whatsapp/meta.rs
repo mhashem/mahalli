@@ -51,6 +51,11 @@ impl FakeMeta {
         let address = listener.local_addr().unwrap();
         let app = axum::Router::new().fallback(answer).with_state(meta.clone());
         tokio::spawn(async move { axum::serve(listener, app).await });
+        (meta, Self::at(&address.to_string()))
+    }
+
+    /// What sends to a Meta at this address, whether one is there or not.
+    pub fn at(address: &str) -> Arc<MetaMessenger> {
         let settings = MetaSettings {
             url: format!("http://{address}"),
             version: "v24.0".into(),
@@ -60,7 +65,7 @@ impl FakeMeta {
             language: "ar".into(),
             timeout: TIMEOUT,
         };
-        (meta, Arc::new(MetaMessenger::new(settings).unwrap()))
+        Arc::new(MetaMessenger::new(settings).unwrap())
     }
 
     pub fn seen(&self) -> Vec<Seen> {

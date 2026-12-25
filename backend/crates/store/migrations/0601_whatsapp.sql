@@ -18,8 +18,13 @@ create table whatsapp_outbox (
   key text not null unique,
   phone text not null,
   message jsonb,
+  -- Whose numbers are in it and of which branches, or nobody's. It is not sent to someone who lost one of them since.
+  user_id uuid references users,
+  branches uuid[] not null default '{}',
   created_at timestamptz not null,
   tries integer not null default 0,
+  -- Tries that Meta may have taken without our hearing of it. After two there is no other: at most one repeat.
+  unclear smallint not null default 0,
   next_try_at timestamptz,
   sent_at timestamptz,
   -- Why the last try did not work.

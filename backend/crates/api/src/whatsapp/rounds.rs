@@ -5,7 +5,7 @@ use std::time::Instant;
 use mahalli_domain::phone::Phone;
 use mahalli_domain::question::Question;
 use mahalli_store::whatsapp::inbox::{self, Received};
-use mahalli_store::whatsapp::outbox::{self, NewMessage, Waiting};
+use mahalli_store::whatsapp::outbox::{self, Failed, NewMessage, Reader, Waiting};
 use mahalli_store::whatsapp::summaries::{self, Due};
 use mahalli_store::{Result, whatsapp as store};
 use mahalli_whatsapp::{Message, SendError};
@@ -58,22 +58,25 @@ impl WhatsApp {
 
     async fn answer_one(&self, question: &Received) -> Result<()> {
         let now = self.0.clock.now();
-        let (key, body) = match store::person(&self.0.db, &question.phone).await? {
+        let (key, reader, body) = match store::person(&self.0.db, &question.phone).await? {
             Some(actor) => {
+                let reader = Reader::of(&self.0.db, &actor).await?;
                 let body = match self.understand(&question.body).await {
                     Some(asked) => answer::answer(&self.0.db, &actor, asked, now).await?,
                     None => answer::MENU.into(),
                 };
-                (format!("answer:{}", question.id), body)
+                (format!("answer:{}", question.id), reader, body)
             }
             None => (
                 format!("stranger:{}:{}", question.phone, write_day(now.date())),
+                Reader::anyone(),
                 answer::STRANGER.into(),
             ),
         };
         let new = NewMessage {
             key,
             phone: question.phone.clone(),
+            reader,
             message: json!(Message::Text { body }),
         };
         inbox::answer(&self.0.db, &question.id, &new, now).await
@@ -107,25 +110,28 @@ impl WhatsApp {
 
     async fn send_one(&self, waiting: Waiting) -> Result<()> {
         let Waiting { id, tries, .. } = waiting;
-        let sent = match (
-            Phone::parse(&waiting.phone),
-            serde_json::from_value(waiting.message),
-        ) {
-            (Some(phone), Ok(message)) => self.0.messenger.send(&phone, &message).await,
-            _ => Err(SendError::Refused {
-                why: "cannot be read".into(),
-            }),
-        };
+        let sent = self.hand_over(waiting).await;
         let now = self.0.clock.now();
         let Err(error) = sent else {
             return outbox::sent(&self.0.db, id, now).await;
         };
-        let wait = match &error {
-            SendError::NotNow { wait, .. } => Some(wait_after(tries, *wait)),
-            SendError::Refused { .. } => None,
+        let how = match &error {
+            SendError::NotNow { wait, .. } => Failed::NotTaken(Some(wait_after(tries, *wait))),
+            SendError::Unclear { .. } => Failed::Unclear(wait_after(tries, None)),
+            SendError::Refused { .. } => Failed::NotTaken(None),
         };
         tracing::warn!(id, tries, %error, "a whatsapp message did not go");
-        outbox::failed(&self.0.db, id, &error.to_string(), wait, now).await
+        outbox::failed(&self.0.db, id, &error.to_string(), how, now).await
+    }
+
+    async fn hand_over(&self, waiting: Waiting) -> std::result::Result<(), SendError> {
+        let refused = |why: &str| SendError::Refused { why: why.into() };
+        if !waiting.is_theirs {
+            return Err(refused("it is not for them any more"));
+        }
+        let phone = Phone::parse(&waiting.phone).ok_or_else(|| refused("cannot be read"))?;
+        let message = serde_json::from_value(waiting.message).map_err(|_| refused("cannot be read"))?;
+        self.0.messenger.send(&phone, &message).await
     }
 
     async fn queue_all(&self) -> Result<()> {
@@ -137,10 +143,12 @@ impl WhatsApp {
     }
 
     async fn queue_one(&self, due: &Due) -> Result<()> {
+        let reader = Reader::of(&self.0.db, &due.actor).await?;
         let params = answer::summary(&self.0.db, due).await?;
         let new = NewMessage {
             key: format!("summary:{}:{}", due.actor.user_id, write_day(due.day)),
             phone: due.phone.clone(),
+            reader,
             message: json!(Message::Summary { params }),
         };
         summaries::queue(&self.0.db, due, &new, self.0.clock.now()).await

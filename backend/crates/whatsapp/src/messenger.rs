@@ -15,6 +15,9 @@ pub trait Messenger: Send + Sync {
 pub enum SendError {
     #[error("not now: {why}")]
     NotNow { why: String, wait: Option<Duration> },
+    /// It may have been taken: whoever sends it again may send it twice.
+    #[error("unclear: {why}")]
+    Unclear { why: String },
     #[error("refused: {why}")]
     Refused { why: String },
 }

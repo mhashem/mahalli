@@ -144,3 +144,45 @@ async fn it_stops_when_they_say_so_or_are_turned_off(db: PgPool) {
         .await
         .refused(400, "bad_request");
 }
+
+/// In Lebanon midnight is left out in the spring, and the hour before it comes twice in the autumn.
+#[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
+async fn a_night_that_changes_the_clock_has_one_summary(db: PgPool) {
+    let world = World::new(db);
+    let at_midnight = world.server.owner("03 000 001").await;
+    world.server.owner("03 000 002").await;
+    choose(&at_midnight, json!(0)).await;
+    let round = async || {
+        let sent = world.round().await.into_iter();
+        sent.map(|(phone, params)| (phone, params[1].clone()))
+            .collect::<Vec<_>>()
+    };
+    let of = |phone: &str, day: &str| vec![(phone.to_owned(), day.to_owned())];
+    let (midnight, eleven) = ("+9613000001", "+9613000002");
+    assert_eq!(round().await, of(midnight, "2025-12-31"));
+
+    world
+        .server
+        .pass(86 * 24 * HOUR + 14 * HOUR - Duration::from_secs(1));
+    assert_eq!(round().await, of(midnight, "2026-03-27"));
+    // From 23:59:59 on the 28th to 01:00:00 on the 29th.
+    world.server.pass(Duration::from_secs(1));
+    assert_eq!(round().await, of(midnight, "2026-03-28"));
+    world.server.pass(22 * HOUR);
+    assert_eq!(round().await, []);
+
+    // 22:00 on the 24th of October.
+    world.server.pass(209 * 24 * HOUR - HOUR);
+    assert_eq!(round().await, of(midnight, "2026-10-23"));
+    let hour =
+        "insert into whatsapp_summaries (user_id, hour) select id, 23 from users where phone = '+9613000002'";
+    world.server.run(hour).await;
+    assert_eq!(round().await, []);
+    world.server.pass(HOUR);
+    assert_eq!(round().await, of(eleven, "2026-10-24"));
+    // 23:00 again.
+    world.server.pass(HOUR);
+    assert_eq!(round().await, []);
+    world.server.pass(HOUR);
+    assert_eq!(round().await, of(midnight, "2026-10-24"));
+}

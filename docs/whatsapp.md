@@ -53,7 +53,7 @@ It is asked only when a digit or our own words do not do. It gets the text that 
 - The logs say `a whatsapp message did not go` with the status and the code of Meta, never a phone or a text. `select tries, error, next_try_at from whatsapp_outbox where error is not null` shows the same.
 - Status 401 from Meta: the token is wrong or ended. Set a new one; what waited goes within an hour, if it is not a day old.
 - Calls of Meta that we answer with 401: `WHATSAPP_APP_SECRET` is not the one of this app.
-- **Sent twice.** A message is sent until Meta says that it took it, and then no more. But when Meta took one and its answer never reached us, because it needed more than 10 seconds or the server died at that moment, the message goes again. We know of nothing at Meta that would prevent it.
+- **Sent twice.** A message is sent until Meta says that it took it, and then no more. But when Meta took one and its answer never reached us, because it needed more than 10 seconds or the server died at that moment, the message goes one more time. If that ends the same way it is given up, so nobody gets it more than twice, and someone may get nothing on a day when Meta is reached and does not answer. We know of nothing at Meta that would prevent the repeat.
 - Meta can take a message and fail to deliver it. It tells the webhook later; we do not read that yet.
 
 ## To check with real keys

@@ -27,6 +27,7 @@ const TODAY: &[&str] = &[
 const YESTERDAY: &[&str] = &[
     "مبارح",
     "امبارح",
+    "لمبارح",
     "البارح",
     "البارحه",
     "امس",
@@ -73,7 +74,11 @@ impl Question {
         {
             return Some(question);
         }
-        let has = |list: &[&str]| words.iter().any(|word| list.contains(word));
+        // "And" is written into the word: ومبارح.
+        let is_in = |word: &str, list: &[&str]| {
+            list.contains(&word) || word.strip_prefix('و').is_some_and(|word| list.contains(&word))
+        };
+        let has = |list: &[&str]| words.iter().any(|word| is_in(word, list));
         // Only as a question: alone it also means "enough".
         let ran_out = has(&["شو"]) && has(&["خلص", "خلصت", "خلصوا"]);
         if ran_out || has(LOW_STOCK) {
@@ -122,7 +127,7 @@ fn words(text: &str) -> String {
 
 /// The vowels and the long line of Arabic, the invisible marks of direction, and what makes a digit a picture.
 const fn is_mark(c: char) -> bool {
-    matches!(c, '\u{0640}' | '\u{064b}'..='\u{065f}' | '\u{0670}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}'
+    matches!(c, '\u{0640}' | '\u{061c}' | '\u{064b}'..='\u{065f}' | '\u{0670}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}'
         | '\u{2066}'..='\u{2069}' | '\u{fe0f}' | '\u{20e3}')
 }
 

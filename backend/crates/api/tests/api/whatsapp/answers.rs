@@ -5,7 +5,7 @@ use mahalli_domain::money::usd_text;
 use serde_json::json;
 use sqlx::PgPool;
 
-use super::world::{Says, World, sell};
+use super::world::{Says, World, sell, text_of};
 use crate::support::{PASSWORD, branch, cashier, manager};
 
 const DAY: Duration = Duration::from_secs(24 * 3600);
@@ -183,4 +183,72 @@ async fn a_long_answer_still_fits_in_a_message(db: PgPool) {
     }
     let signed_in = world.server.sign_in("03 000 001", &PASSWORD).await;
     assert_eq!(signed_in.get("/reports/summary").await.body["sales"], 4_000);
+}
+
+#[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
+async fn a_manager_of_several_branches_gets_those_they_have_now(db: PgPool) {
+    let world = World::new(db);
+    let owner = world.server.owner("03 000 001").await;
+    let first = owner.first_branch().await;
+    let second = owner.create("/branches", branch("فرع تاني")).await;
+    let third = owner.create("/branches", branch("فرع تالت")).await;
+    for (id, total) in [(&first, 1_100), (&second, 2_200), (&third, 70_000)] {
+        sell(&world.server, &owner, id, total, 4).await;
+    }
+    let user = owner
+        .create("/users", manager("03 000 002", &[&first, &second]))
+        .await;
+    let both = world.ask(MANAGER, "1").await;
+    for sales in [1_100, 2_200, 3_300] {
+        assert!(both.contains(&usd_text(sales)), "{both}");
+    }
+    assert!(
+        !both.contains("تالت") && !both.contains(&usd_text(73_300)),
+        "{both}"
+    );
+
+    // Lost between the question and the answer, and then between the answer and its sending.
+    world.receive("lost.1", MANAGER, "1").await;
+    let path = format!("/users/{user}");
+    let give = async |branches: &[&String]| {
+        let reply = owner.patch(&path, json!({ "branchIds": branches })).await;
+        assert_eq!(reply.status, 200, "{}", reply.body);
+    };
+    give(&[&first]).await;
+    world.work().await;
+    let left = text_of(&world.sent.take()[0].1);
+    assert!(
+        left.contains(&usd_text(1_100)) && !left.contains(&usd_text(2_200)),
+        "{left}"
+    );
+
+    world.receive("lost.2", MANAGER, "1").await;
+    world.whatsapp.answer_questions().await;
+    give(&[&second]).await;
+    world.whatsapp.send_messages().await;
+    assert_eq!(world.sent.take(), []);
+}
+
+#[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
+async fn an_answer_that_waited_is_not_sent_to_someone_stopped_since(db: PgPool) {
+    let world = World::new(db);
+    let owner = world.server.owner("03 000 001").await;
+    let first = owner.first_branch().await;
+    owner.create("/users", manager("03 000 002", &[&first])).await;
+    let changes = [
+        "update users set active = false where role = 'manager'",
+        "update users set active = true, phone = '+9613000009' where role = 'manager'",
+        "update users set phone = '+9613000002' where role = 'manager'; update accounts set active = false",
+    ];
+    for (n, change) in changes.into_iter().enumerate() {
+        world.receive(&format!("late.{n}"), MANAGER, "1").await;
+        world.whatsapp.answer_questions().await;
+        world.server.run(change).await;
+        world.whatsapp.send_messages().await;
+        assert_eq!(world.sent.take(), [], "{change}");
+        world
+            .server
+            .run("update users set active = true, phone = '+9613000002' where role = 'manager'")
+            .await;
+    }
 }

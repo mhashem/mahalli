@@ -148,3 +148,48 @@ async fn two_servers_send_a_message_once(db: PgPool) {
     tokio::join!(a.send_messages(), b.send_messages());
     assert_eq!(meta.seen().len(), 10);
 }
+
+/// Each try may have been taken, so a day of these must not become a day of repeats.
+#[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
+async fn a_meta_that_never_answers_gets_it_twice_at_most(db: PgPool) {
+    let (world, meta) = asked(db, &[Answer::Silence; 10]).await;
+    for _ in 0..5 {
+        world.whatsapp.send_messages().await;
+        world.server.pass(HOUR);
+    }
+    assert_eq!(meta.seen().len(), 2);
+    let kept = "select count(*) from whatsapp_outbox where message is not null";
+    assert_eq!(world.server.count(kept).await, 0);
+}
+
+/// The server dies each time between sending and writing down that it was sent.
+#[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
+async fn servers_that_die_after_sending_repeat_it_once(db: PgPool) {
+    use mahalli_store::whatsapp::outbox;
+    let (world, _) = asked(db.clone(), &[]).await;
+    let mut taken = 0;
+    for _ in 0..5 {
+        let now = time::OffsetDateTime::from_unix_timestamp(world.server.now_ms() / 1000).unwrap();
+        taken += i32::from(outbox::take(&db, now).await.unwrap().is_some());
+        world.server.pass(61 * SECOND);
+    }
+    assert_eq!(taken, 2);
+}
+
+/// Nothing left this machine, so there is nothing to repeat and it goes on trying.
+#[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
+async fn a_meta_that_nobody_reaches_is_tried_until_it_is_back(db: PgPool) {
+    let nobody = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = nobody.local_addr().unwrap();
+    drop(nobody);
+    let messenger = FakeMeta::at(&address.to_string());
+    let world = World::sending_with(db, messenger, None);
+    world.receive("wamid.1", OWNER, "1").await;
+    world.whatsapp.answer_questions().await;
+    for _ in 0..10 {
+        world.whatsapp.send_messages().await;
+        world.server.pass(HOUR);
+    }
+    let waiting = "select tries::int8 from whatsapp_outbox where next_try_at is not null";
+    assert_eq!(world.server.count(waiting).await, 10);
+}
