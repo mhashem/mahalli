@@ -1,4 +1,4 @@
-use mahalli_domain::phone::Phone;
+use mahalli_domain::phone::{self, Phone};
 
 fn parsed(typed: &str) -> Option<String> {
     Phone::parse(typed).map(|p| p.as_str().to_owned())
@@ -54,5 +54,16 @@ fn what_is_not_a_phone_is_refused() {
         "+1234567890123456",
     ] {
         assert_eq!(parsed(typed), None, "{typed}");
+    }
+}
+
+#[test]
+fn a_part_of_a_phone_is_found_in_the_stored_one() {
+    for typed in ["03 123", "3 123456", "+961 3 123", "00961 3 1", "٠٣ ١٢٣", "456"] {
+        let part = phone::part(typed).unwrap();
+        assert!("+9613123456".contains(&part), "{typed}: {part}");
+    }
+    for typed in ["", "0", "دكان 3", "3a"] {
+        assert_eq!(phone::part(typed), None, "{typed}");
     }
 }
