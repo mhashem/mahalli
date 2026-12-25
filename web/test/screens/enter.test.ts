@@ -44,8 +44,13 @@ describe('wrong PINs', () => {
     wrongPin(1000);
     expect(waitLeft(1000)).toBe(0);
   });
+  it('are not forgiven by another wrong one, typed in a second tab during the wait', () => {
+    for (let i = 0; i < 6; i++) wrongPin(1000);
+    expect(waitLeft(1000)).toBe(30_000);
+  });
   it('never wait longer when the clock was put back', () => {
     for (let i = 0; i < 5; i++) wrongPin(9_000_000);
     expect(waitLeft(0)).toBe(30_000);
+    expect(waitLeft(30_000)).toBe(0);
   });
 });

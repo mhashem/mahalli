@@ -6,7 +6,7 @@ use mahalli_api::{Auth, routes};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use crate::support::{PASSWORD, Server, branch, cashier};
+use crate::support::{ADMIN_PHONE, PASSWORD, Server, branch, cashier};
 
 /// Things of another account.
 struct Theirs {
@@ -20,7 +20,26 @@ struct Aimed {
     call: fn(&Theirs) -> (String, Value),
 }
 
-const OPEN: &[(&str, &str)] = &[("POST", "/signup"), ("POST", "/login")];
+const OPEN: &[(&str, &str)] = &[("POST", "/signup"), ("POST", "/login"), ("POST", "/admin/login")];
+
+/// Routes of the platform admin, who belongs to no account and may see each of them.
+const ADMIN: &[(&str, &str)] = &[
+    ("POST", "/admin/logout"),
+    ("GET", "/admin/me"),
+    ("GET", "/admin/overview"),
+    ("GET", "/admin/accounts"),
+    ("GET", "/admin/accounts/{id}"),
+    ("PATCH", "/admin/accounts/{id}"),
+    ("PATCH", "/admin/accounts/{id}/subscription"),
+    ("GET", "/admin/accounts/{id}/payments"),
+    ("POST", "/admin/accounts/{id}/payments"),
+    ("GET", "/admin/plans"),
+    ("POST", "/admin/plans"),
+    ("PATCH", "/admin/plans/{id}"),
+    ("GET", "/admin/offer"),
+    ("PATCH", "/admin/offer"),
+    ("GET", "/admin/audit"),
+];
 
 /// Routes that take no id at all: they can only ever speak about the caller.
 const NO_IDS: &[(&str, &str)] = &[
@@ -30,6 +49,9 @@ const NO_IDS: &[(&str, &str)] = &[
     ("GET", "/branches"),
     ("GET", "/users"),
     ("GET", "/device"),
+    ("GET", "/reports/attention"),
+    // the branch comes from the till's token
+    ("POST", "/sync"),
 ];
 
 const AIMED: &[Aimed] = &[
@@ -65,12 +87,24 @@ const AIMED: &[Aimed] = &[
         route: ("DELETE", "/devices/{id}"),
         call: |t| (format!("/devices/{}", t.device), Value::Null),
     },
+    Aimed {
+        route: ("GET", "/reports/summary"),
+        call: |t| (format!("/reports/summary?branch={}", t.branch), Value::Null),
+    },
+    Aimed {
+        route: ("GET", "/reports/invoices"),
+        call: |t| (format!("/reports/invoices?branch={}", t.branch), Value::Null),
+    },
+    Aimed {
+        route: ("GET", "/reports/invoices.csv"),
+        call: |t| (format!("/reports/invoices.csv?branch={}", t.branch), Value::Null),
+    },
 ];
 
 #[test]
 fn every_route_is_in_a_table() {
     let aimed: Vec<_> = AIMED.iter().map(|a| a.route).collect();
-    let tables: BTreeSet<_> = [OPEN, NO_IDS, &aimed].concat().into_iter().collect();
+    let tables: BTreeSet<_> = [OPEN, ADMIN, NO_IDS, &aimed].concat().into_iter().collect();
     let routes = routes();
     let real: BTreeSet<_> = routes
         .list()
@@ -79,13 +113,15 @@ fn every_route_is_in_a_table() {
         .collect();
     assert_eq!(real, tables);
 
-    let open = routes.list().iter().filter(|r| r.auth == Auth::Open);
-    let open: BTreeSet<_> = open.map(|r| (r.method.as_str(), r.path)).collect();
-    assert_eq!(
-        open,
-        OPEN.iter().copied().collect(),
-        "a route without sign-in is a decision, written here"
-    );
+    for (auth, table) in [(Auth::Open, OPEN), (Auth::Admin, ADMIN)] {
+        let labelled = routes.list().iter().filter(|r| r.auth == auth);
+        let labelled: BTreeSet<_> = labelled.map(|r| (r.method.as_str(), r.path)).collect();
+        assert_eq!(
+            labelled,
+            table.iter().copied().collect(),
+            "who may call a route is a decision, written here"
+        );
+    }
     assert!(
         NO_IDS.iter().all(|(_, path)| !path.contains('{')),
         "a path with an id belongs in AIMED"
@@ -166,27 +202,35 @@ async fn an_id_of_another_account_is_not_found(db: PgPool) {
     reply.refused(404, "not_found");
 }
 
+/// Signed in as an owner and as an admin, every route opens for one of the two at most.
 #[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
 async fn a_route_is_guarded_the_way_its_label_says(db: PgPool) {
     let server = Server::new(db);
-    let mut owner = server.owner("03 000 001").await;
+    server.owner("03 000 001").await;
+    let admin = server.admin().await;
+    admin.post("/admin/logout", json!({})).await;
     for route in routes().list().iter().filter(|r| r.auth != Auth::Open) {
         let path = route.path.replace("{id}", "00000000-0000-4000-8000-000000000000");
         let method = route.method.as_str();
-        let reply = owner.call(method, &path, &json!({})).await;
-        assert_eq!(
-            reply.status == 401,
-            route.auth == Auth::Device,
-            "{method} {path} and a session cookie"
-        );
-        if route.auth == Auth::User && method != "GET" {
-            let unmarked = owner.clone().without_header("x-mahalli");
-            unmarked
-                .call(method, &path, &json!({}))
-                .await
-                .refused(403, "forbidden");
+        // Signing out is one of the routes, so each turn signs in again.
+        let owner = server.sign_in("03 000 001", &PASSWORD).await;
+        let admin = server.guest().admin_login(ADMIN_PHONE, &PASSWORD).await;
+        let admin = server.guest().with_cookie(&admin);
+        for (caller, may_call) in [(&owner, Auth::User), (&admin, Auth::Admin)] {
+            if route.auth == may_call && method != "GET" {
+                let unmarked = caller.clone().without_header("x-mahalli");
+                unmarked
+                    .call(method, &path, &json!({}))
+                    .await
+                    .refused(403, "forbidden");
+            }
+            let reply = caller.call(method, &path, &json!({})).await;
+            assert_eq!(
+                reply.status == 401,
+                route.auth != may_call,
+                "{method} {path} for {may_call:?}: {}",
+                reply.body
+            );
         }
-        // Signing out is one of the routes.
-        owner = server.sign_in("03 000 001", &PASSWORD).await;
     }
 }

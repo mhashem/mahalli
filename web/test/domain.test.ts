@@ -76,6 +76,8 @@ describe('money (POS-04, BR-08)', () => {
     expect(parseNumber('3,000,000')).toBe(3000000);
     expect(parseCents('')).toBeNull();
     expect(parseCents('-4')).toBeNull();
+    expect(parseCents('1,500')).toBe(150_000);
+    for (const unclear of ['1.500', '16.505', '١٫٥٠٠']) expect(parseCents(unclear)).toBeNull();
   });
 });
 

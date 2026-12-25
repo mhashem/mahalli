@@ -23,14 +23,19 @@ export class Burst {
   private text = '';
   private from = 0;
   private last = 0;
+  /** True when the last key was the first of what may be a code. */
+  begun = false;
   /** The code that this key ends, or null. */
   key(e: Pick<KeyboardEvent, 'key' | 'code' | 'shiftKey' | 'timeStamp'>): string | null {
     if (e.key === 'Shift') return null;
     if (e.timeStamp - this.last > STUMBLE) this.text = '';
     if (this.text === '') this.from = e.timeStamp;
     this.last = e.timeStamp;
+    this.begun = false;
     if (e.key !== 'Enter' && e.key !== 'Tab') {
-      this.text += typedBy(e);
+      const typed = typedBy(e);
+      this.begun = this.text === '' && typed !== '';
+      this.text += typed;
       return null;
     }
     const { text } = this;
@@ -57,6 +62,31 @@ export function useScanner(onCode: (code: string) => void): void {
       e.preventDefault();
       e.stopPropagation();
       heard(code);
+    };
+    addEventListener('keydown', listen, true);
+    return () => removeEventListener('keydown', listen, true);
+  }, []);
+}
+
+export const SCANNED = 'هيدا barcode. خلّص هون أول، وبعدين مرّر الغرض.';
+
+/**
+ * For a sheet where people type. A scanner there would write its code as a price, a name or what the customer gave.
+ * `remember` is called before the first key, and what it returns puts the sheet back as it was and says `SCANNED`.
+ */
+export function useNoScan(remember: () => () => void): void {
+  const now = useEffectEvent(remember);
+  useEffect(() => {
+    const burst = new Burst();
+    let putBack = () => {};
+    const listen = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const code = burst.key(e);
+      if (burst.begun) putBack = now();
+      if (code === null) return;
+      e.preventDefault();
+      e.stopPropagation();
+      putBack();
     };
     addEventListener('keydown', listen, true);
     return () => removeEventListener('keydown', listen, true);

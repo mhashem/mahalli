@@ -2,7 +2,7 @@
 use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 
 use axum::Json;
-use axum::extract::{ConnectInfo, FromRequest, FromRequestParts, Path, Request};
+use axum::extract::{ConnectInfo, FromRequest, FromRequestParts, Path, Query, Request};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
 use serde::de::DeserializeOwned;
@@ -23,6 +23,20 @@ impl<T: DeserializeOwned> FromRequest<AppState> for Input<T> {
             Err(e) if e.status() == StatusCode::PAYLOAD_TOO_LARGE => Err(ApiError::TooLarge),
             Err(_) => Err(ApiError::BadRequest("في شي ناقص أو مكتوب غلط")),
         }
+    }
+}
+
+/// What follows the `?`.
+pub struct Params<T>(pub T);
+
+impl<T: DeserializeOwned> FromRequestParts<AppState> for Params<T> {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, app: &AppState) -> Result<Self> {
+        let Query(params) = Query::from_request_parts(parts, app)
+            .await
+            .map_err(|_| ApiError::BadRequest("في شي بالعنوان مكتوب غلط"))?;
+        Ok(Self(params))
     }
 }
 

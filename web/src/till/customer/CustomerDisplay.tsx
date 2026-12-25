@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { fillScreen } from '../../app/install.ts';
 import { cash, lbp, usd } from '../../domain/money.ts';
 import { Logo, Money } from '../../ui/index.ts';
@@ -51,7 +51,7 @@ export function CustomerDisplay() {
       </section>
       <section className="customer__total" aria-label="المجموع">
         <p>المجموع</p>
-        <p className="customer__usd">
+        <p className="customer__usd" style={{ '--chars': usd(show.total).length - 2 } as CSSProperties}>
           <Money>{usd(show.total)}</Money>
         </p>
         <p className="customer__lira">

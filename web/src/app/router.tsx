@@ -1,4 +1,4 @@
-import { Suspense, useSyncExternalStore, type ComponentType } from 'react';
+import { Suspense, useMemo, useSyncExternalStore, type ComponentType } from 'react';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
 import { Splash } from './Splash.tsx';
 
@@ -9,7 +9,22 @@ const listen = (changed: () => void) => {
 /** The path in the address bar, kept up to date. */
 export const usePath = (): string => useSyncExternalStore(listen, () => location.pathname);
 
-/** Goes to another path without loading the page. `replace` leaves no way back, as after a sign in. */
+export interface Place {
+  /** `/admin/accounts/7` inside `/admin` is `['accounts', '7']`; the door itself is `[]` */
+  parts: string[];
+  query: URLSearchParams;
+}
+/** Where we are inside a door. A search or a filter belongs in the query, so that going back finds it again. */
+export function usePlace(door: string): Place {
+  const path = usePath();
+  const search = useSyncExternalStore(listen, () => location.search);
+  return useMemo(() => {
+    const parts = path.slice(door.length).split('/').filter(Boolean);
+    return { parts, query: new URLSearchParams(search) };
+  }, [door, path, search]);
+}
+
+/** Goes to another path, with its query if it has one, without loading the page. `replace` leaves no way back, as after a sign in. */
 export function go(path: string, { replace = false } = {}): void {
   if (replace) history.replaceState(null, '', path);
   else history.pushState(null, '', path);

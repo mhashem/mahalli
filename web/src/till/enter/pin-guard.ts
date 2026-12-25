@@ -18,10 +18,15 @@ function read(): Tries {
 }
 const write = (t: Tries) => localStorage.setItem(KEY, JSON.stringify(t));
 
-/** Milliseconds until the next try. Never more than one wait, whatever happened to the device's clock. */
-export const waitLeft = (now = Date.now()): number => Math.min(WAIT, Math.max(0, read().until - now));
+/** Milliseconds until the next try. Never more than one wait: a clock that was put back starts it again from now. */
+export function waitLeft(now = Date.now()): number {
+  const left = read().until - now;
+  if (left > WAIT) write({ wrong: 0, until: now + WAIT });
+  return Math.min(WAIT, Math.max(0, left));
+}
 
 export function wrongPin(now = Date.now()): void {
+  if (waitLeft(now) > 0) return; // a try from another tab does not end the wait
   const wrong = read().wrong + 1;
   write(wrong >= TRIES ? { wrong: 0, until: now + WAIT } : { wrong, until: 0 });
 }

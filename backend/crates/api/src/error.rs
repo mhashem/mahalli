@@ -14,8 +14,12 @@ pub enum ApiError {
     Forbidden(&'static str),
     NotFound,
     Conflict(&'static str),
+    /// A till's copy of the events is of another list than ours: it pulls all of it again.
+    LogChanged,
     TooLarge,
-    TooMany { wait: Duration },
+    TooMany {
+        wait: Duration,
+    },
     Internal,
 }
 
@@ -23,6 +27,7 @@ pub type Result<T> = std::result::Result<T, ApiError>;
 
 impl ApiError {
     pub const SIGN_IN: Self = Self::Unauthorized("فوت من جديد برقمك وكلمة السر");
+    pub const WRONG_LOGIN: Self = Self::Unauthorized("رقم التلفون أو كلمة السر غلط");
     pub const NOT_YOURS: Self = Self::Forbidden("هيدي بدّها صاحب المحل");
 
     fn parts(&self) -> (StatusCode, &'static str, &'static str) {
@@ -32,6 +37,7 @@ impl ApiError {
             Self::Forbidden(message) => (StatusCode::FORBIDDEN, "forbidden", message),
             Self::NotFound => (StatusCode::NOT_FOUND, "not_found", "ما لقيناها"),
             Self::Conflict(message) => (StatusCode::CONFLICT, "conflict", message),
+            Self::LogChanged => (StatusCode::CONFLICT, "log_changed", "عم نرجّع نجيب كل شي من الأول"),
             Self::TooLarge => (StatusCode::PAYLOAD_TOO_LARGE, "too_large", "كتير كبير، ابعت أقل"),
             Self::TooMany { .. } => (
                 StatusCode::TOO_MANY_REQUESTS,
@@ -46,6 +52,16 @@ impl ApiError {
         }
     }
 }
+
+/// For the command line, where there is nobody to send a response to.
+impl std::fmt::Display for ApiError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let (_, code, message) = self.parts();
+        write!(f, "{code}: {message}")
+    }
+}
+
+impl std::error::Error for ApiError {}
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
@@ -72,7 +88,14 @@ impl From<StoreError> for ApiError {
             StoreError::IncompleteUser => {
                 Self::BadRequest("الكاشير بدّو رمز من 4 أرقام، وغيرو بدّو رقم تلفون وكلمة سر")
             }
+            StoreError::PlanRetired => Self::Conflict("هالاشتراك وقف، نقّي غيرو"),
+            StoreError::EndlessDiscount => Self::BadRequest("اكتب لأيمتى الحسم"),
+            StoreError::OfferTaken => Self::Conflict("في محلات أكتر من هيك أخدت العرض، اكتب رقم أكبر"),
             StoreError::PasswordChanged => Self::SIGN_IN,
+            StoreError::LogChanged => Self::LogChanged,
+            StoreError::Busy => Self::TooMany {
+                wait: Duration::from_secs(2),
+            },
             StoreError::TooMany { wait } => Self::TooMany { wait },
             StoreError::Database(error) => {
                 tracing::error!(%error, "database");

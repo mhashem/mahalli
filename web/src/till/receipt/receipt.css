@@ -18,6 +18,7 @@
     gap: 14px;
     width: 380px;
     max-width: 100%;
+    zoom: 0.79;
     margin: 0 auto;
     padding: 34px 28px;
     background: white;
@@ -37,6 +38,11 @@
   }
   .receipt__row b {
     font-weight: 600;
+    text-align: end;
+  }
+  /* a long name goes on to a second line, where an edge of the paper would cut it */
+  .receipt__row .mh-money {
+    white-space: normal;
   }
   .receipt__cut {
     border-top: 2px dashed black;

@@ -45,6 +45,18 @@ describe('the invoice', () => {
       done: null,
     });
   });
+  it('loses an item that another till took out of the shop, and says so', () => {
+    const less: State = { ...shop, items: shop.items.filter((i) => i.id !== 'milk') };
+    const { flow: after, message } = flow.stillSold(less, paying);
+    expect(after).toMatchObject({ step: 'cart', cart: { qty: { bread: 2, labneh: 1 } } });
+    expect(message).toContain('انشال');
+    expect(flow.stillSold(shop, paying)).toEqual({ flow: paying });
+  });
+  it('is finished when its sale is in the books already', () => {
+    const sold = { ...soldFrom(paying), refunded: false };
+    expect(flow.settled({ ...shop, sales: [sold] }, paying)).toMatchObject({ step: 'done', done: sold });
+    expect(flow.settled(shop, paying)).toBe(paying);
+  });
   it('goes back to the invoice, without the money, when an item is added while paying', () => {
     const given = flow.giveMore(shop, paying, { u: 1000 }).flow;
     expect(flow.add(shop, given, 'cola').flow).toMatchObject({ step: 'cart', paid: { u: 0, l: 0 } });

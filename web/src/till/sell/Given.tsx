@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { lbp, parseCents, parseNumber, usd } from '../../domain/money.ts';
 import { Button, Chips, Money, NumberPad, Sheet } from '../../ui/index.ts';
+import { SCANNED, useNoScan } from '../scan/useScanner.ts';
 import type { Sale } from './useSale.ts';
 
 type Coin = 'usd' | 'lbp';
@@ -18,6 +19,11 @@ export function Given({ sale, onClose }: { sale: Sale; onClose: () => void }) {
     lbp: paid.l ? String(paid.l) : '',
   });
   const [problem, setProblem] = useState<string>();
+  useNoScan(() => () => {
+    sale.give(paid);
+    setText(text);
+    setProblem(SCANNED);
+  });
   const type = (value: string) => {
     const next = { ...text, [coin]: value };
     const wrong = sale.give({ u: parseCents(next.usd || '0') ?? 0, l: parseNumber(next.lbp || '0') ?? 0 });
