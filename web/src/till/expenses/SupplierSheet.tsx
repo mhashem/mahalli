@@ -5,6 +5,7 @@ import { usd } from '../../domain/money.ts';
 import { Button, Field, Money, Sheet } from '../../ui/index.ts';
 import { typedCents } from '../kit/typed.ts';
 import { useWrite } from '../kit/useWrite.ts';
+import { SCANNED, useNoScan } from '../scan/useScanner.ts';
 import { plain } from '../sell/find.ts';
 
 type What = 'supplierBilled' | 'supplierPaid';
@@ -20,6 +21,11 @@ function useSupplier(known: string | undefined, onClose: () => void) {
   const [name, setName] = useState(known ?? '');
   const [amount, setAmount] = useState('');
   const [problems, setProblems] = useState<Problems>({});
+  useNoScan(() => () => {
+    setName(name);
+    setAmount(amount);
+    setProblems({ amount: SCANNED });
+  });
   const typed = typedCents(amount);
   // the same supplier written a bit differently is not another one
   const old = suppliers.find((s) => plain(s.name) === plain(name));
@@ -30,17 +36,21 @@ function useSupplier(known: string | undefined, onClose: () => void) {
       ? { amount: 'أكتر من اللي إلو' }
       : {}),
   });
-  const save = (type: What) => {
-    const found = check(type);
+  const type = (put: (text: string) => void) => (text: string) => {
+    setProblems({});
+    put(text);
+  };
+  const save = (what: What) => {
+    const found = check(what);
     setProblems(found);
     if (found.name || found.amount || !typed.value) return;
     onClose();
-    const said = type === 'supplierBilled' ? 'تسجّلت الفاتورة' : 'تسجّلت الدفعة';
-    void write({ type, name: old?.name ?? name.trim(), amount: typed.value }, said);
+    const said = what === 'supplierBilled' ? 'تسجّلت الفاتورة' : 'تسجّلت الدفعة';
+    void write({ type: what, name: old?.name ?? name.trim(), amount: typed.value }, said);
   };
   return {
-    name: { value: name, onChange: setName, error: problems.name },
-    amount: { value: amount, onChange: setAmount, error: typed.problem ?? problems.amount },
+    name: { value: name, onChange: type(setName), error: problems.name },
+    amount: { value: amount, onChange: type(setAmount), error: problems.amount ?? typed.problem },
     owed: old?.owed ?? 0,
     save,
   };

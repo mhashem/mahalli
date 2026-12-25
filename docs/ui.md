@@ -18,6 +18,7 @@ import { Button, CartLine, Money } from '../ui/index.ts';
 - On a dark ground of your own set `--focus: var(--sun)`, so the focus ring shows.
 - Under 820 px a screen is one column. Use `@media (max-width: 819.98px)`.
 - Something a cashier taps fast is a `Tap` (`src/ui/Tap.tsx`), not a `<button>`: a browser drops the `click` of two thumbs that overlap. Tiles, pads, keys and `+`/`−` are.
+- Back closes what is on top. `Sheet` and `Dialog` do it by themselves; anything else that opens over something calls `useBack(open, close)` (`ui/useBack.ts`). Each open thing has one entry in the browser's history, which goes when it is closed in another way, and Forward opens nothing again.
 - Say what happened with a toast and offer to take it back. Never ask «متأكد؟».
 
 ## Selling

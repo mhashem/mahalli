@@ -55,7 +55,7 @@ export function Shell({ user, enrolling, screens = SCREENS }: ShellProps) {
       <Nav
         items={shown.map(({ id: to, name, icon }) => ({ id: to, label: name, icon }))}
         current={id}
-        onGo={(to) => go(pathOf(to))}
+        onGo={(to) => go(pathOf(to), { replace: true })}
         phone={stay}
       />
       <div className="shell">

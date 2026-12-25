@@ -118,10 +118,9 @@ test('a cashier does not reach a hidden screen by its address, by going back or 
     await expect(page.getByText(/الربح|الكلفة|قديش الدولار|الموردين/)).toBeHidden();
   };
   await onlySells(); // the address is still that of the stock
-  for (let i = 0; i < 4; i++) {
-    await page.goBack();
-    await onlySells();
-  }
+  await page.goBack(); // to the selling screen, not to the ones the owner saw
+  await onlySells();
+  expect(page.url()).toBe(site.url);
   await expect(page.getByRole('navigation').getByRole('button')).toHaveCount(4);
   for (const path of ['reports', 'settings', 'stock', 'expenses', 'more']) {
     await page.evaluate((to) => {

@@ -22,6 +22,7 @@ For who adds or changes a screen in `web/src/till`. The data comes from `useTill
 - After `record`, `say('انحفظ', undo)`.
 - A scanner is heard with `useScanner` (`scan/`), wherever the focus is, but not while a sheet is open. `invoiceOf(code)` (`receipt/barcode.ts`) gives the number of the invoice when the code is from a receipt.
 - A sheet where people type calls `useNoScan(remember)`: a scanner there would write its code as a price or a name. `remember` gives back a function that puts the sheet as it was and says `SCANNED`.
+- What lies over something and is not a `Sheet` or `Dialog` calls `useBack(open, close)` (`docs/ui.md`), so that Back closes it. Inside the till go to another screen with `go(path, { replace: true })`: from any screen Back goes to the selling one.
 - To print a receipt again, put `<Receipt sale shop customer />` on the page and call `window.print()`.
 
 ## What the screens share: `kit/`
@@ -42,16 +43,19 @@ Things that are not in the code of a screen:
 `TillApp` shows one step at a time: `Enroll`, `Install` (once), `Login`, `Shell`.
 
 - The owner's QR holds `<PUBLIC_URL>/#enroll=<token>`. The code is taken out of the address before anything is drawn. `GET /device` says whose it is.
-- 5 wrong PINs wait 30 s (`enter/pin-guard.ts`, on the device, so a reload does not help).
+- 5 wrong PINs wait 30 s (`enter/pin-guard.ts`, on the device, so a reload does not help). A scan is not a wrong PIN: after a key as fast as a scanner's the check waits 250 ms for more of them (`useIsScan`).
 - The screen locks after `lockMinutes()` without a touch, 5 when nobody chose. `setLockMinutes` is for the settings screen.
 - The device's clock is compared with the `Date` of `/healthz`. More than 3 minutes says so.
 - `/customer` is the screen that faces the customer. It hears the till through a `BroadcastChannel`, so it is another window of the same browser.
 
 ## The sale
 
-`sell/flow.ts` is the whole sale as plain functions: a tap in, the next state and perhaps a word to say out. `useSale` keeps it in `sessionStorage`, so an invoice outlives a reload, the lock and other screens.
+`sell/flow.ts` is the whole sale as plain functions: a tap in, the next state and perhaps a word to say out. `useSale` keeps it (`sell/kept.ts`) in `sessionStorage`, so an invoice outlives a reload, the lock and other screens.
 
 - No key pressed means that the customer gave the exact amount in dollars: from a phone's shelf to a finished sale is then 3 taps.
+- A copy in `localStorage` brings the invoice back when the app was closed, for an hour. Only one open page writes and reads it, the one that holds a Web Lock, so two tabs never get the same invoice; a second tab keeps its own only in the tab until the first is closed, and then gets the invoice of the first if it has none, also while it sells.
+- Back goes from the money to the invoice, on a phone from the invoice to the shelf, and from a finished sale to the next one.
+- The shelf draws 60 tiles first and the rest right after, so a big shop does not wait after the PIN.
 - An undo opens the invoice again, with another `saleId`.
 
 ## Tests
