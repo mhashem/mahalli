@@ -68,6 +68,7 @@ jobs:
       - run: docker compose build
         env: { DOMAIN: localhost, DB_PASSWORD: unused, VERSION: test }
       - run: ./scripts/test-compose.sh
+      - run: ./scripts/test-start.sh
       - name: Known vulnerabilities that have a fix
         run: |
           docker save mahalli:test --output /tmp/image.tar
