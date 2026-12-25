@@ -1,5 +1,5 @@
-import type { Body, ItemInfo, Line } from './events.ts';
-import { change, covers } from './money.ts';
+import type { Body, ItemInfo, Line, Notes } from './events.ts';
+import { change, covers, payOff, worth } from './money.ts';
 
 /** What the server takes from a till: `domain::check` in Rust. `fixtures/limits.json` keeps the two equal. */
 export const MAX_CENTS = 100_000_000;
@@ -81,6 +81,31 @@ const sold = (e: Sold): Wrong =>
   total(e) ??
   paid(e);
 
+/** The notes paid the whole of something that was due, and the change is exact; or a part of it, without change. */
+function agree(amount: number, n: Notes): boolean {
+  const given = { u: n.paidU, l: n.paidL };
+  const all = payOff(amount, given, n.rate);
+  if (all.amount === amount && all.back.u === n.backU && all.back.l === n.backL) return true;
+  return n.backU === 0 && n.backL === 0 && worth(given, n.rate) === amount;
+}
+const paidWith = (amount: number, n: Notes | undefined): Wrong =>
+  cents('amount', amount) ??
+  (n &&
+    (cents('paidU', n.paidU) ??
+      lira('paidL', n.paidL) ??
+      cents('backU', n.backU) ??
+      lira('backL', n.backL) ??
+      rate(n.rate) ??
+      (agree(amount, n) ? null : 'notes'))) ??
+  null;
+const before = (e: Extract<Body, { type: 'debtBefore' }>): Wrong =>
+  id('customerId', e.customerId) ??
+  cents('amount', e.amount) ??
+  cents('owedU', e.owedU) ??
+  lira('owedL', e.owedL) ??
+  rate(e.rate) ??
+  (worth({ u: e.owedU, l: e.owedL }, e.rate) === e.amount ? null : 'notes');
+
 type Checks = { [T in Body['type']]: (e: Extract<Body, { type: T }>) => Wrong };
 const checks: Checks = {
   branchOpened: (e) =>
@@ -94,10 +119,13 @@ const checks: Checks = {
   customerSaved: (e) => id('customerId', e.customerId) ?? name('name', e.name),
   sold,
   refunded: (e) => id('saleId', e.saleId),
-  debtPaid: (e) => id('customerId', e.customerId) ?? cents('amount', e.amount),
-  spent: (e) => name('kind', e.kind) ?? cents('amount', e.amount),
-  supplierBilled: (e) => name('name', e.name) ?? cents('amount', e.amount),
-  supplierPaid: (e) => name('name', e.name) ?? cents('amount', e.amount),
+  debtPaid: (e) => id('customerId', e.customerId) ?? paidWith(e.amount, e.notes),
+  debtBefore: before,
+  spent: (e) => name('kind', e.kind) ?? paidWith(e.amount, e.notes),
+  supplierBilled: (e) =>
+    name('name', e.name) ?? cents('amount', e.amount) ?? (e.rate === undefined ? null : rate(e.rate)),
+  supplierPaid: (e) => name('name', e.name) ?? paidWith(e.amount, e.notes),
+  cashTaken: (e) => cents('tookU', e.tookU) ?? lira('tookL', e.tookL) ?? name('note', e.note) ?? rate(e.rate),
   shiftClosed: (e) => cents('countedU', e.countedU) ?? lira('countedL', e.countedL),
   undone: () => null,
 };

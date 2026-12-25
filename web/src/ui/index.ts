@@ -23,7 +23,7 @@ export { DoneMark, Icon, Logo } from './Icon.tsx';
 export type { IconName } from './icons.ts';
 export { Key, MoneyKeys, type KeyProps, type MoneyKeysProps } from './Key.tsx';
 export { Dialog, Sheet, type ModalProps } from './Modal.tsx';
-export { Money } from './Money.tsx';
+export { Money, TwoPrices } from './Money.tsx';
 export { Nav, type NavItem, type NavProps } from './Nav.tsx';
 export {
   AlertRow,

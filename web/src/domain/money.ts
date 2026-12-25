@@ -27,6 +27,17 @@ export function change(due: Cents, paid: Cash, rate: number): Cash {
   return { u, l: toLira(over - u, rate) };
 }
 
+/** What notes are worth in dollars, to the nearest cent. */
+export const worth = (c: Cash, rate: number): Cents => Math.round((c.u * rate + c.l * 100) / rate);
+
+/** Notes given for something due: how much of it they pay, and what goes back. The rounded lira price pays all of it. */
+export function payOff(due: Cents, paid: Cash, rate: number): { amount: Cents; back: Cash } {
+  const value = worth(paid, rate);
+  return value >= due || covers(due, paid, rate)
+    ? { amount: due, back: change(due, paid, rate) }
+    : { amount: value, back: { u: 0, l: 0 } };
+}
+
 /** Reads what a person typed: "1.5", "1,5" and Arabic digits. Null when it is not an amount. */
 export function parseNumber(text: string): number | null {
   const t = text

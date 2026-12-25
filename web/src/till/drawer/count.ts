@@ -1,5 +1,5 @@
 import type { Options, Role } from '../../domain/events.ts';
-import { lbp, usd, type Cash } from '../../domain/money.ts';
+import { cash, lbp, usd, type Cash } from '../../domain/money.ts';
 import { expected, type Drawer, type Shift } from '../../domain/state.ts';
 
 /** A cashier who counts blind sees nothing that tells what must be there, before the count and after it. */
@@ -16,14 +16,20 @@ const say = (n: number, show: (n: number) => string): string[] =>
 /** «ناقص $5.00، زايد 3,000 ل.ل», or nothing when the drawer is right. */
 export const gapText = ({ u, l }: Cash): string => [...say(u, usd), ...say(l, lbp)].join('، ');
 
-const both = ({ u, l }: Cash): string => `${usd(u)} و${lbp(l)}`;
+export const both = ({ u, l }: Cash): string => `${usd(u)} و${lbp(l)}`;
+/** Notes that came in or went out. A currency that did not move is not named. */
+const moved = ({ u, l }: Cash): string => (l === 0 ? usd(u) : u === 0 ? lbp(l) : both({ u, l }));
+/** «سحب من الصندوق» of a shift that is closed, or nothing. */
+export const takenText = (s: Pick<Shift, 'takenU' | 'takenL'>): string =>
+  cash({ u: s.takenU, l: s.takenL }, '');
 export function drawerRows(d: Drawer): { label: string; value: string }[] {
   return [
     { label: 'فتحنا بـ', value: both({ u: d.openU, l: d.openL }) },
     { label: 'مبيعات كاش دولار', value: usd(d.salesU) },
     { label: 'مبيعات كاش ليرة', value: lbp(d.salesL) },
-    { label: 'دفعات من الدفتر', value: usd(d.debts) },
-    { label: 'مصاريف وموردين', value: usd(-d.out) },
+    { label: 'دفعات من الدفتر', value: moved({ u: d.debtsU, l: d.debtsL }) },
+    { label: 'مصاريف وموردين', value: moved({ u: 0 - d.outU, l: 0 - d.outL }) },
+    { label: 'سحب من الصندوق', value: moved({ u: 0 - d.takenU, l: 0 - d.takenL }) },
     { label: 'لازم يكون فيه', value: both(expected(d)) },
   ];
 }

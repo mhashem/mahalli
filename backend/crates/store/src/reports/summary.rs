@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use mahalli_domain::event::Pay;
-use mahalli_domain::money::round_div;
+use mahalli_domain::money::{Cash, round_div};
 use sqlx::{PgConnection, PgPool};
 use time::Date;
 use uuid::Uuid;
@@ -21,6 +21,8 @@ pub struct Summary {
     /// Before expenses.
     pub profit: i64,
     pub spent: i64,
+    /// Notes that went out of the drawer without being an expense.
+    pub taken: Cash,
     pub count: i64,
     /// Every day asked for.
     pub days: Vec<(Date, i64)>,
@@ -81,6 +83,7 @@ pub async fn summary(db: &PgPool, actor: &Actor, branch: Option<Uuid>, days: Day
         sales: sums.all.sales,
         profit: sums.all.sales - sums.all.cost,
         spent: spent(&mut tx, &ids, days).await?,
+        taken: taken(&mut tx, &ids, days).await?,
         count: sums.all.count,
         days: days.each().map(|day| (day, sales(&sums.days, &day))).collect(),
         hours: (0..24).map(|hour| (hour, sales(&sums.hours, &hour))).collect(),
@@ -195,6 +198,19 @@ async fn spent(conn: &mut PgConnection, branches: &[Uuid], days: Days) -> Result
     .fetch_one(conn)
     .await?;
     Ok(spent)
+}
+
+async fn taken(conn: &mut PgConnection, branches: &[Uuid], days: Days) -> Result<Cash> {
+    let (u, l) = sqlx::query_as(
+        "select coalesce(sum(u), 0)::bigint, coalesce(sum(l), 0)::bigint from cash_taken
+         where branch_id = any($1) and day between $2 and $3",
+    )
+    .bind(branches)
+    .bind(days.from)
+    .bind(days.to)
+    .fetch_one(conn)
+    .await?;
+    Ok(Cash { u, l })
 }
 
 /// By name, as the till does it: a branch may have its own id for the same thing.

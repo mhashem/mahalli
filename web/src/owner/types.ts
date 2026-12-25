@@ -1,6 +1,6 @@
 import type { Pay, Role } from '../domain/events.ts';
 import type { Day } from '../domain/days.ts';
-import type { Cents, Lira } from '../domain/money.ts';
+import type { Cash, Cents, Lira } from '../domain/money.ts';
 import type { Status } from '../domain/subscription.ts';
 
 /** What the api answers, as in docs/api.md. */
@@ -53,6 +53,8 @@ export interface Summary {
   sales: Cents;
   profit: Cents;
   spent: Cents;
+  /** Notes that went out of the drawer without being an expense */
+  taken: Cash;
   count: number;
   average: Cents;
   days: { day: Day; sales: Cents }[];

@@ -1,5 +1,7 @@
 //! What the events of a branch add up to: the same sum as `web/src/domain/state.ts`, to the cent.
 
+mod money;
+
 use std::collections::HashSet;
 
 use indexmap::IndexMap;
@@ -9,6 +11,7 @@ use uuid::Uuid;
 use crate::event::{Body, ItemInfo, Options, Pay, ShopEvent, Sold};
 use crate::invoice::invoice_label;
 use crate::keyed::Keyed;
+use crate::money::Cash;
 
 /// Written as the till writes it: the maps become lists, in the order things were first seen.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -29,6 +32,7 @@ pub struct State {
     /// By name.
     #[serde(serialize_with = "as_list")]
     pub suppliers: IndexMap<String, Supplier>,
+    pub taken: Vec<Taken>,
     pub drawer: Drawer,
     pub shifts: Vec<Shift>,
     pub last_no: i64,
@@ -55,6 +59,8 @@ pub struct Move {
     pub text: String,
     pub amount: i64,
     pub at: i64,
+    /// Of that moment, here and below. An event from a till that did not write it has the one that held then.
+    pub rate: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -73,6 +79,17 @@ pub struct Expense {
     pub kind: String,
     pub amount: i64,
     pub at: i64,
+    pub rate: i64,
+}
+
+/// Cash that went out of the drawer without being an expense.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Taken {
+    pub u: i64,
+    pub l: i64,
+    pub note: String,
+    pub at: i64,
+    pub rate: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -88,8 +105,12 @@ pub struct Drawer {
     pub open_l: i64,
     pub sales_u: i64,
     pub sales_l: i64,
-    pub debts: i64,
-    pub out: i64,
+    pub debts_u: i64,
+    pub debts_l: i64,
+    pub out_u: i64,
+    pub out_l: i64,
+    pub taken_u: i64,
+    pub taken_l: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -101,6 +122,8 @@ pub struct Shift {
     pub expected_l: i64,
     pub counted_u: i64,
     pub counted_l: i64,
+    pub taken_u: i64,
+    pub taken_l: i64,
 }
 
 fn as_list<V: Serialize, S: Serializer>(map: &IndexMap<String, V>, to: S) -> Result<S::Ok, S::Error> {
@@ -122,6 +145,7 @@ impl Default for State {
             sales: IndexMap::new(),
             spent: Vec::new(),
             suppliers: IndexMap::new(),
+            taken: Vec::new(),
             drawer: Drawer::default(),
             shifts: Vec::new(),
             last_no: 1000,
@@ -130,14 +154,20 @@ impl Default for State {
 }
 
 impl Drawer {
-    const fn opened(open_u: i64, open_l: i64) -> Self {
+    fn opened(open_u: i64, open_l: i64) -> Self {
         Self {
             open_u,
             open_l,
-            sales_u: 0,
-            sales_l: 0,
-            debts: 0,
-            out: 0,
+            ..Self::default()
+        }
+    }
+
+    /// What must be in it.
+    #[must_use]
+    pub const fn expected(&self) -> Cash {
+        Cash {
+            u: self.open_u + self.sales_u + self.debts_u - self.out_u - self.taken_u,
+            l: self.open_l + self.sales_l + self.debts_l - self.out_l - self.taken_l,
         }
     }
 }
@@ -197,23 +227,12 @@ impl State {
             Body::CustomerSaved { customer_id, name } => self.save_customer(customer_id, name),
             Body::Sold(sold) => self.sell(event, sold),
             Body::Refunded { sale_id } => self.refund(sale_id, at),
-            Body::DebtPaid { customer_id, amount } => {
-                self.move_debt(customer_id, "دفعة".to_owned(), -amount, at);
-                self.drawer.debts += amount;
-            }
-            Body::Spent { kind, amount } => {
-                self.spent.push(Expense {
-                    kind: kind.clone(),
-                    amount: *amount,
-                    at,
-                });
-                self.drawer.out += amount;
-            }
-            Body::SupplierBilled { name, amount } => self.owe(name, *amount),
-            Body::SupplierPaid { name, amount } => {
-                self.owe(name, -amount);
-                self.drawer.out += amount;
-            }
+            Body::DebtPaid { .. }
+            | Body::DebtBefore { .. }
+            | Body::Spent { .. }
+            | Body::SupplierBilled { .. }
+            | Body::SupplierPaid { .. }
+            | Body::CashTaken { .. } => self.move_money(&event.body, at),
             Body::ShiftClosed { counted_u, counted_l } => self.close_shift(event, *counted_u, *counted_l),
             Body::Undone { .. } => {}
         }
@@ -292,36 +311,35 @@ impl State {
             self.set_stock(&line.item_id, |old| old.map(|n| n - sign * line.qty));
         }
         if let (Pay::Debt, Some(customer_id)) = (sold.pay, &sold.customer_id) {
-            self.move_debt(customer_id, text, sign * sold.total, at);
+            self.move_debt(customer_id, text, sign * sold.total, at, sold.rate);
         }
         self.drawer.sales_u += sign * (sold.paid_u - sold.back_u);
         self.drawer.sales_l += sign * (sold.paid_l - sold.back_l);
     }
 
-    fn move_debt(&mut self, customer_id: &str, text: String, amount: i64, at: i64) {
+    fn move_debt(&mut self, customer_id: &str, text: String, amount: i64, at: i64, rate: i64) {
         if let Some(customer) = self.customers.get_mut(customer_id) {
-            customer.moves.push(Move { text, amount, at });
+            customer.moves.push(Move {
+                text,
+                amount,
+                at,
+                rate,
+            });
             customer.balance += amount;
         }
     }
 
-    fn owe(&mut self, name: &str, amount: i64) {
-        let new = || Supplier {
-            name: name.to_owned(),
-            owed: 0,
-        };
-        self.suppliers.entry(name.to_owned()).or_insert_with(new).owed += amount;
-    }
-
     fn close_shift(&mut self, event: &ShopEvent, counted_u: i64, counted_l: i64) {
-        let d = &self.drawer;
+        let expected = self.drawer.expected();
         self.shifts.push(Shift {
             at: event.at,
             by: event.by,
-            expected_u: d.open_u + d.sales_u + d.debts - d.out,
-            expected_l: d.open_l + d.sales_l,
+            expected_u: expected.u,
+            expected_l: expected.l,
             counted_u,
             counted_l,
+            taken_u: self.drawer.taken_u,
+            taken_l: self.drawer.taken_l,
         });
         self.drawer = Drawer::opened(counted_u, counted_l);
     }

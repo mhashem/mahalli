@@ -45,9 +45,9 @@ impl<'a> Waiting<'a> {
             }
             Body::Undone { event_id } => Thing::Event(*event_id),
             Body::Refunded { sale_id } => Thing::Sale(sale_id),
-            Body::DebtPaid { customer_id, .. } | Body::CustomerSaved { customer_id, .. } => {
-                Thing::Customer(customer_id)
-            }
+            Body::DebtPaid { customer_id, .. }
+            | Body::DebtBefore { customer_id, .. }
+            | Body::CustomerSaved { customer_id, .. } => Thing::Customer(customer_id),
             Body::ItemSaved { item } => Thing::Item(&item.id),
             Body::ItemRemoved { item_id }
             | Body::StockCounted { item_id, .. }

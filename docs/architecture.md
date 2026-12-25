@@ -30,6 +30,20 @@ The server adds up the same events in Rust (`domain::state`) and must never diff
 
 Stock may go below zero when two offline tills sell the last piece. That is true to what happened, so it is shown and never blocks.
 
+### Money in two currencies
+
+Prices and debts are in dollars. Money that moves is written in the notes that moved, with the rate of that moment, so a later change of rate changes nothing that happened:
+
+- `sold` has always had them. `debtPaid`, `spent` and `supplierPaid` keep `amount` in cents and hold `notes` (`paidU`, `paidL`, `backU`, `backL`, `rate`). An event without `notes` is from an older till: it means what it meant, that `amount` moved in dollars, and counts at the rate that held at its place in the list.
+- `amount` is what the notes pay. The rounded lira price pays the whole of what is due (`payOff` and `pay_off`), so nothing is left over; what is given beyond that goes back, as with a sale.
+- `debtBefore` is a debt from the shop's paper book: no sale, nothing in the drawer. `cashTaken` is money the owner takes home: the drawer goes down, the profit does not.
+- The drawer goes up and down by notes, dollars and lira apart. Screens show what happened with its lira at its own rate, and what is still owed at the rate of today.
+
+### A new kind of event
+
+- **An older till** leaves out of its sum what it does not know, and keeps it in its log as it came. When the till is updated, `STATE_VERSION` drops its checkpoint and the whole log is added up again, the event with it. A till that pulls an event with new fields ignores them.
+- **An older server** refuses a kind it does not know, with `shape: unknown variant`. A till keeps such an event in its outbox, with its `undone`, and sends it with every sync until the server knows it. What an older server does with new fields of a kind it knows: it takes the event and drops them, for good. One server runs at a time and tills get their app from it, so both only happen after going back a release (`docs/deploy.md`).
+
 ## Words
 
 | Word | Means |

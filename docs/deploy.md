@@ -72,7 +72,16 @@ docker compose up -d --wait      # its image is still here, so nothing is built
 docker compose restart caddy     # only if deploy/Caddyfile is another one now
 ```
 
-The database stays as the newer release left it. That works for one release back, because a migration must leave the release before it working ([architecture](architecture.md#running)). `git checkout main` before the next update. `docker image prune -a` deletes the images you could go back to.
+The database stays as the newer release left it. That works for one release back, because a migration must leave the release before it working ([architecture](architecture.md#running)). `git checkout main` before the next update.
+
+Going back over a release that brought new events (the last was #28: lira for debts, expenses and suppliers, debts from before, cash taken out):
+
+- Events of a new kind wait on the tills until the newer release is back. Sales go on.
+- A payment in lira that is sent meanwhile is stored as dollars, for good.
+- Once the branch has an event of a new kind, taking back anything but the last sale fails on the older server, and that till's sync with it, until the newer release is back. So stay back no longer than needed.
+- After the newer release is up again, run `docker compose exec server /mahalli rebuild` once.
+
+`docker image prune -a` deletes the images you could go back to.
 
 ## Restore
 

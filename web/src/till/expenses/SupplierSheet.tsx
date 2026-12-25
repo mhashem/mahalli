@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { useTill } from '../../app/useTill.ts';
 import { MAX_NAME } from '../../domain/limits.ts';
-import { usd } from '../../domain/money.ts';
-import { Button, Field, Money, Sheet } from '../../ui/index.ts';
-import { typedCents } from '../kit/typed.ts';
+import { cash, worth } from '../../domain/money.ts';
+import { pay } from '../../domain/payment.ts';
+import { Button, Field, Sheet } from '../../ui/index.ts';
+import { Both } from '../kit/Both.tsx';
+import { EMPTY, MoneyBoxes, readBoxes } from '../kit/MoneyBoxes.tsx';
 import { useWrite } from '../kit/useWrite.ts';
 import { SCANNED, useNoScan } from '../scan/useScanner.ts';
 import { plain } from '../sell/find.ts';
@@ -16,42 +18,46 @@ interface Problems {
 
 /** What the boxes hold, checked and written for one of the two buttons. */
 function useSupplier(known: string | undefined, onClose: () => void) {
-  const { suppliers } = useTill().state;
+  const { suppliers, rate } = useTill().state;
   const { write } = useWrite();
   const [name, setName] = useState(known ?? '');
-  const [amount, setAmount] = useState('');
+  const [boxes, setBoxes] = useState(EMPTY);
   const [problems, setProblems] = useState<Problems>({});
   useNoScan(() => () => {
     setName(name);
-    setAmount(amount);
+    setBoxes(boxes);
     setProblems({ amount: SCANNED });
   });
-  const typed = typedCents(amount);
+  const { cash: typed, isWrong } = readBoxes(boxes, rate);
   // the same supplier written a bit differently is not another one
   const old = suppliers.find((s) => plain(s.name) === plain(name));
+  const owed = old?.owed ?? 0;
+  const payment = pay(Math.max(0, owed), typed ?? { u: 0, l: 0 }, rate);
+  const over = cash({ u: payment.notes.backU, l: payment.notes.backL }, '');
   const check = (what: What): Problems => ({
     ...(name.trim() ? {} : { name: 'اكتب اسم المورّد' }),
-    ...(typed.value ? {} : { amount: typed.problem ?? 'اكتب المبلغ' }),
-    ...(what === 'supplierPaid' && (typed.value ?? 0) > (old?.owed ?? 0)
-      ? { amount: 'أكتر من اللي إلو' }
-      : {}),
+    ...(typed || isWrong ? {} : { amount: 'اكتب المبلغ' }),
+    ...(what === 'supplierPaid' && over ? { amount: `أكتر من اللي إلو. بيرجعلك ${over}` } : {}),
   });
-  const type = (put: (text: string) => void) => (text: string) => {
-    setProblems({});
-    put(text);
-  };
+  const type =
+    <T,>(put: (typed: T) => void) =>
+    (next: T) => {
+      setProblems({});
+      put(next);
+    };
   const save = (what: What) => {
     const found = check(what);
     setProblems(found);
-    if (found.name || found.amount || !typed.value) return;
+    if (found.name || found.amount || !typed) return;
     onClose();
-    const said = what === 'supplierBilled' ? 'تسجّلت الفاتورة' : 'تسجّلت الدفعة';
-    void write({ type: what, name: old?.name ?? name.trim(), amount: typed.value }, said);
+    const who = old?.name ?? name.trim();
+    if (what === 'supplierPaid') void write({ type: what, name: who, ...payment }, 'تسجّلت الدفعة');
+    else void write({ type: what, name: who, amount: worth(typed, rate), rate }, 'تسجّلت الفاتورة');
   };
   return {
     name: { value: name, onChange: type(setName), error: problems.name },
-    amount: { value: amount, onChange: type(setAmount), error: problems.amount ?? typed.problem },
-    owed: old?.owed ?? 0,
+    boxes: { value: boxes, onChange: type(setBoxes), error: problems.amount, rate },
+    owed,
     save,
   };
 }
@@ -74,15 +80,13 @@ export function SupplierSheet({ name, onClose }: SupplierSheetProps) {
         {name === undefined && <Field label="المورّد" maxLength={MAX_NAME} focusHere {...supplier.name} />}
         {supplier.owed > 0 && (
           <p>
-            إلو <Money>{usd(supplier.owed)}</Money>
+            إلو <Both cents={supplier.owed} rate={supplier.boxes.rate} />
           </p>
         )}
-        <Field
-          label="المبلغ بالدولار"
-          big
-          inputMode="decimal"
+        <MoneyBoxes
+          labels={['المبلغ بالدولار', 'المبلغ بالليرة']}
           focusHere={name !== undefined}
-          {...supplier.amount}
+          {...supplier.boxes}
         />
         <Button kind="action" type="submit" className="save" wide>
           وصلت فاتورة

@@ -28,3 +28,43 @@
 .debts__in {
   color: var(--ok);
 }
+.debts__balance .mh-two {
+  align-items: flex-start;
+}
+.debts__balance .mh-two__other {
+  font-size: 18px;
+}
+.debts__more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.debts__before {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.debts__before legend {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.debts__after {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-height: 60px;
+  padding: 10px 16px;
+  border-radius: var(--radius-button);
+  background: var(--surface-sunken);
+  font-size: 18px;
+  font-weight: 600;
+}
+.debts__after--back {
+  background: var(--sun);
+  color: var(--on-sun);
+}

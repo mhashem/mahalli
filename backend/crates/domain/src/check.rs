@@ -7,8 +7,8 @@ use serde::Deserialize;
 use serde_json::Value;
 use thiserror::Error;
 
-use crate::event::{Body, ItemInfo, Line, Pay, ShopEvent, Sold};
-use crate::money::{Cash, change, covers, round_div};
+use crate::event::{Body, ItemInfo, Line, Notes, Pay, ShopEvent, Sold};
+use crate::money::{Cash, change, covers, pay_off, round_div, worth};
 
 /// A million dollars. The limits also keep every sum of one event exact, here in `i64` and on the till below 2^53.
 pub const MAX_CENTS: i64 = 100_000_000;
@@ -49,6 +49,8 @@ pub enum Rejection {
     Paid,
     #[error("change: not what is due back")]
     Change,
+    #[error("notes: not worth the amount, or not the change")]
+    Notes,
     #[error("customerId: a debt needs a customer")]
     Debtor,
 }
@@ -66,9 +68,7 @@ pub fn read(json: &Value, now: i64) -> Result<ShopEvent, Rejection> {
         return Err(Rejection::Time);
     }
     limits(&event.body).into_iter().try_for_each(Limit::check)?;
-    if let Body::Sold(sold) = &event.body {
-        check_sold(sold)?;
-    }
+    check_sums(&event.body)?;
     if event.at > now + MAX_AHEAD_MS {
         return Err(Rejection::Ahead(Box::new(event)));
     }
@@ -139,18 +139,81 @@ fn limits(body: &Body) -> Vec<Limit<'_>> {
         Body::CustomerSaved { customer_id, name: n } => vec![id("customerId", customer_id), name("name", n)],
         Body::Sold(sold) => sold_limits(sold),
         Body::Refunded { sale_id } => vec![id("saleId", sale_id)],
-        Body::DebtPaid { customer_id, amount } => {
-            vec![id("customerId", customer_id), cents("amount", *amount)]
-        }
-        Body::Spent { kind, amount } => vec![name("kind", kind), cents("amount", *amount)],
-        Body::SupplierBilled { name: n, amount } | Body::SupplierPaid { name: n, amount } => {
-            vec![name("name", n), cents("amount", *amount)]
-        }
+        Body::DebtPaid { .. }
+        | Body::DebtBefore { .. }
+        | Body::Spent { .. }
+        | Body::SupplierBilled { .. }
+        | Body::SupplierPaid { .. }
+        | Body::CashTaken { .. } => money_limits(body),
         Body::ShiftClosed { counted_u, counted_l } => {
             vec![cents("countedU", *counted_u), lira("countedL", *counted_l)]
         }
         Body::OptionsSet { .. } | Body::Undone { .. } => vec![],
     }
+}
+
+fn money_limits(body: &Body) -> Vec<Limit<'_>> {
+    match body {
+        Body::DebtPaid {
+            customer_id,
+            amount,
+            notes,
+        } => with_notes(id("customerId", customer_id), *amount, notes.as_ref()),
+        Body::Spent { kind, amount, notes } => with_notes(name("kind", kind), *amount, notes.as_ref()),
+        Body::SupplierPaid {
+            name: n,
+            amount,
+            notes,
+        } => with_notes(name("name", n), *amount, notes.as_ref()),
+        Body::SupplierBilled {
+            name: n,
+            amount,
+            rate: r,
+        } => {
+            let mut all = vec![name("name", n), cents("amount", *amount)];
+            all.extend(r.map(rate));
+            all
+        }
+        Body::DebtBefore {
+            customer_id,
+            amount,
+            owed_u,
+            owed_l,
+            rate: r,
+        } => vec![
+            id("customerId", customer_id),
+            cents("amount", *amount),
+            cents("owedU", *owed_u),
+            lira("owedL", *owed_l),
+            rate(*r),
+        ],
+        Body::CashTaken {
+            took_u,
+            took_l,
+            note,
+            rate: r,
+        } => vec![
+            cents("tookU", *took_u),
+            lira("tookL", *took_l),
+            name("note", note),
+            rate(*r),
+        ],
+        _ => vec![],
+    }
+}
+
+fn with_notes<'a>(what: Limit<'a>, amount: i64, notes: Option<&Notes>) -> Vec<Limit<'a>> {
+    let mut all = vec![what, cents("amount", amount)];
+    if let Some(n) = notes {
+        all.extend([
+            cents("paidU", n.paid_u),
+            lira("paidL", n.paid_l),
+            cents("backU", n.back_u),
+            lira("backL", n.back_l),
+            rate(n.rate),
+        ]);
+    }
+    all
 }
 
 fn item_limits(item: &ItemInfo) -> Vec<Limit<'_>> {
@@ -189,6 +252,57 @@ fn line_limits(line: &Line) -> [Limit<'_>; 5] {
         cents("price", line.price),
         cents("cost", line.cost),
     ]
+}
+
+/// The amounts of one event that must agree. Its fields are within their limits by now, so nothing here can overflow.
+fn check_sums(body: &Body) -> Result<(), Rejection> {
+    match body {
+        Body::Sold(sold) => check_sold(sold),
+        Body::DebtPaid {
+            amount,
+            notes: Some(notes),
+            ..
+        }
+        | Body::Spent {
+            amount,
+            notes: Some(notes),
+            ..
+        }
+        | Body::SupplierPaid {
+            amount,
+            notes: Some(notes),
+            ..
+        } => check_notes(*amount, notes),
+        Body::DebtBefore {
+            amount,
+            owed_u,
+            owed_l,
+            rate,
+            ..
+        } if *amount
+            != worth(
+                Cash {
+                    u: *owed_u,
+                    l: *owed_l,
+                },
+                *rate,
+            ) =>
+        {
+            Err(Rejection::Notes)
+        }
+        _ => Ok(()),
+    }
+}
+
+/// The notes paid the whole of something that was due, and the change is exact; or a part of it, without change.
+fn check_notes(amount: i64, notes: &Notes) -> Result<(), Rejection> {
+    let all_of_it = pay_off(amount, notes.paid(), notes.rate) == (amount, notes.back());
+    let a_part = notes.back() == Cash::default() && worth(notes.paid(), notes.rate) == amount;
+    if all_of_it || a_part {
+        Ok(())
+    } else {
+        Err(Rejection::Notes)
+    }
 }
 
 /// The sums of a sale. Its fields are within their limits by now, so nothing here can overflow.

@@ -1,7 +1,8 @@
 import { useNow } from '../../app/useNow.ts';
 import { useTill } from '../../app/useTill.ts';
-import { usd } from '../../domain/money.ts';
-import { Card, Facts, Money } from '../../ui/index.ts';
+import { lbp, usd } from '../../domain/money.ts';
+import { Card, Facts, TwoPrices } from '../../ui/index.ts';
+import { Both } from '../kit/Both.tsx';
 import { today } from './expenses.ts';
 import { NewExpense } from './NewExpense.tsx';
 import { Suppliers } from './Suppliers.tsx';
@@ -9,13 +10,13 @@ import './expenses.css';
 
 function Today() {
   const { state } = useTill();
-  const { rows, sum } = today(state.spent, useNow(state));
+  const { rows, sum, lira } = today(state.spent, useNow(state));
   return (
     <Card
       title="مصاريف اليوم"
       side={
         <b className="expenses__sum">
-          <Money>{usd(sum)}</Money>
+          <TwoPrices other={lbp(lira)}>{usd(sum)}</TwoPrices>
         </b>
       }
     >
@@ -24,7 +25,7 @@ function Today() {
           rows={rows.map((x, i) => ({
             id: rows.length - i,
             label: x.kind,
-            value: <Money>{usd(x.amount)}</Money>,
+            value: <Both cents={x.amount} rate={x.rate} />,
           }))}
         />
       ) : (

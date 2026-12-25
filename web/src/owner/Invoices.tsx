@@ -3,9 +3,10 @@ import { Loaded, More } from '../app/Loaded.tsx';
 import { usePages } from '../app/useFetch.ts';
 import { useWide } from '../app/useWide.ts';
 import { momentIn } from '../domain/days.ts';
-import { usd } from '../domain/money.ts';
+import { lbp, usd } from '../domain/money.ts';
+import { saleLira } from '../domain/sale.ts';
 import { PAY_NAMES } from '../domain/report.ts';
-import { Card, Icon, ListRow, Money, Table, type Column } from '../ui/index.ts';
+import { Card, Icon, ListRow, Table, TwoPrices, type Column } from '../ui/index.ts';
 import type { Invoice } from './types.ts';
 
 interface InvoicesProps {
@@ -37,7 +38,7 @@ const key = (i: Invoice) => `${i.branch.id} ${i.saleId}`;
 const paid = (i: Invoice) => [PAY_NAMES[i.pay], i.customer].filter(Boolean).join('، ');
 const sum = (i: Invoice) => (
   <span className={i.refunded ? 'own-refunded' : undefined}>
-    <Money>{usd(i.total)}</Money>
+    <TwoPrices other={lbp(saleLira(i))}>{usd(i.total)}</TwoPrices>
   </span>
 );
 const columns = (zone: string): Column<Invoice>[] => [

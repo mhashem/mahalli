@@ -21,6 +21,7 @@ pub async fn clear(conn: &mut PgConnection, branch_id: Uuid) -> Result<()> {
         "delete from items where branch_id = $1",
         "delete from suppliers where branch_id = $1",
         "delete from expenses where branch_id = $1",
+        "delete from cash_taken where branch_id = $1",
         "delete from shifts where branch_id = $1",
         "delete from shop_state where branch_id = $1",
     ] {
@@ -52,6 +53,7 @@ pub async fn write(conn: &mut PgConnection, branch_id: Uuid, tally: &Tally, touc
     moves(conn, branch_id, tally).await?;
     suppliers(conn, branch_id, tally).await?;
     expenses(conn, branch_id, tally).await?;
+    cash_taken(conn, branch_id, tally).await?;
     shifts(conn, branch_id, &tally.shifts).await
 }
 
@@ -59,12 +61,13 @@ async fn shop(conn: &mut PgConnection, branch_id: Uuid, state: &State) -> Result
     let State { options, drawer, .. } = state;
     sqlx::query(
         "insert into shop_state (branch_id, shop, rate, print, cashier_discount, blind_count, open_u, open_l, sales_u,
-           sales_l, debts, out, last_no)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+           sales_l, debts, debts_l, out, out_l, taken_u, taken_l, last_no)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
          on conflict (branch_id) do update set shop = excluded.shop, rate = excluded.rate, print = excluded.print,
            cashier_discount = excluded.cashier_discount, blind_count = excluded.blind_count,
            open_u = excluded.open_u, open_l = excluded.open_l, sales_u = excluded.sales_u,
-           sales_l = excluded.sales_l, debts = excluded.debts, out = excluded.out, last_no = excluded.last_no",
+           sales_l = excluded.sales_l, debts = excluded.debts, debts_l = excluded.debts_l, out = excluded.out,
+           out_l = excluded.out_l, taken_u = excluded.taken_u, taken_l = excluded.taken_l, last_no = excluded.last_no",
     )
     .bind(branch_id)
     .bind(&state.shop)
@@ -76,8 +79,12 @@ async fn shop(conn: &mut PgConnection, branch_id: Uuid, state: &State) -> Result
     .bind(drawer.open_l)
     .bind(drawer.sales_u)
     .bind(drawer.sales_l)
-    .bind(drawer.debts)
-    .bind(drawer.out)
+    .bind(drawer.debts_u)
+    .bind(drawer.debts_l)
+    .bind(drawer.out_u)
+    .bind(drawer.out_l)
+    .bind(drawer.taken_u)
+    .bind(drawer.taken_l)
     .bind(state.last_no)
     .execute(conn)
     .await?;
@@ -218,17 +225,46 @@ async fn expenses(conn: &mut PgConnection, branch_id: Uuid, tally: &Tally) -> Re
     Ok(())
 }
 
+async fn cash_taken(conn: &mut PgConnection, branch_id: Uuid, tally: &Tally) -> Result<()> {
+    let rows = &tally.taken;
+    if rows.is_empty() {
+        return Ok(());
+    }
+    sqlx::query(
+        "insert into cash_taken (branch_id, seq, at, day, by_user, u, l, note, rate)
+         select b.id, new.seq, t.at, (t.at at time zone b.timezone)::date, new.by_user, new.u, new.l, new.note, new.rate
+         from branches b
+           cross join unnest($2::bigint[], $3::bigint[], $4::uuid[], $5::bigint[], $6::bigint[], $7::text[],
+             $8::bigint[]) as new (seq, ms, by_user, u, l, note, rate)
+           cross join lateral to_timestamp(new.ms / 1000.0) as t (at)
+         where b.id = $1",
+    )
+    .bind(branch_id)
+    .bind(column(rows, |(seq, ..)| *seq))
+    .bind(column(rows, |(.., x)| x.at))
+    .bind(column(rows, |(_, by, _)| *by))
+    .bind(column(rows, |(.., x)| x.u))
+    .bind(column(rows, |(.., x)| x.l))
+    .bind(column(rows, |(.., x)| x.note.as_str()))
+    .bind(column(rows, |(.., x)| x.rate))
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
 async fn shifts(conn: &mut PgConnection, branch_id: Uuid, rows: &[(i64, Shift)]) -> Result<()> {
     if rows.is_empty() {
         return Ok(());
     }
     sqlx::query(
-        "insert into shifts (branch_id, seq, at, day, by_user, expected_u, expected_l, counted_u, counted_l)
+        "insert into shifts (branch_id, seq, at, day, by_user, expected_u, expected_l, counted_u, counted_l,
+           taken_u, taken_l)
          select b.id, new.seq, t.at, (t.at at time zone b.timezone)::date, new.by_user, new.expected_u,
-           new.expected_l, new.counted_u, new.counted_l
+           new.expected_l, new.counted_u, new.counted_l, new.taken_u, new.taken_l
          from branches b
            cross join unnest($2::bigint[], $3::bigint[], $4::uuid[], $5::bigint[], $6::bigint[], $7::bigint[],
-             $8::bigint[]) as new (seq, ms, by_user, expected_u, expected_l, counted_u, counted_l)
+             $8::bigint[], $9::bigint[], $10::bigint[])
+             as new (seq, ms, by_user, expected_u, expected_l, counted_u, counted_l, taken_u, taken_l)
            cross join lateral to_timestamp(new.ms / 1000.0) as t (at)
          where b.id = $1",
     )
@@ -240,6 +276,8 @@ async fn shifts(conn: &mut PgConnection, branch_id: Uuid, rows: &[(i64, Shift)])
     .bind(column(rows, |(_, x)| x.expected_l))
     .bind(column(rows, |(_, x)| x.counted_u))
     .bind(column(rows, |(_, x)| x.counted_l))
+    .bind(column(rows, |(_, x)| x.taken_u))
+    .bind(column(rows, |(_, x)| x.taken_l))
     .execute(conn)
     .await?;
     Ok(())

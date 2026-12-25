@@ -40,13 +40,18 @@ struct ShopRow {
     sales_u: i64,
     sales_l: i64,
     debts: i64,
+    debts_l: i64,
     out: i64,
+    out_l: i64,
+    taken_u: i64,
+    taken_l: i64,
     last_no: i64,
 }
 
 async fn shop(conn: &mut PgConnection, branch_id: Uuid) -> Result<State> {
     let row: Option<ShopRow> = sqlx::query_as(
-        "select shop, rate, print, cashier_discount, blind_count, open_u, open_l, sales_u, sales_l, debts, out, last_no
+        "select shop, rate, print, cashier_discount, blind_count, open_u, open_l, sales_u, sales_l, debts, debts_l, out,
+           out_l, taken_u, taken_l, last_no
          from shop_state where branch_id = $1",
     )
     .bind(branch_id)
@@ -70,8 +75,12 @@ impl ShopRow {
                 open_l: self.open_l,
                 sales_u: self.sales_u,
                 sales_l: self.sales_l,
-                debts: self.debts,
-                out: self.out,
+                debts_u: self.debts,
+                debts_l: self.debts_l,
+                out_u: self.out,
+                out_l: self.out_l,
+                taken_u: self.taken_u,
+                taken_l: self.taken_l,
             },
             last_no: self.last_no,
             ..State::default()

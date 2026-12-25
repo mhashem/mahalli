@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useTill } from '../../app/useTill.ts';
-import { usd } from '../../domain/money.ts';
 import type { Customer } from '../../domain/state.ts';
-import { Button, Empty, ListRow, Money, SearchField } from '../../ui/index.ts';
+import { Button, Empty, ListRow, SearchField } from '../../ui/index.ts';
 import { Balance } from '../kit/Balance.tsx';
+import { Both } from '../kit/Both.tsx';
 import { useMore } from '../kit/More.tsx';
 import { Panes } from '../kit/Panes.tsx';
 import { CustomerDetail } from './CustomerDetail.tsx';
@@ -45,7 +45,7 @@ function Top({ query, onQuery, onNew }: { query: string; onQuery: (q: string) =>
       <div className="debts__sum">
         <span>إلك برّا</span>
         <b>
-          <Money>{usd(outside(state.customers))}</Money>
+          <Both cents={outside(state.customers)} rate={state.rate} />
         </b>
       </div>
       <div className="debts__tools">

@@ -1,6 +1,6 @@
 import { invoiceLabel } from './invoice.ts';
-import type { Cents, Lira } from './money.ts';
-import type { Item, Options, ShopEvent } from './events.ts';
+import type { Cash, Cents, Lira } from './money.ts';
+import type { Item, Notes, Options, ShopEvent } from './events.ts';
 import { Keyed } from './keyed.ts';
 
 export type Sale = Extract<ShopEvent, { type: 'sold' }> & { refunded: boolean };
@@ -8,6 +8,14 @@ export interface Move {
   text: string;
   amount: Cents;
   at: number;
+  /** Of that moment, here and below. An event from a till that did not write it has the one that held then. */
+  rate: number;
+}
+/** Cash that went out of the drawer without being an expense. */
+export interface Taken extends Cash {
+  note: string;
+  at: number;
+  rate: number;
 }
 export interface Customer {
   id: string;
@@ -22,14 +30,20 @@ export interface Shift {
   expectedL: Lira;
   countedU: Cents;
   countedL: Lira;
+  takenU: Cents;
+  takenL: Lira;
 }
 export interface Drawer {
   openU: Cents;
   openL: Lira;
   salesU: Cents;
   salesL: Lira;
-  debts: Cents;
-  out: Cents;
+  debtsU: Cents;
+  debtsL: Lira;
+  outU: Cents;
+  outL: Lira;
+  takenU: Cents;
+  takenL: Lira;
 }
 export interface State {
   shop: string | null;
@@ -38,14 +52,26 @@ export interface State {
   items: Item[];
   customers: Customer[];
   sales: Sale[];
-  spent: { kind: string; amount: Cents; at: number }[];
+  spent: { kind: string; amount: Cents; at: number; rate: number }[];
   suppliers: { name: string; owed: Cents }[];
+  taken: Taken[];
   drawer: Drawer;
   shifts: Shift[];
   lastNo: number;
 }
 
-const drawer = (openU = 0, openL = 0): Drawer => ({ openU, openL, salesU: 0, salesL: 0, debts: 0, out: 0 });
+const drawer = (openU = 0, openL = 0): Drawer => ({
+  openU,
+  openL,
+  salesU: 0,
+  salesL: 0,
+  debtsU: 0,
+  debtsL: 0,
+  outU: 0,
+  outL: 0,
+  takenU: 0,
+  takenL: 0,
+});
 export const empty = (): State => ({
   shop: null,
   rate: 0,
@@ -55,14 +81,15 @@ export const empty = (): State => ({
   sales: [],
   spent: [],
   suppliers: [],
+  taken: [],
   drawer: drawer(),
   shifts: [],
   lastNo: 1000,
 });
 
-export const expected = (d: Drawer): { u: Cents; l: Lira } => ({
-  u: d.openU + d.salesU + d.debts - d.out,
-  l: d.openL + d.salesL,
+export const expected = (d: Drawer): Cash => ({
+  u: d.openU + d.salesU + d.debtsU - d.outU - d.takenU,
+  l: d.openL + d.salesL + d.debtsL - d.outL - d.takenL,
 });
 export const isLow = (i: Item): boolean => i.stock !== null && i.stock <= i.min;
 
@@ -80,6 +107,7 @@ const thaw = (s: State): Draft => ({
   sales: new Keyed(s.sales, (x) => x.saleId),
   suppliers: new Keyed(s.suppliers, (x) => x.name),
   spent: [...s.spent],
+  taken: [...s.taken],
   shifts: [...s.shifts],
 });
 const freeze = (d: Draft): State => ({
@@ -102,13 +130,19 @@ const shelf = (d: Draft, lines: { itemId: string; qty: number }[], sign: 1 | -1)
   );
 const owe = (d: Draft, name: string, amount: Cents) =>
   d.suppliers.set({ name, owed: (d.suppliers.get(name)?.owed ?? 0) + amount });
-const takeOut = (d: Draft, amount: Cents) => {
-  d.drawer = { ...d.drawer, out: d.drawer.out + amount };
+/** The notes of an amount and their rate. An event without them is from when it was all dollars. */
+const moved = (d: Draft, { amount, notes: n }: { amount: Cents; notes?: Notes }): Cash & { rate: number } =>
+  n ? { u: n.paidU - n.backU, l: n.paidL - n.backL, rate: n.rate } : { u: amount, l: 0, rate: d.rate };
+const payOut = (d: Draft, e: { amount: Cents; notes?: Notes }): number => {
+  const { u, l, rate } = moved(d, e);
+  d.drawer = { ...d.drawer, outU: d.drawer.outU + u, outL: d.drawer.outL + l };
+  return rate;
 };
 /** Adds the money and the debt of a sale, or takes them away again for a refund. */
 function settle(d: Draft, v: Sale, sign: 1 | -1, text: string, at: number): void {
   shelf(d, v.lines, sign === 1 ? -1 : 1);
-  if (v.pay === 'debt' && v.customerId) move(d, v.customerId, { text, amount: sign * v.total, at });
+  if (v.pay === 'debt' && v.customerId)
+    move(d, v.customerId, { text, amount: sign * v.total, at, rate: v.rate });
   d.drawer = {
     ...d.drawer,
     salesU: d.drawer.salesU + sign * (v.paidU - v.backU),
@@ -159,19 +193,24 @@ const on: On = {
     settle(d, sale, -1, `رجّع ${invoiceLabel(sale.no)}`, e.at);
   },
   debtPaid: (d, e) => {
-    move(d, e.customerId, { text: 'دفعة', amount: -e.amount, at: e.at });
-    d.drawer = { ...d.drawer, debts: d.drawer.debts + e.amount };
+    const { u, l, rate } = moved(d, e);
+    move(d, e.customerId, { text: 'دفعة', amount: -e.amount, at: e.at, rate });
+    d.drawer = { ...d.drawer, debtsU: d.drawer.debtsU + u, debtsL: d.drawer.debtsL + l };
   },
+  debtBefore: (d, e) => move(d, e.customerId, { text: 'من قبل', amount: e.amount, at: e.at, rate: e.rate }),
   spent: (d, e) => {
-    d.spent.push({ kind: e.kind, amount: e.amount, at: e.at });
-    takeOut(d, e.amount);
+    d.spent.push({ kind: e.kind, amount: e.amount, at: e.at, rate: payOut(d, e) });
   },
   supplierBilled: (d, e) => {
     owe(d, e.name, e.amount);
   },
   supplierPaid: (d, e) => {
     owe(d, e.name, -e.amount);
-    takeOut(d, e.amount);
+    payOut(d, e);
+  },
+  cashTaken: (d, e) => {
+    d.taken.push({ u: e.tookU, l: e.tookL, note: e.note, at: e.at, rate: e.rate });
+    d.drawer = { ...d.drawer, takenU: d.drawer.takenU + e.tookU, takenL: d.drawer.takenL + e.tookL };
   },
   shiftClosed: (d, e) => {
     const x = expected(d.drawer);
@@ -182,6 +221,8 @@ const on: On = {
       expectedL: x.l,
       countedU: e.countedU,
       countedL: e.countedL,
+      takenU: d.drawer.takenU,
+      takenL: d.drawer.takenL,
     });
     d.drawer = drawer(e.countedU, e.countedL);
   },
@@ -203,7 +244,7 @@ export const undoneIds = (events: readonly ShopEvent[]): string[] =>
   events.flatMap((e) => (e.type === 'undone' ? [e.eventId] : []));
 
 /** Raise it whenever the same events would add up to something else, so tills drop the sums they kept. */
-export const STATE_VERSION = 2;
+export const STATE_VERSION = 3;
 
 /** Adds more events to a finished state. What `undone` names does not count; none of it may be in `s` already. */
 export function extend(s: State, events: readonly ShopEvent[], undone: ReadonlySet<string>): State {
@@ -230,9 +271,11 @@ const UNDOABLE = new Set<ShopEvent['type']>([
   'stockCounted',
   'stockReceived',
   'debtPaid',
+  'debtBefore',
   'spent',
   'supplierBilled',
   'supplierPaid',
+  'cashTaken',
   'shiftClosed',
   'customerSaved',
 ]);

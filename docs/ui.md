@@ -32,6 +32,7 @@ import { Button, CartLine, Money } from '../ui/index.ts';
 | `Key` | `kind`: `usd` `lira` `ink`; `onClick`, `disabled?`, text. Three in a row: `<div className="mh-keys__row">` |
 | `Chips` | `label`, `options: {id, label}[]`, `value`, `onChange(id)`, `look`: `scroll` `wrap` `fill` `equal` `ink` |
 | `Money` | text |
+| `TwoPrices` | text, `other`: the same amount in the other currency, small under it |
 
 ## Typing
 

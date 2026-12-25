@@ -42,10 +42,11 @@ Login limit, over 15 minutes: 5 failures for a phone, then `too_many` even with 
   - amounts are whole numbers from 0 to 100,000,000 cents or 1,000,000,000,000 lira; a rate is a whole number from 1 to 10,000,000; a count is 0 to 1,000,000, and 1 or more on a sale's line; an invoice number is 1 to 9,999,999,999: the till's number times 1,000,000 plus the till's own counter, which starts at 1001, so tills that do not see each other never give the same. People see `2-1003` (`invoiceLabel` and `invoice_label`, with the same `fixtures/invoices.json`); one under 1,000,000 is shown as it is;
   - names and kinds have at most 200 characters, ids 1 to 64, barcodes at most 64, and none holds a zero character; an event's `id`, `by` and `eventId` are UUIDs;
   - a sale has 1 to 500 lines, its total is the lines less the discount (a half cent goes up), cash covers it and the change is exact, a card or a debt has no cash, and a debt has a customer;
+  - the `notes` of a payment or an expense pay its `amount`: all of what was due, with the exact change, or a part, worth `amount` to the nearest cent, without change. The `amount` of a `debtBefore` is what `owedU` and `owedL` are worth;
   - `at` is at most 1 day ahead of the server; an event beyond that goes in `retry`, not in `rejected`. However old is fine: a till can be offline for long.
 - `by` is not checked against the account's users: after a backup is put back the server may not know someone yet, and a sale is never refused for that. Reports must look the name up within the branch's own account.
 - An event whose `id` cannot be read is in `rejected` with `id` null.
-- `reason` is a short English text for logs, such as `total: not the lines less the discount`. It is not for the cashier.
+- `reason` is a short English text for logs, such as `total: not the lines less the discount`. It is not for the cashier. One that begins with `shape: unknown variant` means that this server is older than the till: the till keeps the event and sends it again ([architecture](architecture.md#a-new-kind-of-event)).
 - `events` holds everything after `after`, the caller's own included.
 - `mark` is a random value (a UUID) that the server gives each row at the moment it stores it; a row that is stored again gets a new one. `afterMark` is the mark the till got with the event at `after`, null at 0. When the server's row at `after` has another mark, or there is none, its log is not the one the till pulled: it was put back from a backup. It then stores nothing and answers 409 with the code `log_changed`. The till pulls the whole log again from 0, then sends again every event of its own that the new log lacks, in their order. So events can come a second time long after they were accepted, also from a device other than the one that first sent them, when a till was enrolled again.
 - An `undone` is accepted when its event was made by the same device, or by a device of the same branch that is now revoked: a till that was enrolled again may take back what it did before. Otherwise it is rejected, and so is one whose event is not there, and any for a `branchOpened`.
@@ -73,7 +74,7 @@ Login limit, over 15 minutes: 5 failures for a phone, then `too_many` even with 
 ```json
 {
   "from": "2026-01-01", "to": "2026-01-02",
-  "sales": 1250, "profit": 430, "spent": 200, "count": 3, "average": 417,
+  "sales": 1250, "profit": 430, "spent": 200, "taken": {"u": 5000, "l": 0}, "count": 3, "average": 417,
   "days": [{"day": "2026-01-01", "sales": 0}, {"day": "2026-01-02", "sales": 1250}],
   "hours": [{"hour": 0, "sales": 0}, {"hour": 9, "sales": 1250}],
   "pay": [{"pay": "usd", "sales": 1000}, {"pay": "lbp", "sales": 0}, {"pay": "card", "sales": 0}, {"pay": "debt", "sales": 250}],
@@ -84,7 +85,7 @@ Login limit, over 15 minutes: 5 failures for a phone, then `too_many` even with 
 }
 ```
 
-- `profit` is sales less what the goods cost, before expenses. `spent` is the expenses. `average` is a sale's, to the nearest cent, 0 without sales.
+- `profit` is sales less what the goods cost, before expenses. `spent` is the expenses, those paid in lira at the dollars they were worth then. `taken` is the cash that was taken out of the drawers without being an expense, in cents and in lira; it is in no other number. `average` is a sale's, to the nearest cent, 0 without sales.
 - `days` has every day asked for and `hours` always the 24 from 0 to 23 (shortened above), `pay` always these four, `branches` every branch asked for, oldest first. `users` has only who sold, most first.
 - `top` is the 10 names that sold the most pieces, `others` everything else together. The same name in two branches is one line, as on the till.
 
@@ -98,7 +99,7 @@ Login limit, over 15 minutes: 5 failures for a phone, then `too_many` even with 
 }
 ```
 
-The file is UTF-8 with a mark that Excel knows it by, separated by commas: branch, number, day and hour in the branch's time, who sold, how it was paid, total in dollars, rate, and whether it was refunded. Its last row is the sum of what counts, so it equals `sales`; a file without that row did not arrive whole. A text that a spreadsheet could run as a formula gets a `'` before it.
+The file is UTF-8 with a mark that Excel knows it by, separated by commas: branch, number, day and hour in the branch's time, who sold, how it was paid, total in dollars, rate, total in lira at that rate, and whether it was refunded. Its last row is the sum of what counts, so it equals `sales`; a file without that row did not arrive whole. A text that a spreadsheet could run as a formula gets a `'` before it.
 
 `Attention`: `counts` says how many there are of each kind, `items` holds at most the 100 most urgent of each, by kind in this order:
 
@@ -114,7 +115,7 @@ The file is UTF-8 with a mark that Excel knows it by, separated by commas: branc
 }
 ```
 
-- `text` is one line that can be shown as it is. It does not name the branch.
+- `text` is one line that can be shown as it is. It does not name the branch. A debt is in dollars, with its lira at the rate of the branch now.
 - `offline`: a till in use was not seen for 24 hours, or was enrolled that long ago and never came (`lastSeenAt` null). Longest first.
 - `short_drawer`: a closing of the last 7 days where less was counted than expected, in dollars or in lira. `diffU` (cents) and `diffL` (lira) are counted less expected. Latest first.
 - `low_stock`: a counted item with `stock` at or under its `min`, as on the till. Those furthest under first.

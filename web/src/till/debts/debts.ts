@@ -1,4 +1,4 @@
-import { usd } from '../../domain/money.ts';
+import { lbp, toLira, usd, worth, type Cash } from '../../domain/money.ts';
 import type { Customer } from '../../domain/state.ts';
 import { day } from '../receipt/text.ts';
 import { plain } from '../sell/find.ts';
@@ -17,20 +17,15 @@ export function lastMove({ moves, balance }: Customer): string {
   return `آخر حركة: ${last.text}، ${day(last.at)}`;
 }
 
-/** The keys of a payment. None takes more than the debt, so $20 on a debt of $12 takes $12. */
-export function payments(balance: number): { label: string; amount: number }[] {
-  const owed = Math.max(0, balance);
-  const keys = [500, 1000, 2000].map((n) => ({
-    label: `$${n / 100}`,
-    amount: Math.min(n, owed),
-  }));
-  return [...keys, { label: 'كلّن', amount: owed }];
-}
+/** The notes that a payment has a key for. */
+export const KEYS = [500, 1000, 2000];
 
 export const sameName = (customers: readonly Customer[], name: string): Customer | undefined =>
   customers.find((c) => plain(c.name) === plain(name));
 
-export const tooMuch =
-  (balance: number) =>
-  (n: number): string | undefined =>
-    n > balance ? `أكتر من اللي عليه: ${usd(balance)}` : undefined;
+/** The event of a debt that is older than the shop's book here, and what is said of it. */
+export function debtBefore(customerId: string, owed: Cash, rate: number) {
+  const amount = worth(owed, rate);
+  const body = { type: 'debtBefore', customerId, amount, owedU: owed.u, owedL: owed.l, rate } as const;
+  return [body, `انكتب عليه من قبل: ${usd(amount)} (${lbp(toLira(amount, rate))})`] as const;
+}

@@ -5,7 +5,8 @@ import { Card, Facts, ListRow, Money } from '../../ui/index.ts';
 import { useNames } from '../kit/names.ts';
 import { clock, day } from '../receipt/text.ts';
 import { Count } from './Count.tsx';
-import { drawerRows, gap, gapText, seesNumbers } from './count.ts';
+import { drawerRows, gap, gapText, seesNumbers, takenText } from './count.ts';
+import { TakeCash, TakenToday } from './TakeCash.tsx';
 import './drawer.css';
 
 const LAST = 10;
@@ -47,6 +48,11 @@ function Shifts({ shifts }: { shifts: Shift[] }) {
                   <>
                     <bdi>{`${day(s.at)} ${clock(s.at)}`}</bdi>
                     {text && <b className="drawer__gap mh-danger">{text}</b>}
+                    {takenText(s) && (
+                      <span className="drawer__taken">
+                        سحب من الصندوق: <Money>{takenText(s)}</Money>
+                      </span>
+                    )}
                   </>
                 }
                 value={text ? undefined : 'مزبوط'}
@@ -77,7 +83,9 @@ export default function Drawer() {
         ) : (
           <p>عدّ اللي بالصندوق متل ما هو. الأرقام بيشوفها صاحب المحل.</p>
         )}
+        {user && user.role !== 'cashier' && <TakeCash />}
       </Card>
+      {sees && <TakenToday />}
       {sees && <Shifts shifts={state.shifts} />}
     </div>
   );

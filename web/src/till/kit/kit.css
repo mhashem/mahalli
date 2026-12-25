@@ -92,6 +92,13 @@
   flex-direction: column;
   gap: 12px;
 }
+/* dollars and lira next to each other where a long amount in lira still fits */
+.money-boxes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  align-items: start;
+  gap: 12px;
+}
 /* the design's middle size: as wide as a card, and lower than the one button of a sale */
 .mh-btn.save {
   min-height: 58px;

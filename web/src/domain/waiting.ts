@@ -11,6 +11,7 @@ const names: { [T in ShopEvent['type']]?: (e: Extract<ShopEvent, { type: T }>) =
   undone: (e) => [`event ${e.eventId}`],
   refunded: (e) => [`sale ${e.saleId}`],
   debtPaid: (e) => [`customer ${e.customerId}`],
+  debtBefore: (e) => [`customer ${e.customerId}`],
   customerSaved: (e) => [`customer ${e.customerId}`],
   itemSaved: (e) => [`item ${e.item.id}`],
   itemRemoved: (e) => [`item ${e.itemId}`],

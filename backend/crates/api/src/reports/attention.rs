@@ -1,6 +1,6 @@
 use axum::Json;
 use axum::extract::State;
-use mahalli_domain::money::{lbp_text, usd_text};
+use mahalli_domain::money::{lbp_text, to_lira, usd_text};
 use mahalli_store::reports::{self, Alert, Debt, LowItem, ShortDrawer, SilentTill};
 use serde::Serialize;
 use uuid::Uuid;
@@ -60,6 +60,9 @@ enum About {
         customer_id: String,
         name: String,
         balance: i64,
+        /// For the text only.
+        #[serde(skip)]
+        rate: i64,
         since: i64,
     },
 }
@@ -109,9 +112,12 @@ impl About {
                 format!("الدرج طلع ناقص {}", short.join(" و"))
             }
             Self::LowStock { name, stock, .. } => low_stock_text(name, *stock),
-            Self::Debt { name, balance, .. } => {
+            Self::Debt {
+                name, balance, rate, ..
+            } => {
                 let (name, owes) = (apart(name), usd_text(*balance));
-                format!("{name} عليه {owes}، وما دفع من أكتر من 3 أسابيع")
+                let lira = lbp_text(to_lira(*balance, *rate));
+                format!("{name} عليه {owes} ({lira})، وما دفع من أكتر من 3 أسابيع")
             }
         }
     }
@@ -169,6 +175,7 @@ impl From<Debt> for About {
             customer_id: debt.id,
             name: debt.name,
             balance: debt.balance,
+            rate: debt.rate,
             since: millis(debt.since),
         }
     }

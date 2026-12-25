@@ -39,6 +39,15 @@ export interface Options {
   blindCount: boolean;
 }
 
+/** What went over the counter for an amount in dollars, and the rate of that moment. */
+export interface Notes {
+  paidU: Cents;
+  paidL: Lira;
+  backU: Cents;
+  backL: Lira;
+  rate: number;
+}
+
 /**
  * Everything that happens in the shop is one of these, and none is ever edited or deleted.
  * The state is their sum; the server gets the same list, and an id seen twice counts once.
@@ -68,10 +77,15 @@ export type Body =
       backL: Lira;
     }
   | { type: 'refunded'; saleId: string }
-  | { type: 'debtPaid'; customerId: string; amount: Cents }
-  | { type: 'spent'; kind: string; amount: Cents }
-  | { type: 'supplierBilled'; name: string; amount: Cents }
-  | { type: 'supplierPaid'; name: string; amount: Cents }
+  // without notes: from a till that knew only dollars, so `amount` is what moved
+  | { type: 'debtPaid'; customerId: string; amount: Cents; notes?: Notes }
+  // owed for something that was not sold here; the drawer has no part in it. `owed` is as it was typed
+  | { type: 'debtBefore'; customerId: string; amount: Cents; owedU: Cents; owedL: Lira; rate: number }
+  | { type: 'spent'; kind: string; amount: Cents; notes?: Notes }
+  | { type: 'supplierBilled'; name: string; amount: Cents; rate?: number }
+  | { type: 'supplierPaid'; name: string; amount: Cents; notes?: Notes }
+  // the owner takes money home: not an expense
+  | { type: 'cashTaken'; tookU: Cents; tookL: Lira; note: string; rate: number }
   | { type: 'shiftClosed'; countedU: Cents; countedL: Lira }
   | { type: 'undone'; eventId: string };
 

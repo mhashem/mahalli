@@ -30,6 +30,8 @@ For who adds or changes a screen in `web/src/till`. The data comes from `useTill
 - `Panes`: a list and what is chosen in it, next to each other or one after the other on a phone. `.cards` in `kit.css`: cards next to each other as long as they fit.
 - `useWrite()`: `write(body, said)` records one thing, says it and offers to take that very thing back. `writeAll(bodies, said, back)` does it for things that belong together; the log takes back only its last event, so `back` gives the events that put things as they were. A second tap while the first is being written does nothing.
 - `typedCents`, `typedLira`, `typedCount`, `typedRate`: what a box holds, or what to do about it, within the limits of the server.
+- `MoneyBoxes` is an amount in dollars, lira or both, with the other currency under each; `readBoxes` gives the notes, `MoneySheet` asks for them. `pay` and `spend` (`domain/payment.ts`) make the `amount` and `notes` of an event from them.
+- `Both` shows dollars with their lira: give it the rate of the event, or today's for what is still owed.
 - `AmountSheet` asks for one number, `useMore` shows a long list 100 at a time, `useNames` gives the name of a person.
 
 Things that are not in the code of a screen:
