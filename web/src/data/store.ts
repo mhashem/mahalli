@@ -136,10 +136,11 @@ export class TillStore {
     );
   }
 
-  /** With another number the till goes on in another series, which this log may know already. */
+  /** With another number the till goes on in another series, which it may know already, sent or not. */
   private async countAgain(tx: IDBTransaction, till: number): Promise<void> {
     const head = (await read(tx, 'head')) ?? NEW_HEAD;
-    write(tx, 'head', { ...head, no: lastOf(till, numbersIn(await all<Stored>(tx, 'log'))) });
+    const known = [...(await all<Stored>(tx, 'log')), ...(await all<Own>(tx, 'outbox'))];
+    write(tx, 'head', { ...head, no: lastOf(till, numbersIn(known)) });
   }
 
   private async leaveBranch(tx: IDBTransaction): Promise<void> {

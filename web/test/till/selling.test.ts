@@ -54,6 +54,18 @@ describe('recording', () => {
     expect(await till.record(saleOf())).toMatchObject({ no: 3_001_008 });
   });
 
+  it('after its old number came back, counts also the sales that were not sent yet', async () => {
+    const server = new FakeServer();
+    const till = await newTill(server);
+    server.down = true;
+    const numbers: unknown[] = [];
+    for (const number of [1, 2, 1]) {
+      await till.enroll({ id: `d${number}`, name: 'كاشير', number, branchId: 'b1', token: 't1' });
+      numbers.push(await till.record(saleOf()));
+    }
+    expect(numbers).toMatchObject([{ no: 1_001_001 }, { no: 2_001_001 }, { no: 1_001_002 }]);
+  });
+
   it('refuses a sale that a full disk cannot keep, says so, and works again when there is room', async () => {
     const till = await newTill(new FakeServer());
     await till.record(saleOf());

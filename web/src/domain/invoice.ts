@@ -9,9 +9,11 @@ const BEFORE_FIRST = 1000;
 export const invoiceLabel = (no: number): string =>
   no < SERIES ? String(no) : `\u2066${Math.floor(no / SERIES)}-${no % SERIES}\u2069`;
 
-/** What a person may type to find it: the whole of it, or only what comes after the till. */
+const unmarked = (text: string): string => text.replace(/[\u2066\u2069]/g, '');
+
+/** What a person may type to find it, or paste from a receipt: the whole of it, or only what comes after the till. */
 export const isInvoice = (no: number, typed: string): boolean =>
-  [invoiceLabel(no).replace(/[\u2066\u2069]/g, ''), String(no % SERIES)].some((x) => x.startsWith(typed));
+  [unmarked(invoiceLabel(no)), String(no % SERIES)].some((x) => x.startsWith(unmarked(typed)));
 
 /** The highest number that this till gave, among all there are. */
 export const lastOf = (till: number, numbers: readonly number[]): number =>

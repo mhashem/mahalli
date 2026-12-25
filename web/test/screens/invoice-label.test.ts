@@ -27,6 +27,11 @@ it('is found with the till or without it', () => {
   expect(['1-1003', '2001003', '3'].map((t) => isInvoice(2_001_003, t))).toEqual([false, false, false]);
 });
 
+it('is found by the number pasted from a receipt, with its marks', () => {
+  expect(isInvoice(2_001_003, invoiceLabel(2_001_003))).toBe(true);
+  expect(isInvoice(1_001_003, invoiceLabel(2_001_003))).toBe(false);
+});
+
 it('the last of a till looks only at its own', () => {
   expect(lastOf(2, [])).toBe(2_001_000);
   expect(lastOf(2, [1005, 1_009_999, 2_001_004, 2_001_003, 3_001_001])).toBe(2_001_004);
