@@ -19,7 +19,7 @@ How an issue becomes a change on `main`. Every role runs in a **fresh context**:
 4. **Test**, when the change is something a person sees or money moves. The tester uses the app as that person.
 5. **Review.** Starts after CI is green. The reviewer reports; it changes no code. The verdict names the commit it read. A later commit that is more than a merge of `main` is read again.
 6. **Fix.** `CHANGES` goes to a new author context with the pull request and the findings. After one round of disagreement the decider settles it.
-7. **Merge.** Verdict `APPROVE`, CI green on top of the newest `main`. GitHub refuses anything else.
+7. **Merge.** Verdict `APPROVE`, CI green on top of the newest `main`. GitHub refuses anything else once the owner has imported `.github/rulesets/main.json` (Settings, Rules, Rulesets, Import a ruleset). A new CI job is added there too.
 8. **Watch `main`.** Its checks run again after the merge. Red `main` comes before any other work.
 9. **Look back**, after each batch of issues. A mistake seen twice becomes a check in a gate; when no machine can see it, a line in `docs/review.md`; a line in `AGENTS.md` last.
 
