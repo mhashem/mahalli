@@ -80,7 +80,7 @@ Times are UTC in the database; days are cut in the branch's time zone (`Asia/Bei
 
 `mahalli admin create --name <name> --phone <phone>` makes a platform admin. It asks for the password, or takes it from `MAHALLI_ADMIN_PASSWORD`.
 
-`mahalli demo` fills a demo account through the same API that tills and the portal call (`server/src/demo`).
+`mahalli demo` fills a demo account through the same API that tills and the portal call (`server/src/demo`). It takes its password like `admin create`, from `MAHALLI_DEMO_PASSWORD`.
 
 `docker compose up` starts Caddy (https), the server and PostgreSQL; [deploy](deploy.md) tells the rest. Configuration is environment variables listed in `.env.example`; a wrong one stops the server with its name. `/healthz` says the process is up, `/readyz` that the database answers. `/metrics` is Prometheus text and is only served on the internal port; any crate adds a number with the `metrics` macros.
 

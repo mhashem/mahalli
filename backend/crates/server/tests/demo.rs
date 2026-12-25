@@ -17,7 +17,7 @@ use tower::ServiceExt;
 /// Not a password of anything: it lives as long as one test.
 const PASSWORD: &str = "only-for-this-test";
 
-fn demo(db: &PgPool, args: &[&str], password: Option<&str>) -> Output {
+fn demo(db: &PgPool, args: &[&str], password: &str) -> Output {
     let options = db.connect_options();
     let url = env::var("DATABASE_URL").unwrap();
     let (server, _) = url.rsplit_once('/').unwrap();
@@ -27,10 +27,7 @@ fn demo(db: &PgPool, args: &[&str], password: Option<&str>) -> Output {
         "DATABASE_URL",
         format!("{server}/{}", options.get_database().unwrap()),
     );
-    command.env_remove("MAHALLI_DEMO_PASSWORD");
-    if let Some(password) = password {
-        command.env("MAHALLI_DEMO_PASSWORD", password);
-    }
+    command.env("MAHALLI_DEMO_PASSWORD", password);
     command.stdin(Stdio::null()).output().unwrap()
 }
 
@@ -101,11 +98,9 @@ async fn month(db: &PgPool) -> (String, String) {
 
 #[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
 async fn the_demo_is_a_shop_with_a_month_of_sales(db: PgPool) {
-    let made = demo(&db, &[], None);
+    let made = demo(&db, &[], PASSWORD);
     assert!(made.status.success(), "{made:?}");
-    let (phone, password) = (printed(&made, "Phone:"), printed(&made, "Password:"));
-    assert!(password.len() >= 16, "made at random");
-    let owner = Portal::sign_in(&db, &phone, &password).await;
+    let owner = Portal::sign_in(&db, &printed(&made, "Phone:"), PASSWORD).await;
 
     assert_eq!(owner.get("/branches").await.as_array().unwrap().len(), 2);
     let people = owner.get("/users").await;
@@ -138,7 +133,7 @@ async fn the_demo_is_a_shop_with_a_month_of_sales(db: PgPool) {
 /// Rebuilding from the events changes nothing, and no event was refused or came from outside a till.
 #[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
 async fn the_sales_of_the_demo_are_events_of_its_tills(db: PgPool) {
-    assert!(demo(&db, &[], Some(PASSWORD)).status.success());
+    assert!(demo(&db, &[], PASSWORD).status.success());
     let sales = count(&db, "select count(*) from sales").await;
     assert!(sales > 1_000, "{sales}");
     let sold = "select count(*) from events where type = 'sold' and device_id is not null";
@@ -155,15 +150,15 @@ async fn the_sales_of_the_demo_are_events_of_its_tills(db: PgPool) {
 
 #[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
 async fn the_demo_is_made_once_and_with_the_password_that_was_given(db: PgPool) {
-    let made = demo(&db, &[], Some(PASSWORD));
+    let made = demo(&db, &[], PASSWORD);
     assert!(made.status.success(), "{made:?}");
-    assert!(!format!("{made:?}").contains(PASSWORD), "it is known already");
+    assert!(!format!("{made:?}").contains(PASSWORD), "it is never printed");
     Portal::sign_in(&db, &printed(&made, "Phone:"), PASSWORD).await;
 
     let events = "select count(*) from events";
     let before = count(&db, events).await;
     for args in [&[][..], &["--beside-others"]] {
-        let again = demo(&db, args, Some(PASSWORD));
+        let again = demo(&db, args, PASSWORD);
         assert!(!again.status.success(), "{args:?}");
         assert!(text(&again.stderr).contains("already"), "{again:?}");
     }
@@ -176,17 +171,17 @@ async fn the_demo_keeps_away_from_other_accounts_unless_told(db: PgPool) {
     let shop = "with a as (insert into accounts (name) values ('a real shop') returning id)
                 insert into subscriptions (account_id, trial_ends) select id, now() from a";
     sqlx::query(shop).execute(&db).await.unwrap();
-    let refused = demo(&db, &[], Some(PASSWORD));
+    let refused = demo(&db, &[], PASSWORD);
     assert!(!refused.status.success());
     assert!(text(&refused.stderr).contains("--beside-others"), "{refused:?}");
     assert_eq!(count(&db, "select count(*) from accounts").await, 1);
 
-    let short = demo(&db, &["--beside-others"], Some("short"));
+    let short = demo(&db, &["--beside-others"], "short");
     assert!(!short.status.success(), "the password rules hold here too");
-    let wrong = demo(&db, &["--force"], Some(PASSWORD));
+    let wrong = demo(&db, &["--force"], PASSWORD);
     assert!(text(&wrong.stderr).contains("usage"), "{wrong:?}");
     assert_eq!(count(&db, "select count(*) from accounts").await, 1);
 
-    assert!(demo(&db, &["--beside-others"], Some(PASSWORD)).status.success());
+    assert!(demo(&db, &["--beside-others"], PASSWORD).status.success());
     assert_eq!(count(&db, "select count(*) from accounts").await, 2);
 }

@@ -32,7 +32,7 @@ Make yourself a platform admin, who signs in at `/admin`. It asks for a password
 docker compose exec server /mahalli admin create --name "Your name" --phone "03 123 456"
 ```
 
-To look around first, fill a demo shop: `docker compose exec server /mahalli demo`. It prints how to sign in. Do this only on a machine that is for trying: an account cannot be deleted, and the command refuses a database with other accounts unless it gets `--beside-others`.
+To look around first, fill a demo shop: `docker compose exec server /mahalli demo`. It asks for a password and prints the rest of the sign-in. Do this only on a machine that is for trying: an account cannot be deleted, and the command refuses a database with other accounts unless it gets `--beside-others`.
 
 **To build elsewhere** (same kind of processor), run there `export VERSION=...`, `DOMAIN=- DB_PASSWORD=- docker compose build` and then `docker save mahalli:$VERSION | gzip | ssh machine 'gunzip | docker load'`.
 

@@ -112,8 +112,8 @@ grep --quiet --ignore-case '^x-changed: yes' "$work/headers"
 step "the demo"
 if docker compose exec -T server /mahalli demo 2>"$work/demo"; then echo "the demo ran beside a real shop" >&2; exit 1; fi
 grep --quiet -- --beside-others "$work/demo"
-docker compose exec -T server /mahalli demo --beside-others >"$work/demo"
-grep --quiet 'Password: ' "$work/demo"
+docker compose exec -T --env MAHALLI_DEMO_PASSWORD="$password" server /mahalli demo --beside-others >"$work/demo"
+grep --quiet 'Phone: ' "$work/demo"
 
 step "the database stops and comes back"
 docker compose stop db

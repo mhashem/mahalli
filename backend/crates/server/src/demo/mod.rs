@@ -13,10 +13,10 @@ use mahalli_domain::phone::Phone;
 use mahalli_store::{PgPool, credentials, platform};
 use time::OffsetDateTime;
 
-use crate::{config, setting};
+use crate::{admin, config, setting};
 
 const USAGE: &str = "usage: mahalli demo [--beside-others]
-Fills a demo account. Its password is made at random and printed, or taken from MAHALLI_DEMO_PASSWORD.
+Fills a demo account. Its password is asked for, or taken from MAHALLI_DEMO_PASSWORD, and never printed.
 It refuses a database that holds other accounts, unless --beside-others says that this is meant.";
 
 pub async fn run() -> anyhow::Result<()> {
@@ -26,7 +26,6 @@ pub async fn run() -> anyhow::Result<()> {
         ["--beside-others"] => true,
         _ => bail!(USAGE),
     };
-    let given = setting("MAHALLI_DEMO_PASSWORD");
     let database = config::database_options(setting).map_err(anyhow::Error::msg)?;
     let db = mahalli_store::pool(database, 2);
     mahalli_store::migrate(&db)
@@ -35,8 +34,7 @@ pub async fn run() -> anyhow::Result<()> {
     let now = OffsetDateTime::now_utc();
     check_room(&db, beside_others, now).await?;
 
-    let random = || hex::encode(rand::random::<[u8; 12]>());
-    let password = given.clone().unwrap_or_else(random);
+    let password = admin::password("MAHALLI_DEMO_PASSWORD")?;
     let state = AppState {
         db,
         clock: Clock::system(),
@@ -50,12 +48,10 @@ pub async fn run() -> anyhow::Result<()> {
 
 Portal, at /owner
   Phone:    {}
-  Password: {}
-  The manager of the first branch signs in with {} and the same password.
+  The manager of the first branch signs in with {}; both have the password that you gave.
 
 Till, at /: sign in as the owner and link it to a branch. Then pick a name and type its pin:",
         shop::OWNER_PHONE,
-        given.map_or(password, |_| "the one in MAHALLI_DEMO_PASSWORD".into()),
         shop::MANAGER_PHONE,
     );
     for person in people {

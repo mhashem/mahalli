@@ -18,7 +18,7 @@ pub async fn run() -> anyhow::Result<()> {
         _ => bail!(USAGE),
     };
     let database = config::database_options(setting).map_err(anyhow::Error::msg)?;
-    let password = password()?;
+    let password = password("MAHALLI_ADMIN_PASSWORD")?;
     let db = mahalli_store::pool(database, 1);
     mahalli_store::migrate(&db)
         .await
@@ -28,8 +28,9 @@ pub async fn run() -> anyhow::Result<()> {
     Ok(())
 }
 
-fn password() -> anyhow::Result<String> {
-    if let Ok(password) = env::var("MAHALLI_ADMIN_PASSWORD") {
+/// From this environment variable, or else asked for.
+pub fn password(variable: &str) -> anyhow::Result<String> {
+    if let Some(password) = setting(variable) {
         return Ok(password);
     }
     let typed = rpassword::prompt_password("Password: ").context("cannot ask for the password")?;
