@@ -54,8 +54,9 @@ export function Home({ query, branches }: { query: URLSearchParams; branches: Fe
 
 /** Someone who left before the first till finds the way again here. */
 function FirstTill({ branches }: { branches: Branch[] | null }) {
-  const [first] = branches ?? [];
-  if (!first || branches?.some((b) => b.devices > 0)) return null;
+  const first = branches?.find((b) => b.active);
+  // a till whose code was made and never used sells nothing yet
+  if (!first || branches?.some((b) => b.devices > 0 && b.lastSeenAt !== null)) return null;
   return (
     <Card tone="sun" title="باقي خطوة: اربط الكاسة">
       <p>الكاسة هي الجهاز يلي بتبيع عليه. بدها دقيقة.</p>

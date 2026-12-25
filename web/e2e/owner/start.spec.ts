@@ -1,7 +1,19 @@
 import type { Page } from '@playwright/test';
 import jsqr from 'jsqr';
 import { expect, PASSWORD, test } from '../server/test.ts';
-import { addBranch, fillSignIn, OWNER, place, sheet, signIn, sync, tap, title, toast } from './steps.ts';
+import {
+  addBranch,
+  branchesOf,
+  fillSignIn,
+  OWNER,
+  place,
+  sheet,
+  signIn,
+  sync,
+  tap,
+  title,
+  toast,
+} from './steps.ts';
 
 // the package is an old one: node and TypeScript do not agree on where its function is
 const readCode = (jsqr as unknown as { default?: typeof jsqr }).default ?? jsqr;
@@ -51,6 +63,44 @@ test('from nothing to the first till: three questions, a PIN and a code', async 
   expect(Date.now() - started).toBeLessThan(120_000);
   await tap(page, 'خلصنا');
   await expect(page.getByText('بعنا اليوم')).toBeVisible();
+});
+
+/** Everywhere a page can leave something behind */
+const kept = () => [
+  document.documentElement.outerHTML,
+  { ...localStorage },
+  { ...sessionStorage },
+  location.href,
+];
+test('a code that no till used is not a till: the first page still asks for one, in a branch that is on', async ({
+  page,
+  server,
+  signUp,
+}) => {
+  const owner = await signUp(OWNER);
+  const [first] = await branchesOf(owner);
+  const second = await addBranch(owner, 'جبيل');
+  await owner.send('PATCH', `/branches/${first?.id}`, { active: false });
+  await signIn(page);
+  await tap(page, 'اربط الكاسة');
+  await expect(page).toHaveURL(new RegExp(`/branches/${second.id}/till$`));
+  await page.getByLabel('رقمك السرّي').fill('1234');
+  await page.getByRole('main').getByRole('button', { name: 'طلّع الكود' }).dblclick();
+  const link = await page.getByRole('link', { name: 'افتح الكاسة هون' }).getAttribute('href');
+  const token = decodeURIComponent(link?.split('=')[1] ?? '');
+  expect(await owner.get<object[]>(`/branches/${second.id}/devices`)).toHaveLength(1); // two taps, one till
+
+  // gone before the other device read it: the code is nowhere any more
+  await place(page, 'اليوم');
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'طلّع الكود' })).toBeVisible();
+  expect(JSON.stringify(await page.evaluate(kept))).not.toContain(token);
+  await place(page, 'اليوم');
+  await expect(page.getByText('باقي خطوة')).toBeVisible();
+  await sync(server.url, token);
+  await page.reload();
+  await expect(page.getByText('كلو تمام')).toBeVisible();
+  await expect(page.getByText('باقي خطوة')).toHaveCount(0);
 });
 
 test('says at each question what is missing, and keeps what was typed on the way back', async ({

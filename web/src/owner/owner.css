@@ -14,6 +14,19 @@
   max-width: 1160px;
   margin-inline: auto;
 }
+/* a name may be 80 letters without a space: it breaks, and what stands next to it keeps its place */
+:is(.own-page, .own-home) {
+  overflow-wrap: anywhere;
+}
+.own-page .mh-table {
+  overflow-wrap: normal; /* it walks sideways by itself */
+}
+.own-page .mh-rank__text b {
+  flex: none;
+}
+.own-page .mh-chips--fill .mh-chip {
+  max-width: 100%;
+}
 .own-head {
   display: flex;
   min-height: 52px;

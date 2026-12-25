@@ -1,7 +1,18 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../server/test.ts';
-import { addManager, busyShop, OWNER, sheet, signIn, title } from './steps.ts';
+import {
+  addBranch,
+  addManager,
+  addTill,
+  busyShop,
+  OWNER,
+  sheet,
+  signIn,
+  sold,
+  sync,
+  title,
+} from './steps.ts';
 
 const PICTURES = process.env.PICTURES;
 /** Where to look at the screens: `PICTURES=/tmp/owner npx playwright test e2e/owner/every-page.spec.ts` */
@@ -117,4 +128,32 @@ test('axe finds nothing, everything can be tapped, and nothing hangs over the si
   await page.getByRole('button', { name: 'طلّع الكود' }).click();
   await expect(page.getByRole('img', { name: 'كود الكاسة' })).toBeVisible();
   await faults(page, '/code');
+});
+
+/** Cards with text over their side: it may hang out where the page does not walk. */
+const hanging = () =>
+  [...document.querySelectorAll('.mh-card, .mh-chart, .mh-row, dialog')].filter(
+    (x) => x.scrollWidth > x.clientWidth,
+  ).length;
+test('names of 80 letters without a space stay in their place', async ({ page, server, signUp }) => {
+  const long = 'ميني_ماركت_الضيعة_'.repeat(5).slice(0, 80);
+  const owner = await signUp({ ...OWNER, account: long, name: long });
+  const { user } = await owner.get<{ user: { id: string } }>('/me');
+  const { id } = await addBranch(owner, long);
+  const sale = sold({ by: user.id, no: 1, name: 'خبز', qty: 2, price: 1_250 });
+  const { rejected } = await sync(server.url, await addTill(owner, id, long), [sale]);
+  expect(rejected).toEqual([]); // so that a long name stands next to an amount
+  await signIn(page);
+  await expect(page.getByText('بعنا اليوم')).toBeVisible();
+  const all = ['', '/reports', '/branches', `/branches/${id}`, `/branches/${id}/till`, '/people'];
+  for (const path of [...all, `/people/${user.id}`, '/account']) {
+    await page.goto(`/owner${path}`);
+    await expect(page.getByRole('main').getByText(long).first()).toBeVisible();
+    await faults(page, `/long${path.replace(id, 'id').replace(user.id, 'id')}`, false);
+    expect(await page.evaluate(hanging), path).toBe(0);
+  }
+  await page.goto('/owner/branches');
+  await page.getByRole('button', { name: 'فرع جديد' }).click();
+  await faults(page, '/long-sheet', false);
+  expect(await page.evaluate(hanging)).toBe(0);
 });
