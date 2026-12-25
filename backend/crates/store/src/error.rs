@@ -32,6 +32,8 @@ pub enum Error {
     PlanRetired,
     #[error("a discount needs an end")]
     EndlessDiscount,
+    #[error("the offer has given more places than that")]
+    OfferTaken,
     /// Someone else holds what this needs for too long.
     #[error("busy")]
     Busy,
@@ -51,6 +53,7 @@ impl From<sqlx::Error> for Error {
             Some("users_phone_key" | "platform_admins_phone_key") => Self::PhoneTaken,
             Some("users_portal_needs_password" | "users_cashier_has_pin_only") => Self::IncompleteUser,
             Some("subscriptions_discount_has_an_end") => Self::EndlessDiscount,
+            Some("launch_offer_check") => Self::OfferTaken,
             // The id is a payment of another account, or it would have been seen before.
             Some("payments_pkey") => Self::NotFound,
             _ => Self::Database(error),

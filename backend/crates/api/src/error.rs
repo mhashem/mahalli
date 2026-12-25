@@ -90,6 +90,7 @@ impl From<StoreError> for ApiError {
             }
             StoreError::PlanRetired => Self::Conflict("هالاشتراك وقف، نقّي غيرو"),
             StoreError::EndlessDiscount => Self::BadRequest("اكتب لأيمتى الحسم"),
+            StoreError::OfferTaken => Self::Conflict("في محلات أكتر من هيك أخدت العرض، اكتب رقم أكبر"),
             StoreError::PasswordChanged => Self::SIGN_IN,
             StoreError::LogChanged => Self::LogChanged,
             StoreError::Busy => Self::TooMany {
