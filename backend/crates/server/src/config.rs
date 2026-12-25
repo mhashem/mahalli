@@ -6,6 +6,7 @@ use axum::http::Uri;
 use mahalli_store::PgConnectOptions;
 
 use crate::caller::TrustedProxies;
+use crate::whatsapp;
 
 pub struct Config {
     pub database: PgConnectOptions,
@@ -16,12 +17,14 @@ pub struct Config {
     /// Whether people reach us over https.
     pub https: bool,
     pub trusted_proxies: TrustedProxies,
+    /// `None`: off.
+    pub whatsapp: Option<whatsapp::Settings>,
 }
 
 impl Config {
     /// Everything that is wrong comes back at once, by name. Never the value: it could be a secret.
     pub fn read(setting: impl Fn(&str) -> Option<String>) -> Result<Self, Vec<String>> {
-        let mut settings = Settings {
+        let mut settings = Reader {
             setting,
             wrong: Vec::new(),
         };
@@ -31,6 +34,7 @@ impl Config {
         let web_dir = settings.take("WEB_DIR", Some(""), web_dir);
         let https = settings.take("PUBLIC_URL", Some("http://localhost:8080"), is_https);
         let trusted_proxies = settings.take("TRUSTED_PROXIES", Some(""), str::parse);
+        let whatsapp = whatsapp::read(&mut settings);
         let config = (|| {
             Some(Self {
                 database: database?,
@@ -39,6 +43,7 @@ impl Config {
                 web_dir: web_dir?,
                 https: https?,
                 trusted_proxies: trusted_proxies?,
+                whatsapp: whatsapp?,
             })
         })();
         config.ok_or(settings.wrong)
@@ -58,13 +63,13 @@ pub fn database_options(setting: impl Fn(&str) -> Option<String>) -> Result<PgCo
     database(&url).map_err(|why| format!("DATABASE_URL: {why}"))
 }
 
-struct Settings<F> {
-    setting: F,
+pub struct Reader<F> {
+    pub setting: F,
     wrong: Vec<String>,
 }
 
-impl<F: Fn(&str) -> Option<String>> Settings<F> {
-    fn take<T>(
+impl<F: Fn(&str) -> Option<String>> Reader<F> {
+    pub fn take<T>(
         &mut self,
         name: &str,
         otherwise: Option<&str>,

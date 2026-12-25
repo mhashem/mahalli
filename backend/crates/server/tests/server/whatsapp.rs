@@ -34,10 +34,11 @@ async fn without_keys_the_webhook_is_not_there_and_no_job_runs(db: PgPool) {
     .await
     .unwrap();
     tokio::time::sleep(Duration::from_millis(2500)).await;
-    let waiting: i64 = sqlx::query_scalar("select count(*) from whatsapp_inbox where next_try_at is not null")
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let waiting: i64 =
+        sqlx::query_scalar("select count(*) from whatsapp_inbox where next_try_at is not null")
+            .fetch_one(&db)
+            .await
+            .unwrap();
     assert_eq!(waiting, 1, "a job took it");
 }
 
@@ -53,9 +54,15 @@ async fn a_question_is_answered_at_meta(db: PgPool) {
     let meta = Router::new().fallback(take).with_state(seen.clone());
     tokio::spawn(async move { axum::serve(listener, meta).await });
 
-    let server = with_keys(Settings::of(&db)).set("WHATSAPP_API_URL", &url).start_ready().await;
+    let server = with_keys(Settings::of(&db))
+        .set("WHATSAPP_API_URL", &url)
+        .start_ready()
+        .await;
     let handshake = server.get(HANDSHAKE).await;
-    assert_eq!((handshake.status().as_u16(), handshake.text().await.unwrap()), (200, "42".into()));
+    assert_eq!(
+        (handshake.status().as_u16(), handshake.text().await.unwrap()),
+        (200, "42".into())
+    );
 
     // Signed once with openssl: `printf %s "$BODY" | openssl dgst -sha256 -hmac key`.
     let body = r#"{"entry":[{"changes":[{"value":{"metadata":{"phone_number_id":"1000001"},"messages":[{"id":"wamid.a","from":"9613000001","type":"text","text":{"body":"1"}}]}}]}]}"#;
@@ -91,7 +98,10 @@ fn half_of_the_keys_is_a_mistake_that_is_named() {
         "WHATSAPP_PHONE_NUMBER_ID",
         "WHATSAPP_API_VERSION",
     ] {
-        assert!(said.contains(&format!("\n  {name}: ")), "{name} is missing in: {said}");
+        assert!(
+            said.contains(&format!("\n  {name}: ")),
+            "{name} is missing in: {said}"
+        );
     }
     assert!(!said.contains("hush"), "{said}");
 }

@@ -23,6 +23,7 @@ pub mod sessions;
 pub mod subscriptions;
 pub mod sync;
 pub mod users;
+pub mod whatsapp;
 
 pub use actor::Actor;
 pub use connection::{answers, migrate, pool};

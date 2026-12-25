@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use anyhow::Context;
 use axum::Router;
+use mahalli_api::WhatsApp;
 use metrics_exporter_prometheus::PrometheusHandle;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{Signal, SignalKind, signal};
@@ -14,18 +15,18 @@ use tokio_util::task::TaskTracker;
 use crate::config::Config;
 use crate::database::{Database, LONGEST_CALL};
 use crate::jobs::Jobs;
-use crate::{app, health, metrics};
+use crate::{app, health, metrics, whatsapp};
 
 /// A little more than the longest call. `stop_grace_period` in `compose.yaml` must be longer still.
 const LONGEST_STOP: Duration = LONGEST_CALL.saturating_add(Duration::from_secs(5));
 
-pub async fn run(config: Config) -> anyhow::Result<()> {
+pub async fn run(mut config: Config) -> anyhow::Result<()> {
     // First of all, so a stop that comes early is not lost.
     let mut asked_to_stop = StopSignals::new()?;
     let handle = metrics::install()?;
-    let server = Server::start(&config, &handle).await?;
+    let server = Server::start(&mut config, &handle).await?;
     let outcome = tokio::select! {
-        outcome = work(&server.database, &server.jobs, handle) => outcome,
+        outcome = work(&server, handle) => outcome,
         () = asked_to_stop.next() => Ok(()),
     };
     stop(server).await;
@@ -42,22 +43,29 @@ struct Server {
     listeners: TaskTracker,
     jobs: Jobs,
     database: Database,
+    whatsapp: Option<WhatsApp>,
 }
 
 impl Server {
     /// Answers from now on, though without a database it can only say so.
-    async fn start(config: &Config, handle: &PrometheusHandle) -> anyhow::Result<Self> {
+    async fn start(config: &mut Config, handle: &PrometheusHandle) -> anyhow::Result<Self> {
         let (public, internal) = (
             listen(config.listen).await?,
             listen(config.internal_listen).await?,
         );
         let (at, internal_at) = (public.local_addr()?, internal.local_addr()?);
         let database = Database::new(config.database.clone());
+        let settings = config.whatsapp.take();
+        let whatsapp = settings.map(|s| whatsapp::build(s, &database)).transpose()?;
         let inside =
             health::routes(database.clone()).merge(metrics::routes(handle.clone(), database.clone()));
 
         let (stop, listeners) = (CancellationToken::new(), TaskTracker::new());
-        listeners.spawn(serve(public, app::app(config, database.clone()), stop.clone()));
+        listeners.spawn(serve(
+            public,
+            app::app(config, database.clone(), whatsapp.clone()),
+            stop.clone(),
+        ));
         listeners.spawn(serve(internal, inside, stop.clone()));
         tracing::info!(public = %at, internal = %internal_at, "listening");
         Ok(Self {
@@ -65,6 +73,7 @@ impl Server {
             stop,
             listeners,
             database,
+            whatsapp,
         })
     }
 
@@ -79,13 +88,17 @@ impl Server {
 }
 
 /// Goes on until it is dropped, or something is wrong that waiting does not cure.
-async fn work(database: &Database, jobs: &Jobs, handle: PrometheusHandle) -> anyhow::Result<()> {
+async fn work(server: &Server, handle: PrometheusHandle) -> anyhow::Result<()> {
+    let Server { database, jobs, .. } = server;
     database.prepare().await.context("cannot prepare the database")?;
     jobs.every("metrics", Duration::from_secs(5), move || {
         let handle = handle.clone();
         async move { handle.run_upkeep() }
     });
-    tracing::info!("ready");
+    if let Some(whatsapp) = &server.whatsapp {
+        whatsapp::start(jobs, database, whatsapp);
+    }
+    tracing::info!(whatsapp = server.whatsapp.is_some(), "ready");
     database.watch().await;
     Ok(())
 }

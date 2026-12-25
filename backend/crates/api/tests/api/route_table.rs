@@ -140,7 +140,11 @@ async fn without_a_session_every_route_answers_401(db: PgPool) {
             .with_header("cookie", "mahalli_session=made-up")
             .with_header("authorization", "Bearer x"),
     ];
-    for route in routes().list().iter().filter(|r| !matches!(r.auth, Auth::Open | Auth::Meta)) {
+    for route in routes()
+        .list()
+        .iter()
+        .filter(|r| !matches!(r.auth, Auth::Open | Auth::Meta))
+    {
         let path = route.path.replace("{id}", "00000000-0000-4000-8000-000000000000");
         for guest in &guests {
             guest
@@ -211,7 +215,11 @@ async fn a_route_is_guarded_the_way_its_label_says(db: PgPool) {
     server.owner("03 000 001").await;
     let admin = server.admin().await;
     admin.post("/admin/logout", json!({})).await;
-    for route in routes().list().iter().filter(|r| !matches!(r.auth, Auth::Open | Auth::Meta)) {
+    for route in routes()
+        .list()
+        .iter()
+        .filter(|r| !matches!(r.auth, Auth::Open | Auth::Meta))
+    {
         let path = route.path.replace("{id}", "00000000-0000-4000-8000-000000000000");
         let method = route.method.as_str();
         // Signing out is one of the routes, so each turn signs in again.

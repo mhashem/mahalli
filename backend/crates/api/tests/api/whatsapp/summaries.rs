@@ -62,7 +62,10 @@ async fn it_goes_out_once_a_day_at_the_hour_that_each_chose(db: PgPool) {
     world.server.pass(HOUR);
     let sent = world.round().await;
     assert_eq!(sent.len(), 1);
-    assert_eq!((sent[0].0.as_str(), &sent[0].1[2]), ("+9613000002", &usd_text(1_234)));
+    assert_eq!(
+        (sent[0].0.as_str(), &sent[0].1[2]),
+        ("+9613000002", &usd_text(1_234))
+    );
     assert!(!sent[0].1[4].contains("تاني"));
     world.server.pass(23 * HOUR);
     assert_eq!(world.round().await[0].1[1], "2026-01-02");
@@ -104,9 +107,15 @@ async fn in_the_morning_it_tells_of_yesterday(db: PgPool) {
     let owner = world.server.owner("03 000 001").await;
     sell(&world.server, &owner, &owner.first_branch().await, 1_234, 4).await;
     choose(&owner, json!(8)).await;
-    assert_eq!(world.round().await[0].1[1..3], ["2025-12-31".to_owned(), usd_text(0)]);
+    assert_eq!(
+        world.round().await[0].1[1..3],
+        ["2025-12-31".to_owned(), usd_text(0)]
+    );
     world.server.pass(22 * HOUR);
-    assert_eq!(world.round().await[0].1[1..3], ["2026-01-01".to_owned(), usd_text(1_234)]);
+    assert_eq!(
+        world.round().await[0].1[1..3],
+        ["2026-01-01".to_owned(), usd_text(1_234)]
+    );
 }
 
 #[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
@@ -119,12 +128,17 @@ async fn it_stops_when_they_say_so_or_are_turned_off(db: PgPool) {
     choose(&manager, json!(12)).await;
     choose(&owner, json!(12)).await;
     choose(&owner, Value::Null).await;
-    owner.patch(&format!("/users/{user}"), json!({ "active": false })).await;
+    owner
+        .patch(&format!("/users/{user}"), json!({ "active": false }))
+        .await;
     world.server.pass(5 * HOUR);
     assert_eq!(world.round().await, []);
     for hour in [json!(24), json!(-1), json!("9"), json!(1.5)] {
         let reply = owner.patch("/me/summary", json!({ "hour": hour })).await;
         reply.refused(400, "bad_request");
     }
-    owner.patch("/me/summary", json!({})).await.refused(400, "bad_request");
+    owner
+        .patch("/me/summary", json!({}))
+        .await
+        .refused(400, "bad_request");
 }

@@ -24,7 +24,10 @@ async fn asked(db: PgPool, answers: &[Answer]) -> (World, FakeMeta) {
 async fn meta_gets_the_documented_request(db: PgPool) {
     let (world, meta) = asked(db, &[]).await;
     world.whatsapp.send_messages().await;
-    let owner = world.server.sign_in("03 000 001", &crate::support::PASSWORD).await;
+    let owner = world
+        .server
+        .sign_in("03 000 001", &crate::support::PASSWORD)
+        .await;
     let reply = owner.patch("/me/summary", json!({ "hour": 0 })).await;
     assert_eq!(reply.status, 200, "{}", reply.body);
     world.whatsapp.queue_summaries().await;
@@ -60,7 +63,11 @@ async fn meta_gets_the_documented_request(db: PgPool) {
 
 #[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
 async fn a_429_a_500_and_a_timeout_are_tried_again_until_it_is_sent_once(db: PgPool) {
-    let answers = [Answer::Refuse(429, 130_429), Answer::Refuse(500, 1), Answer::Silence];
+    let answers = [
+        Answer::Refuse(429, 130_429),
+        Answer::Refuse(500, 1),
+        Answer::Silence,
+    ];
     let (world, meta) = asked(db, &answers).await;
     let mut tries = Vec::new();
     for second in 0..200 {

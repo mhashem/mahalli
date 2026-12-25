@@ -61,7 +61,10 @@ fn it_reads_texts_and_buttons() {
         OURS,
     );
     let phone = "+9613000001";
-    assert_eq!(texts(&found), [("a", phone, "1"), ("b", phone, "مبارح"), ("c", phone, "")]);
+    assert_eq!(
+        texts(&found),
+        [("a", phone, "1"), ("b", phone, "مبارح"), ("c", phone, "")]
+    );
 }
 
 #[test]
@@ -78,8 +81,17 @@ fn it_leaves_what_is_not_a_question_to_us() {
         7,
         good,
     ]);
-    assert_eq!(texts(&inbound::read(&call(OURS, &bad), OURS)), [("a", "+9613000001", "1")]);
-    for body in ["", "[]", "{}", "not json", r#"{"entry":[{"changes":[{"value":{"statuses":[{}]}}]}]}"#] {
+    assert_eq!(
+        texts(&inbound::read(&call(OURS, &bad), OURS)),
+        [("a", "+9613000001", "1")]
+    );
+    for body in [
+        "",
+        "[]",
+        "{}",
+        "not json",
+        r#"{"entry":[{"changes":[{"value":{"statuses":[{}]}}]}]}"#,
+    ] {
         assert_eq!(inbound::read(body.as_bytes(), OURS).len(), 0, "{body}");
     }
 }

@@ -82,7 +82,15 @@ fn a_name_must_be_exactly_one_of_ours() {
     for question in Question::ALL {
         assert_eq!(Question::named(question.name()), Some(question));
     }
-    for name in ["", "Today", "today\n", " today", "sales are $500", "month", "today yesterday"] {
+    for name in [
+        "",
+        "Today",
+        "today\n",
+        " today",
+        "sales are $500",
+        "month",
+        "today yesterday",
+    ] {
         assert_eq!(Question::named(name), None, "{name:?}");
     }
 }

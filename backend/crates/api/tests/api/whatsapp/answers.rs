@@ -33,17 +33,26 @@ async fn the_answers_equal_the_reports(db: PgPool) {
             assert!(text.contains(sum["name"].as_str().unwrap()), "{text}");
         }
         for name in ["profit", "spent"] {
-            assert!(text.contains(&usd_text(today[name].as_i64().unwrap())), "{name}: {text}");
+            assert!(
+                text.contains(&usd_text(today[name].as_i64().unwrap())),
+                "{name}: {text}"
+            );
         }
         assert!(text.contains("2026-01-01"), "{text}");
     };
     same_numbers(&world.ask(OWNER, "1").await);
     let empty = world.ask(OWNER, "٢").await;
-    assert!(empty.contains(&usd_text(0)) && empty.contains("2025-12-31"), "{empty}");
+    assert!(
+        empty.contains(&usd_text(0)) && empty.contains("2025-12-31"),
+        "{empty}"
+    );
 
     let attention = owner.get("/reports/attention").await.body;
     let low = world.ask(OWNER, "شو ناقصنا؟").await;
-    assert!(low.contains(&attention["counts"]["low_stock"].to_string()), "{low}");
+    assert!(
+        low.contains(&attention["counts"]["low_stock"].to_string()),
+        "{low}"
+    );
     let items = attention["items"].as_array().unwrap();
     for item in items.iter().filter(|x| x["kind"] == "low_stock") {
         assert!(low.contains(item["text"].as_str().unwrap()), "{low}");
@@ -97,7 +106,10 @@ async fn a_stranger_gets_one_line_a_day_and_learns_nothing(db: PgPool) {
     let first = owner.first_branch().await;
     sell(&world.server, &owner, &first, 1_234, 4).await;
     let line = world.ask("9613999999", "1").await;
-    assert!(!line.contains('\n') && !line.contains(|c: char| c.is_numeric()), "{line}");
+    assert!(
+        !line.contains('\n') && !line.contains(|c: char| c.is_numeric()),
+        "{line}"
+    );
     for id in ["b", "c"] {
         world.receive(id, "9613999999", "3").await;
     }
@@ -110,7 +122,9 @@ async fn a_stranger_gets_one_line_a_day_and_learns_nothing(db: PgPool) {
     let mut with_phone = cashier(&[&first]);
     with_phone["phone"] = json!("03 000 003");
     owner.create("/users", with_phone).await;
-    owner.patch(&format!("/users/{user}"), json!({ "active": false })).await;
+    owner
+        .patch(&format!("/users/{user}"), json!({ "active": false }))
+        .await;
     assert_eq!(world.ask(MANAGER, "1").await, line, "turned off");
     assert_eq!(world.ask("9613000003", "1").await, line, "a cashier");
     world.server.run("update accounts set active = false").await;
@@ -146,7 +160,11 @@ async fn an_assistant_can_only_pick_one_of_our_reports(db: PgPool) {
         assert_eq!(answer(Ok(other), "كيف الشغل").await, menu, "{other}");
     }
     assert_eq!(answer(Err(()), "كيف الشغل").await, menu);
-    assert_eq!(answer(Ok("today"), "3").await, low, "it is not asked when the words are clear");
+    assert_eq!(
+        answer(Ok("today"), "3").await,
+        low,
+        "it is not asked when the words are clear"
+    );
 }
 
 #[sqlx::test(migrator = "mahalli_store::MIGRATOR")]

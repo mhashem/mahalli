@@ -23,10 +23,7 @@ async fn a_wrong_missing_or_short_signature_stores_nothing(db: PgPool) {
         Some(&of_another),
     ];
     for case in cases {
-        world
-            .call_signed(&body, case)
-            .await
-            .refused(401, "unauthorized");
+        world.call_signed(&body, case).await.refused(401, "unauthorized");
     }
     assert_eq!(world.server.count(STORED).await, 0);
     assert_eq!(world.call_signed(&body, Some(&right)).await.status, 200);
@@ -50,7 +47,11 @@ async fn the_same_message_three_times_gets_one_answer(db: PgPool) {
 #[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
 async fn a_call_it_cannot_use_is_taken_and_left(db: PgPool) {
     let world = World::new(db);
-    for body in ["{}", "not json", r#"{"entry":[{"changes":[{"value":{"statuses":[{"id":"x"}]}}]}]}"#] {
+    for body in [
+        "{}",
+        "not json",
+        r#"{"entry":[{"changes":[{"value":{"statuses":[{"id":"x"}]}}]}]}"#,
+    ] {
         assert_eq!(world.call(body).await.status, 200, "or Meta sends it for days");
     }
     assert_eq!(world.server.count(STORED).await, 0);
@@ -63,11 +64,18 @@ async fn meta_can_check_that_the_address_is_ours(db: PgPool) {
     let ask = async |mode: &str, token: &str| {
         let token = token.replace(' ', "%20");
         let query = format!("hub.mode={mode}&hub.verify_token={token}&hub.challenge=0123");
-        guest.open("GET", &format!("/webhook/whatsapp?{query}"), Body::empty()).await
+        guest
+            .open("GET", &format!("/webhook/whatsapp?{query}"), Body::empty())
+            .await
     };
     let answer = ask("subscribe", VERIFY).await;
     assert_eq!(answer.status(), 200);
-    assert!(answer.headers()["content-type"].to_str().unwrap().starts_with("text/plain"));
+    assert!(
+        answer.headers()["content-type"]
+            .to_str()
+            .unwrap()
+            .starts_with("text/plain")
+    );
     let text = axum::body::to_bytes(answer.into_body(), 100).await.unwrap();
     assert_eq!(&text[..], b"0123");
     for (mode, token) in [("subscribe", "wrong"), ("subscribe", ""), ("unsubscribe", VERIFY)] {
@@ -98,5 +106,8 @@ async fn what_people_wrote_is_not_kept(db: PgPool) {
     assert_eq!(world.server.count(kept).await, 0);
     world.server.pass(std::time::Duration::from_secs(31 * 24 * 3600));
     world.whatsapp.tidy().await;
-    assert_eq!(world.server.count(STORED).await + world.server.count(TO_SEND).await, 0);
+    assert_eq!(
+        world.server.count(STORED).await + world.server.count(TO_SEND).await,
+        0
+    );
 }

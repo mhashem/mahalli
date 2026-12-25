@@ -2,7 +2,7 @@
 use std::sync::Arc;
 
 use axum::body::Body;
-use mahalli_api::WhatsApp;
+use mahalli_api::{AppState, WhatsApp};
 use mahalli_whatsapp::fake::FakeMessenger;
 use mahalli_whatsapp::{Assistant, AssistantError, Keys, Message, Messenger};
 use ring::hmac;
@@ -41,11 +41,18 @@ impl World {
         messenger: Arc<dyn Messenger>,
         assistant: Option<Arc<dyn Assistant>>,
     ) -> Self {
-        let server = Server::new(db);
-        let whatsapp = server.whatsapp(messenger, assistant);
+        let mut whatsapp = None;
+        let server = Server::new(db).with_router(|state| {
+            let (db, clock) = (state.db.clone(), state.clock.clone());
+            whatsapp = Some(WhatsApp::new(db, clock, keys(), messenger, assistant));
+            mahalli_api::app(AppState {
+                whatsapp: whatsapp.clone(),
+                ..state
+            })
+        });
         Self {
-            server: server.with_whatsapp(whatsapp.clone()),
-            whatsapp,
+            server,
+            whatsapp: whatsapp.unwrap(),
             sent: Arc::default(),
         }
     }
@@ -94,7 +101,7 @@ pub fn text_of(message: &Message) -> String {
     }
 }
 
-pub fn keys() -> Keys {
+fn keys() -> Keys {
     Keys {
         phone_number_id: OUR_NUMBER.into(),
         app_secret: SECRET.into(),
@@ -128,7 +135,9 @@ pub struct Says(pub Result<&'static str, ()>);
 #[async_trait::async_trait]
 impl Assistant for Says {
     async fn choose(&self, _: &str) -> Result<String, AssistantError> {
-        self.0.map(str::to_owned).map_err(|()| AssistantError::Unreachable)
+        self.0
+            .map(str::to_owned)
+            .map_err(|()| AssistantError::Unreachable)
     }
 }
 
@@ -140,7 +149,10 @@ pub async fn sell(server: &Server, owner: &Client<'_>, branch: &str, total: i64,
     let events = [
         sold(server, &by, 1001, "usd", total),
         event(server, json!({ "type": "itemSaved", "item": item })),
-        event(server, json!({ "type": "stockCounted", "itemId": "milk", "qty": stock })),
+        event(
+            server,
+            json!({ "type": "stockCounted", "itemId": "milk", "qty": stock }),
+        ),
     ];
     let answer = till.sync(&events).await;
     assert_eq!(answer["rejected"], json!([]), "{answer}");

@@ -8,8 +8,7 @@ use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Request, header};
 use axum::response::Response;
-use mahalli_api::{AppState, Clock, WhatsApp};
-use mahalli_whatsapp::{Assistant, Messenger};
+use mahalli_api::{AppState, Clock};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use time::OffsetDateTime;
@@ -70,25 +69,6 @@ impl Server {
         self.with_router(|state| {
             mahalli_api::app(AppState {
                 behind_proxy: true,
-                ..state
-            })
-        })
-    }
-
-    /// WhatsApp with the clock and the database of this server.
-    pub fn whatsapp(
-        &self,
-        messenger: Arc<dyn Messenger>,
-        assistant: Option<Arc<dyn Assistant>>,
-    ) -> WhatsApp {
-        let state = Self::state(&self.db, &self.now);
-        WhatsApp::new(state.db, state.clock, crate::whatsapp::keys(), messenger, assistant)
-    }
-
-    pub fn with_whatsapp(self, whatsapp: WhatsApp) -> Self {
-        self.with_router(|state| {
-            mahalli_api::app(AppState {
-                whatsapp: Some(whatsapp),
                 ..state
             })
         })
