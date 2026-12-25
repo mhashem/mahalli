@@ -39,9 +39,19 @@ pub fn part(typed: &str) -> Option<String> {
         .filter(|c| !is_separator(*c) && *c != '+')
         .map(ascii_digit)
         .collect();
-    let digits = digits.trim_start_matches('0');
+    let digits = without_dialled_zero(typed, digits.trim_start_matches('0'));
     let fits = !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit());
-    fits.then(|| digits.to_owned())
+    fits.then_some(digits)
+}
+
+/// `+961 03 …`: people write the zero after the country code too. Without a sign that a country code was meant,
+/// 9610 can be the middle of a number and stays.
+fn without_dialled_zero(typed: &str, digits: &str) -> String {
+    let (international, _) = split_prefix(typed.trim_start_matches(is_separator));
+    match digits.strip_prefix(LEBANON).and_then(|n| n.strip_prefix('0')) {
+        Some(national) if international || digits.len() > 8 => format!("{LEBANON}{national}"),
+        _ => digits.to_owned(),
+    }
 }
 
 /// Turns Arabic and Persian digits into 0-9 and leaves every other character.

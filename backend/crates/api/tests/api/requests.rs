@@ -57,3 +57,26 @@ async fn a_body_over_two_megabytes_is_refused(db: PgPool) {
         .await
         .refused(413, "too_large");
 }
+
+/// Something shorter than the 20 seconds of a call must say so: the till and the portal then try again by themselves.
+#[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
+async fn when_every_connection_is_busy_callers_are_told_to_come_back(db: PgPool) {
+    let one = mahalli_store::pool(db.connect_options().as_ref().clone(), 1);
+    let server = Server::new(one.clone());
+    let owner = server.owner("03 000 001").await;
+    let (_, token) = owner.enrol(&owner.first_branch().await).await;
+    let till = server
+        .guest()
+        .with_header("authorization", &format!("Bearer {token}"));
+
+    let taken = one.acquire().await.unwrap();
+    let nothing = json!({ "events": [], "after": 0, "pending": 0, "version": "1" });
+    for reply in [owner.get("/me").await, till.post("/sync", nothing.clone()).await] {
+        let wait = reply.headers["retry-after"].to_str().unwrap().to_owned();
+        assert!((1..=10).contains(&wait.parse::<u64>().unwrap()), "{wait}");
+        reply.refused(503, "unavailable");
+    }
+    drop(taken);
+    assert_eq!(owner.get("/me").await.status, 200);
+    assert_eq!(till.post("/sync", nothing).await.status, 200);
+}

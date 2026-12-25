@@ -1,4 +1,4 @@
-//! Counts failed sign-ins in the database, so the limit holds over several servers.
+//! Counts failed sign-ins, and sign-ups, in the database, so the limit holds over several servers.
 use std::time::Duration;
 
 use sqlx::{PgConnection, PgPool};

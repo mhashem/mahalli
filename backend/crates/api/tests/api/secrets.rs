@@ -79,20 +79,19 @@ async fn a_stolen_database_holds_no_password_pin_or_token(db: PgPool) {
 async fn an_unknown_phone_costs_as_much_work_as_a_wrong_password(db: PgPool) {
     let server = Server::new(db);
     server.owner("03 000 001").await;
-    let fastest = async |phone: &str| {
-        let mut best = Duration::MAX;
-        for _ in 0..4 {
+    let (mut known, mut unknown) = (Duration::MAX, Duration::MAX);
+    // In turns, so a machine that is busy for a moment slows both.
+    for _ in 0..4 {
+        for (phone, best) in [("03 000 001", &mut known), ("03 000 002", &mut unknown)] {
             let start = Instant::now();
             server
                 .guest()
                 .login(phone, &WRONG)
                 .await
                 .refused(401, "unauthorized");
-            best = best.min(start.elapsed());
+            *best = start.elapsed().min(*best);
         }
-        best
-    };
-    let (known, unknown) = (fastest("03 000 001").await, fastest("03 000 002").await);
+    }
     // Skipping the hash makes the unknown phone many times faster; half leaves room for a busy machine.
     assert!(unknown > known / 2, "known {known:?}, unknown {unknown:?}");
 }

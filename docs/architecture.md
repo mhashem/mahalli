@@ -80,11 +80,14 @@ Times are UTC in the database; days are cut in the branch's time zone (`Asia/Bei
 
 `mahalli admin create --name <name> --phone <phone>` makes a platform admin. It asks for the password, or takes it from `MAHALLI_ADMIN_PASSWORD`.
 
+`mahalli demo` fills a demo account through the same API that tills and the portal call (`server/src/demo`). It takes its password like `admin create`, from `MAHALLI_DEMO_PASSWORD`.
+
 `docker compose up` starts Caddy (https), the server and PostgreSQL; [deploy](deploy.md) tells the rest. Configuration is environment variables listed in `.env.example`; a wrong one stops the server with its name. `/healthz` says the process is up, `/readyz` that the database answers. `/metrics` is Prometheus text and is only served on the internal port; any crate adds a number with the `metrics` macros.
 
 - **Start.** The server listens at once, waits for the database as long as it takes, runs the migrations and is then ready.
 - **Migrations and going back.** The release before must still work on the changed database, because a roll back does not undo migrations. So add in one release and remove in a later one.
 - **Database away.** The API answers 503 `unavailable` at once, and works again by itself.
+- **Database busy.** A call that gets no connection within 2 seconds answers the same 503. Our connections turn PostgreSQL's JIT off: compiling took longer than our queries run.
 - **Limits.** A body has at most 2 MB, a call 20 seconds; PostgreSQL ends a statement after 20 seconds too. An answer that is streamed may take longer to send, but each statement may not.
 - **Stop.** SIGTERM: no new requests, running ones finish, then jobs, for at most 25 seconds.
 - **Background jobs.** `api` has a function that does one short round; `server` runs it with one `jobs.every(...)` line in `run.rs`. Rounds never overlap, and a stop waits for the one that runs.

@@ -5,6 +5,7 @@
 mod accounts;
 mod admin_accounts;
 mod admin_billing;
+mod admin_pages;
 mod admin_privacy;
 mod admin_sign_in;
 mod attention;

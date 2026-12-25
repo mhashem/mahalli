@@ -1,6 +1,6 @@
 # API
 
-JSON over HTTPS under `/api/v1`. Times are Unix milliseconds, money is integer cents or lira, ids are UUIDs except `itemId`, `customerId` and `saleId`, which tills make. Errors are `{"error":{"code":"...","message":"..."}}`; `message` is Lebanese Arabic and safe to show. Codes: `bad_request` 400, `unauthorized` 401, `forbidden` 403 (the caller's own account, but not allowed), `not_found` 404 (also for anything of another account), `conflict` and `log_changed` 409, `too_large` 413 (bodies over 2 MB), `too_many` 429 with `Retry-After`, `internal` 500, `unavailable` 503 with `Retry-After` (the database is away, or the call took over 20 seconds and may or may not have happened: try again). A method that a path does not have answers `not_found`. Lists that grow without end (those with `cursor` below) page with `?cursor=&limit=` and return `{"items":[],"next":null}`; the others are plain arrays.
+JSON over HTTPS under `/api/v1`. Times are Unix milliseconds, money is integer cents or lira, ids are UUIDs except `itemId`, `customerId` and `saleId`, which tills make. Errors are `{"error":{"code":"...","message":"..."}}`; `message` is Lebanese Arabic and safe to show. Codes: `bad_request` 400, `unauthorized` 401, `forbidden` 403 (the caller's own account, but not allowed), `not_found` 404 (also for anything of another account), `conflict` and `log_changed` 409, `too_large` 413 (bodies over 2 MB), `too_many` 429 with `Retry-After`, `internal` 500, `unavailable` 503 with `Retry-After` (the database is away or has no room for the call, or the call took over 20 seconds and may or may not have happened: try again). A method that a path does not have answers `not_found`. Lists that grow without end (those with `cursor` below) page with `?cursor=&limit=` and return `{"items":[],"next":null}`; the others are plain arrays.
 
 Auth column: **none**, **user** (session cookie), **device** (bearer), **admin** (platform cookie). `O` owner only, `M` owner or a manager of that branch. Every route but GET also needs the header `X-Mahalli: 1`, or answers `forbidden`; only device routes do without it.
 
@@ -26,7 +26,7 @@ Auth column: **none**, **user** (session cookie), **device** (bearer), **admin**
 
 Pins and passwords never come back. Phones are stored as E.164 (`+961...`) and are unique across the platform. A name or area is at most 80 characters, a password 8 to 128, a pin 4 digits (Arabic digits are fine).
 
-Login limit, over 15 minutes: 5 failures for a phone, then `too_many` even with the right password; 30 for an address, because phone networks put many people behind one (an IPv6 /64 is one address). Signing in clears the failures of the phone.
+Login limit, over 15 minutes: 5 failures for a phone, then `too_many` even with the right password; 30 for an address, because phone networks put many people behind one (an IPv6 /64 is one address). Signing in clears the failures of the phone. Sign-ups are counted apart: 30 for an address in 15 minutes, refused ones too, then `too_many`.
 
 ## Till sync
 
@@ -151,7 +151,7 @@ A page has at most `limit` rows, 1 to 200, 50 when left out. No admin answer hol
 
 ## Subscription maths
 
-`monthly = base + perBranch * active branches + perUser * active users`, less `discountPct` until `discountUntil`, rounded half up to the cent. Status: `trial` until `trialEnds`, `active` until `paidUntil`, then `late`. A payment moves `paidUntil` on by calendar months, from the latest of now, `trialEnds` and `paidUntil`: paying early loses nothing, and late days are not owed.
+`monthly = base + perBranch * active branches + perUser * active users`, less `discountPct` until `discountUntil`, rounded half up to the cent. Status: `trial` until `trialEnds`, `active` until `paidUntil`, then `late`. A payment moves `paidUntil` on by calendar months, from the latest of now, `trialEnds` and `paidUntil`: paying early loses nothing, and late days are not owed. The day of the month on which the paid months began is kept: from 31 January, one month ends on 28 February and the next on 31 March, so paying month by month ends where paying for all of them at once does. After a gap the day of the new payment counts.
 
 A launch offer (how many accounts, what percent, how many months) lives in the one row of `launch_offer`: an account takes a place with its first payment, atomically, until places run out, and its discount runs from where that payment's months begin. An account with a discount still running keeps its own and takes no place. All amounts and limits are data, not code; the offer starts with no places, and there is no plan, until an admin sets them.
 

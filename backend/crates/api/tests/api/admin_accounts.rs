@@ -1,4 +1,4 @@
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -98,6 +98,7 @@ async fn accounts_are_found_by_name_and_by_phone(db: PgPool) {
         ("%", vec!["Mini 100%"]),
         ("03 123", vec!["دكان الحي"]),
         ("+961 3 123456", vec!["دكان الحي"]),
+        ("+961 03 123456", vec!["دكان الحي"]),
         ("٧١ ٠٠٠", vec!["Mini 100%"]),
         ("0", vec!["Mini 100%"]),
         ("ما في", vec![]),
@@ -250,58 +251,4 @@ async fn a_stopped_account_is_out_and_its_tills_go_on(db: PgPool) {
         )
         .await
         .refused(404, "not_found");
-}
-
-/// 1,500 accounts, each with two branches, three people and two tills.
-const MANY: &str = "
-insert into accounts (name, created_at) select 'shop ' || n, now() - n / 10 * interval '1 minute' from generate_series(1, 1500) n;
-insert into subscriptions (account_id, trial_ends)
-  select id, '2026-01-01 08:00 UTC'::timestamptz + (right(name, 1)::int - 5) * interval '1 day' from accounts;
-insert into branches (account_id, name, area) select id, 'b' || n, '' from accounts, generate_series(1, 2) n;
-insert into users (account_id, name, role, phone, password_hash)
-  select id, 'u' || n, 'owner', '+9617' || lpad((row_number() over ())::text, 7, '0'), 'x' from accounts, generate_series(1, 3) n;
-insert into devices (branch_id, name, number, token_hash) select id, 'd', 1, sha256(id::text::bytea) from branches;
-analyze;
-";
-
-#[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
-async fn pages_hold_every_account_once_and_come_quickly(db: PgPool) {
-    let server = Server::new(db);
-    server.run(MANY).await;
-    let admin = server.admin().await;
-    for (query, expected) in [("filter=late", 900), ("filter=trial", 600), ("limit=200", 1500)] {
-        let mut seen = std::collections::BTreeSet::new();
-        let mut next = String::new();
-        loop {
-            let page = admin.get(&format!("/admin/accounts?{query}{next}")).await.body;
-            for account in page["items"].as_array().unwrap() {
-                assert!(seen.insert(account["id"].to_string()), "{query}: twice");
-            }
-            let Some(cursor) = page["next"].as_str() else {
-                break;
-            };
-            next = format!("&cursor={cursor}");
-        }
-        assert_eq!(seen.len(), expected, "{query}");
-    }
-    for path in [
-        "/admin/overview",
-        "/admin/accounts?filter=attention",
-        "/admin/accounts?q=shop",
-    ] {
-        let mut best = Duration::MAX;
-        for _ in 0..5 {
-            let start = Instant::now();
-            assert_eq!(admin.get(path).await.status, 200);
-            best = best.min(start.elapsed());
-        }
-        println!("{path}: {best:?}");
-        assert!(best < Duration::from_millis(250), "{path} took {best:?}");
-    }
-    for bad in ["cursor=x", "limit=0", "limit=201", "q=%00"] {
-        admin
-            .get(&format!("/admin/accounts?{bad}"))
-            .await
-            .refused(400, "bad_request");
-    }
 }

@@ -37,6 +37,9 @@ pub enum Error {
     /// Someone else holds what this needs for too long.
     #[error("busy")]
     Busy,
+    /// All connections are taken, or PostgreSQL did not answer in time.
+    #[error("the database has no room")]
+    Unavailable,
     #[error("too many attempts")]
     TooMany { wait: Duration },
     #[error(transparent)]
@@ -46,6 +49,9 @@ pub enum Error {
 /// Rules that the schema keeps come back as the error they mean, so they are written once.
 impl From<sqlx::Error> for Error {
     fn from(error: sqlx::Error) -> Self {
+        if matches!(error, sqlx::Error::PoolTimedOut) {
+            return Self::Unavailable;
+        }
         if error.as_database_error().and_then(|e| e.code()).as_deref() == Some(LOCK_TIMEOUT) {
             return Self::Busy;
         }
