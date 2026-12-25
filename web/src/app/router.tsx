@@ -26,7 +26,8 @@ export function usePlace(door: string): Place {
 
 /** Goes to another path, with its query if it has one, without loading the page. `replace` leaves no way back, as after a sign in. */
 export function go(path: string, { replace = false } = {}): void {
-  if (replace) history.replaceState(null, '', path);
+  if (replace)
+    history.replaceState(history.state, '', path); // what is open stays so (`useBack`)
   else history.pushState(null, '', path);
   dispatchEvent(new PopStateEvent('popstate'));
 }

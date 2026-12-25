@@ -11,6 +11,9 @@ use crate::state::AppState;
 const FAILURES_PER_PHONE: i64 = 5;
 const FAILURES_PER_ADDRESS: i64 = 30;
 
+/// Sign-ups in 15 minutes, those that were refused too.
+const SIGN_UPS_PER_ADDRESS: i64 = 30;
+
 /// Where a phone and password are typed. Each counts its phones apart, so guesses at one do not lock a person
 /// out of the other; an address has one count over both.
 pub enum Door {
@@ -48,4 +51,14 @@ pub async fn prove(
         attempts::forgive(&app.db, &attempt, &by_phone).await?;
     }
     Ok(right)
+}
+
+/// Counts a sign-up, and stops an address that sends them without end.
+pub async fn count_sign_up(app: &AppState, address: &ClientAddress) -> Result<()> {
+    let limit = Limit {
+        key: format!("signup:{}", address.0),
+        most: SIGN_UPS_PER_ADDRESS,
+    };
+    attempts::begin(&app.db, &[limit], app.clock.now()).await?;
+    Ok(())
 }

@@ -4,6 +4,7 @@ import { MAX_NAME } from '../../domain/limits.ts';
 import type { Customer } from '../../domain/state.ts';
 import { Button, Field, Sheet } from '../../ui/index.ts';
 import { useWrite } from '../kit/useWrite.ts';
+import { SCANNED, useNoScan } from '../scan/useScanner.ts';
 import { sameName } from './debts.ts';
 
 export interface NameSheetProps {
@@ -18,6 +19,10 @@ export function NameSheet({ customer, onSaved, onClose }: NameSheetProps) {
   const { write } = useWrite();
   const [name, setName] = useState(customer?.name ?? '');
   const [problem, setProblem] = useState<string>();
+  useNoScan(() => () => {
+    setName(name);
+    setProblem(SCANNED);
+  });
   const save = async (e: FormEvent) => {
     e.preventDefault();
     const text = name.trim();

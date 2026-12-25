@@ -282,3 +282,47 @@ async fn me_shows_a_manager_only_the_given_branches(db: PgPool) {
         2
     );
 }
+
+/// What a caller may not set is not refused, and changes nothing.
+#[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
+async fn a_field_that_is_not_the_callers_to_set_changes_nothing(db: PgPool) {
+    let server = Server::new(db);
+    let extra = json!({
+        "id": "00000000-0000-4000-8000-000000000001", "accountId": "00000000-0000-4000-8000-000000000001",
+        "account_id": "00000000-0000-4000-8000-000000000001", "trialEnds": 4_000_000_000_000_i64,
+        "trial_ends": 4_000_000_000_000_i64, "paidUntil": 4_000_000_000_000_i64, "discountPct": 100,
+        "planId": "00000000-0000-4000-8000-000000000001", "subscription": { "status": "active" },
+        "timezone": "UTC", "devices": 9, "hasPin": true, "passwordHash": "x", "password_hash": "x",
+    });
+    let with_extra = |mut body: Value| {
+        body.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        body
+    };
+    let mut body = with_extra(signup("03 000 001"));
+    body["branch"] = with_extra(body["branch"].clone());
+    body["role"] = json!("cashier");
+    let reply = server.guest().post("/signup", body).await;
+    assert_eq!(reply.status, 201);
+    let plain = server.guest().post("/signup", signup("03 000 002")).await.body;
+    assert_eq!(reply.body["subscription"], plain["subscription"]);
+    assert_eq!(reply.body["user"]["role"], "owner");
+
+    let owner = server.guest().with_cookie(&reply);
+    let everything = async || {
+        let rows = "select jsonb_build_array(
+            (select jsonb_agg(a order by id) from accounts a),
+            (select jsonb_agg(s order by account_id) from subscriptions s),
+            (select jsonb_agg(u order by id) from users u),
+            (select jsonb_agg(b order by id) from branches b))";
+        let rows: Value = sqlx::query_scalar(rows).fetch_one(&server.db).await.unwrap();
+        rows
+    };
+    let before = everything().await;
+    let (user, branch) = (reply.id_at("/user/id"), reply.id_at("/branches/0/id"));
+    for path in [format!("/users/{user}"), format!("/branches/{branch}")] {
+        assert_eq!(owner.patch(&path, extra.clone()).await.status, 200, "{path}");
+    }
+    assert_eq!(everything().await, before);
+}

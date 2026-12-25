@@ -1,9 +1,10 @@
 import { useEffectEvent, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Button } from './Button.tsx';
+import { useBack } from './useBack.ts';
 
 export interface ModalProps {
   title: string;
-  /** Escape, «رجوع» or a tap outside. Take the component away then. */
+  /** Escape, Back, «رجوع» or a tap outside. Take the component away then. */
   onClose: () => void;
   children: ReactNode;
 }
@@ -16,6 +17,7 @@ function Modal({ look, title, onClose, children }: ModalProps & { look: 'sheet' 
   const box = useRef<HTMLDialogElement>(null);
   const id = useId();
   const leave = useEffectEvent(onClose);
+  useBack(true, onClose);
   useLayoutEffect(() => {
     const dialog = box.current;
     if (!dialog) return;

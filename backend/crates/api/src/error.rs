@@ -6,6 +6,9 @@ use axum::response::{IntoResponse, Response};
 use mahalli_store::Error as StoreError;
 use serde_json::json;
 
+/// How long a caller waits when the database had no room for the call.
+const WAIT_FOR_ROOM: Duration = Duration::from_secs(5);
+
 /// Every refusal the API gives. The texts are shown to people as they are: see `design/voice.md`.
 #[derive(Debug)]
 pub enum ApiError {
@@ -20,6 +23,8 @@ pub enum ApiError {
     TooMany {
         wait: Duration,
     },
+    /// It may work a little later, with nothing changed.
+    Unavailable,
     Internal,
 }
 
@@ -43,6 +48,11 @@ impl ApiError {
                 StatusCode::TOO_MANY_REQUESTS,
                 "too_many",
                 "جرّبت كتير، نطور شوي وارجع جرّب",
+            ),
+            Self::Unavailable => (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "unavailable",
+                "السيرفر مش جاهز هلّق، جرّب بعد شوي",
             ),
             Self::Internal => (
                 StatusCode::INTERNAL_SERVER_ERROR,
@@ -69,6 +79,7 @@ impl IntoResponse for ApiError {
         let body = Json(json!({ "error": { "code": code, "message": message } }));
         match self {
             Self::TooMany { wait } => (status, [retry_after(wait)], body).into_response(),
+            Self::Unavailable => (status, [retry_after(WAIT_FOR_ROOM)], body).into_response(),
             _ => (status, body).into_response(),
         }
     }
@@ -97,10 +108,18 @@ impl From<StoreError> for ApiError {
                 wait: Duration::from_secs(2),
             },
             StoreError::TooMany { wait } => Self::TooMany { wait },
-            StoreError::Database(error) => {
-                tracing::error!(%error, "database");
-                Self::Internal
-            }
+            StoreError::Unavailable => no_room(),
+            StoreError::Database(error) => broken(&error.to_string()),
         }
     }
+}
+
+fn no_room() -> ApiError {
+    tracing::warn!("no connection to the database was free in time");
+    ApiError::Unavailable
+}
+
+fn broken(error: &str) -> ApiError {
+    tracing::error!(error, "database");
+    ApiError::Internal
 }

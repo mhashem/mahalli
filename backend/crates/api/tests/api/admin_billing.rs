@@ -433,3 +433,49 @@ async fn an_admin_sets_the_launch_offer(db: PgPool) {
             .refused(400, "bad_request");
     }
 }
+
+/// Pays for `months`, one after the other, and gives the end of the last of them.
+async fn paid_until(account: &Account<'_>, months: &[i64]) -> i64 {
+    for &n in months {
+        account.pay(payment(n)).await;
+    }
+    account.payments().await[0]["paidUntil"].as_i64().unwrap()
+}
+
+/// The trials end on 31 January, and February has no such day.
+#[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
+async fn month_by_month_ends_on_the_day_of_all_at_once(db: PgPool) {
+    let server = Server::new(db);
+    server.pass(DAY * 16);
+    let admin = server.admin().await;
+    server.admins_stay().await;
+    let end = server.now_ms() + 14 * 24 * 60 * 60 * 1_000;
+    let days = |n: i64| end + n * 24 * 60 * 60 * 1_000;
+    for (n, months, expected) in [
+        (1, vec![3], days(28 + 31 + 30)),
+        (2, vec![1, 1, 1], days(28 + 31 + 30)),
+        (3, vec![1, 2], days(28 + 31 + 30)),
+        (4, vec![1, 1], days(28 + 31)),
+        (5, vec![1; 12], days(365)),
+    ] {
+        let owner = server.owner(&format!("03 000 00{n}")).await;
+        let account = Account::of(&admin, &owner).await;
+        assert_eq!(paid_until(&account, &months).await, expected, "{months:?}");
+    }
+}
+
+/// After a gap the months begin on the day of the new payment, and that day holds from then on.
+#[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
+async fn a_late_account_starts_on_a_new_day_of_the_month(db: PgPool) {
+    let server = Server::new(db);
+    server.pass(DAY * 16);
+    let admin = server.admin().await;
+    server.admins_stay().await;
+    let owner = server.owner("03 000 001").await;
+    let account = Account::of(&admin, &owner).await;
+    paid_until(&account, &[1]).await;
+    // From 17 January to 10 March; what was paid ended on 28 February.
+    server.pass(DAY * 52);
+    let until = paid_until(&account, &[1, 1]).await;
+    assert_eq!(until, server.now_ms() + (31 + 30) * 24 * 60 * 60 * 1_000);
+}

@@ -64,7 +64,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - run: shellcheck gate.sh scripts/*.sh deploy/*.sh
+      - run: shellcheck gate.sh scripts/*.sh scripts/load/*.sh deploy/*.sh
       - run: docker compose build
         env: { DOMAIN: localhost, DB_PASSWORD: unused, VERSION: test }
       - run: ./scripts/test-compose.sh

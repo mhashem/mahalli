@@ -92,3 +92,35 @@ Aggregate  (cost=28.98..28.99 rows=1 width=8) (actual rows=1 loops=1)
         ->  Bitmap Index Scan on expenses_branch_id_day_idx  (cost=0.00..13.62 rows=63 width=0) (actual rows=90 loops=1)
               Index Cond: ((branch_id = ANY ($1)) AND (day >= '2026-11-25'::date) AND (day <= '2026-12-24'::date))
 ```
+
+## Many tills at once
+
+The goal (#14): 200 tills that sync at once for 5 minutes, no error, and p95 under 50 ms on 2 cores. `scripts/load/run.sh` makes a database of its own, starts the release build, opens 100 shops with 2 tills each, and lets every till make a sale of 3 lines and sync it once a second. A real till syncs every 10 seconds, so this is 10 times what 200 tills do. At the end it checks that every sale is in the database once.
+
+**It ran for 60 seconds, not for the 5 minutes of the goal**, on 25 December 2026, on a machine that was also building and testing other branches (load 5.3 before, 4.4 after, on 2 cores: Intel Xeon at 2.10 GHz, PostgreSQL 16.16). The script that plays the tills ran on the same 2 cores, so its share is in the times.
+
+| Each till syncs | For | Syncs a second | p50 ms | p95 ms | p99 ms | Slowest ms | Errors | Server | PostgreSQL | Server memory, at most |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| every second | 60 s | 200 | 8.7 | 28.2 | 40.5 | 76.3 | 0 of 12,000 | 24% of a core | 64% of a core | 42 MB |
+| every 10 seconds, as a real till | 20 s | 20 | 7.2 | 15.0 | 20.4 | 25.1 | 0 of 400 | 4% | 7% | 60 MB |
+| again at once, with no pause | 20 s | 378 | 526.2 | 629.5 | 666.5 | 733.1 | 0 of 7,632 | 32% | 102% | 44 MB |
+
+What this says:
+
+- With a sync a second from each of 200 tills, p95 is under 50 ms, with no error and no sale lost or doubled. 5 minutes, and a quiet machine, are still to be measured.
+- With no pause between syncs p95 is 630 ms, far over 50 ms: 200 calls then always wait for 10 connections. It shows the limit, about 380 syncs a second on this busy machine, or the real pace of some 3,800 tills. Nothing failed there either.
+- The work is PostgreSQL's more than the server's.
+- The most memory that the server used counts from its start, so the 100 sign-ups are in it. A password hash takes 19 MB while it is made, and at most 4 are made at once.
+
+To repeat it as the goal says, with nothing else running:
+
+```sh
+scripts/load/run.sh                  # 300 seconds, 200 tills, a sync a second
+scripts/load/run.sh 60 200 10000     # seconds, tills, milliseconds between the syncs of a till
+```
+
+It needs `psql`, Node 22 and a `DATABASE_URL` that may create databases, and it fails when a call failed or a sale is missing.
+
+## The accounts list of the platform admin
+
+`admin_pages::a_page_of_5000_accounts_takes_under_100_ms` fills 5,000 accounts and takes the best of 8 times. In the test build, on the same busy machine: the first page 14 ms, those that need attention 29 ms, late ones 17 ms, a name 24 ms, a phone 36 ms, nothing found 8 ms. The query first finds which accounts are on the page and adds up only those. The overview adds up every account and took 549 ms there; it was not part of this work.

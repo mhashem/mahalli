@@ -5,17 +5,8 @@ import type { Cash } from '../../domain/money.ts';
 import type { State } from '../../domain/state.ts';
 import * as flow from './flow.ts';
 import type { Flow, SoldEvent, Step } from './flow.ts';
+import { keep, kept, onBrought } from './kept.ts';
 
-/** In the tab, so an invoice outlives a reload, another screen and the lock, and two tabs have one each. */
-const key = (branchId: string) => `mahalli-invoice-${branchId}`;
-function kept(branchId: string): Flow {
-  try {
-    const text = sessionStorage.getItem(key(branchId)) ?? '{}';
-    return { ...flow.newFlow(), ...(JSON.parse(text) as Partial<Flow>) };
-  } catch {
-    return flow.newFlow();
-  }
-}
 const words = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** True when the tap did something. */
@@ -31,11 +22,15 @@ function useFlow(branchId: string, state: () => State): Kept {
   const say = useToast();
   const [now, setNow] = useState(() => flow.settled(state(), kept(branchId)));
   const latest = useRef(now);
-  useEffect(() => sessionStorage.setItem(key(branchId), JSON.stringify(now)), [branchId, now]);
+  useEffect(() => keep(branchId, now), [branchId, now]);
   const put = useCallback((next: Flow) => {
     latest.current = next;
     setNow(next);
   }, []);
+  useEffect(
+    () => onBrought((of, brought) => of === branchId && put(flow.settled(state(), brought))),
+    [branchId, put, state],
+  );
   const tap = useCallback<Tap>(
     (act) => {
       const before = latest.current;
@@ -91,12 +86,15 @@ function useBooks({ now, latest, put }: Kept) {
     async (how: How) => {
       // the second of two quick taps finds nothing left to pay
       if (writing.current || latest.current.step !== 'pay') return;
+      // another tab with a copy of this invoice may have sold it
+      const sold = flow.settled(newest(), latest.current);
+      if (sold !== latest.current) return put(sold);
       const body = flow.toSell(newest(), latest.current, how);
       if (typeof body === 'string') return say(body);
       writing.current = true;
       try {
-        const sold = (await record(body)) as SoldEvent;
-        put(flow.finished(latest.current, sold).flow);
+        const done = (await record(body)) as SoldEvent;
+        put(flow.finished(latest.current, done).flow);
       } catch (e) {
         say(words(e)); // nothing was written, and the invoice is still here
       } finally {
