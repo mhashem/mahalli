@@ -5,7 +5,7 @@ import { useSession } from '../app/session.tsx';
 import { useToast } from '../app/ToastHost.tsx';
 import type { Fetched } from '../app/useFetch.ts';
 import { useSending } from '../app/useSending.ts';
-import { Button, Card, Chips, Empty, Field, ListRow, Sheet } from '../ui/index.ts';
+import { Button, Card, Chips, Empty, Field, Icon, ListRow, Sheet } from '../ui/index.ts';
 import { AddTill } from './AddTill.tsx';
 import { BranchPage } from './BranchPage.tsx';
 import { openingOf, OpeningFields, startOpening } from './Opening.tsx';
@@ -72,6 +72,7 @@ function All({ branches }: { branches: Fetched<Branch[]> }) {
                       {b.active && b.devices > 0 && <span className="own-line">{seen(b.lastSeenAt)}</span>}
                     </>
                   }
+                  value={<Icon name="forward" />}
                   onPick={() => go(`/owner/branches/${b.id}`)}
                 />
               ))}
@@ -105,7 +106,7 @@ function NewBranch({ others, onClose, onDone }: NewBranchProps) {
   const [name, setName] = useState('');
   const [area, setArea] = useState('');
   const [opening, setOpening] = useState(startOpening);
-  const [from, setFrom] = useState('');
+  const [from, setFrom] = useState(others[0]?.id ?? '');
   const [checked, setChecked] = useState(false);
   const { wrong, values } = openingOf(opening);
   const adding = useSending(async () => {
@@ -118,7 +119,7 @@ function NewBranch({ others, onClose, onDone }: NewBranchProps) {
     setChecked(true);
     if (name.trim() && Object.keys(wrong).length === 0) adding.run();
   };
-  const copies = [{ id: '', label: 'بلّش فاضي' }, ...others.map((b) => ({ id: b.id, label: b.name }))];
+  const copies = [...others.map((b) => ({ id: b.id, label: b.name })), { id: '', label: 'لأ، بلّش فاضي' }];
   return (
     <Sheet title="فرع جديد" onClose={onClose}>
       <Field

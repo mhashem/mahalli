@@ -2,9 +2,10 @@ import { Loaded } from '../app/Loaded.tsx';
 import { go } from '../app/router.tsx';
 import { useSession } from '../app/session.tsx';
 import { useFetch, type Fetched } from '../app/useFetch.ts';
-import { dayBars, hourBars, shortUsd } from '../domain/days.ts';
+import { dayBars, daysInBar, hourBars, shortUsd } from '../domain/days.ts';
 import { usd } from '../domain/money.ts';
 import { PAY_NAMES } from '../domain/report.ts';
+import { counted, WORDS } from '../domain/words.ts';
 import { BarChart, Chips, Field, KpiStrip, RankList } from '../ui/index.ts';
 import { Invoices } from './Invoices.tsx';
 import { Page } from './Page.tsx';
@@ -91,10 +92,12 @@ const money = (all: [label: string, value: number][]) =>
 
 function When({ summary: { from, to, days, hours } }: { summary: Summary }) {
   const oneDay = from === to;
+  const each = daysInBar(days.length);
+  const title = each > 1 ? `كل ${counted(each, WORDS.day)} شو بعنا` : 'كل يوم شو بعنا';
   const bars = oneDay ? hourBars(hours) : dayBars(days);
   return (
     <BarChart
-      title={oneDay ? 'أيمتى بعنا' : 'كل يوم شو بعنا'}
+      title={oneDay ? 'أيمتى بعنا' : title}
       heads={[oneDay ? 'من الساعة' : 'من يوم', 'المبيعات']}
       bars={bars.map((b) => ({ ...b, text: b.value ? shortUsd(b.value) : '', exact: usd(b.value) }))}
     />

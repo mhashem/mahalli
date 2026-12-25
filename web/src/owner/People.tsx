@@ -5,7 +5,7 @@ import { useSession } from '../app/session.tsx';
 import { useToast } from '../app/ToastHost.tsx';
 import { useFetch, type Fetched } from '../app/useFetch.ts';
 import { useSending } from '../app/useSending.ts';
-import { Button, Card, ListRow, Sheet, Switch } from '../ui/index.ts';
+import { Button, Card, Icon, ListRow, Sheet, Switch } from '../ui/index.ts';
 import { Page } from './Page.tsx';
 import { bodyOf, PersonFields, startPerson, wrongIn, type PersonForm } from './PersonFields.tsx';
 import { reaches, ROLES } from './text.ts';
@@ -25,6 +25,7 @@ export function People({ branches }: { branches: Fetched<Branch[]> }) {
           {u.active && !u.hasPin && <span className="own-line">ما عندو رقم سرّي للكاسة</span>}
         </>
       }
+      value={<Icon name="forward" />}
       onPick={() => go(`/owner/people/${u.id}`)}
     />
   );

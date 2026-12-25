@@ -5,7 +5,7 @@ import { useSession } from '../app/session.tsx';
 import { useToast } from '../app/ToastHost.tsx';
 import { useFetch } from '../app/useFetch.ts';
 import { useSending } from '../app/useSending.ts';
-import { Button, Card, Empty, Facts, ListRow, Sheet } from '../ui/index.ts';
+import { Button, Card, Empty, Facts, Icon, ListRow, Sheet } from '../ui/index.ts';
 import { deviceLine, seen } from './text.ts';
 import type { Branch, Device } from './types.ts';
 
@@ -20,7 +20,13 @@ export function Devices({ branch, onChange }: { branch: Branch; onChange: () => 
           return (
             <div className="own-rows">
               {inUse.map((d) => (
-                <ListRow key={d.id} title={d.name} meta={deviceLine(d)} onPick={() => setOpen(d)} />
+                <ListRow
+                  key={d.id}
+                  title={d.name}
+                  meta={deviceLine(d)}
+                  value={<Icon name="forward" />}
+                  onPick={() => setOpen(d)}
+                />
               ))}
               {inUse.length === 0 && (
                 <Empty icon="drawer" title="ما في كاسة بعد" hint="الكاسة هي الجهاز يلي بتبيع عليه." />

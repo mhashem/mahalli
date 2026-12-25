@@ -77,17 +77,19 @@ function Late({ me: { user, subscription: sub } }: { me: Me }) {
 }
 
 const Each = ({ summary }: { summary: Summary }) => (
-  <Card title="كل فرع شو باع" flush>
-    {summary.branches
-      .toSorted((a, b) => b.sales - a.sales)
-      .map((b) => (
-        <ListRow
-          key={b.id}
-          title={b.name}
-          meta={invoices(b.count)}
-          value={<Money>{usd(b.sales)}</Money>}
-          onPick={() => go(`/owner/branches/${b.id}`)}
-        />
-      ))}
+  <Card title="كل فرع شو باع">
+    <div className="own-rows">
+      {summary.branches
+        .toSorted((a, b) => b.sales - a.sales)
+        .map((b) => (
+          <ListRow
+            key={b.id}
+            title={b.name}
+            meta={invoices(b.count)}
+            value={<Money>{usd(b.sales)}</Money>}
+            onPick={() => go(`/owner/branches/${b.id}`)}
+          />
+        ))}
+    </div>
   </Card>
 );

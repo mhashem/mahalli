@@ -31,10 +31,11 @@ const groups = <T>(all: readonly T[], size: number): T[][] =>
   Array.from({ length: Math.ceil(all.length / size) }, (_, i) => all.slice(i * size, (i + 1) * size));
 const total = (all: readonly { sales: Cents }[]) => all.reduce((sum, x) => sum + x.sales, 0);
 
+export const daysInBar = (days: number): number => Math.ceil(days / MOST);
 /** A bar for each day of a week. More days share a bar, which has the name of its first. */
 export function dayBars(days: readonly { day: Day; sales: Cents }[]): Bar[] {
   if (days.length <= 7) return days.map((d) => ({ label: nameOf(d.day), value: d.sales }));
-  return groups(days, Math.ceil(days.length / MOST)).map((g) => ({
+  return groups(days, daysInBar(days.length)).map((g) => ({
     label: shortDay(g[0]?.day ?? ''),
     value: total(g),
   }));

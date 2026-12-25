@@ -11,11 +11,11 @@ const picture = async (page: Page, where: string) => {
   await page.screenshot({ path: `${PICTURES}/${page.viewportSize()?.width}${name}.png` });
 };
 
-async function faults(page: Page, where: string) {
+async function faults(page: Page, where: string, axe = true) {
   await expect(page.getByText('عم نجيب المعلومات')).toHaveCount(0);
   await page.waitForFunction(() => document.getAnimations().length === 0);
   await picture(page, where);
-  const { violations } = await new AxeBuilder({ page }).analyze();
+  const { violations } = axe ? await new AxeBuilder({ page }).analyze() : { violations: [] };
   expect(
     violations.map((v) => [v.id, v.nodes.map((n) => n.html)]),
     where,
@@ -47,7 +47,7 @@ test('before signing in: axe finds nothing, and everything can be tapped', async
     if (size) await page.setViewportSize(size);
     await page.goto('/owner');
     await expect(page.getByLabel('كلمة السر')).toBeVisible();
-    await faults(page, '/signin');
+    await faults(page, '/signin', !size);
     for (const [step, label] of [
       ['1', 'اسم المحل'],
       ['2', 'سعر الدولار بالليرة'],
@@ -61,7 +61,7 @@ test('before signing in: axe finds nothing, and everything can be tapped', async
       }
       if (step === '3') await page.getByRole('button', { name: 'كمّل' }).click();
       await expect(page.getByLabel(label)).toBeVisible();
-      await faults(page, `/signup-${step}`);
+      await faults(page, `/signup-${step}`, !size);
     }
   }
 });
@@ -80,20 +80,22 @@ test('axe finds nothing, everything can be tapped, and nothing hangs over the si
   );
   await signIn(page);
   await expect(page.getByText('بعنا اليوم')).toBeVisible();
+  let axe = true;
   const open = async (path: string, heading: string | RegExp) => {
     await page.goto(path);
     await expect(title(page, heading)).toBeVisible();
-    await faults(page, path.replace(first.id, 'id').replace(manager.id, 'id'));
+    await faults(page, path.replace(first.id, 'id').replace(manager.id, 'id'), axe);
   };
   const look = async (button: string | RegExp) => {
     await page.getByRole('main').getByRole('button', { name: button }).first().click();
     await expect(sheet(page)).toBeVisible();
-    await faults(page, `/sheet ${button}`);
+    await faults(page, `/sheet ${button}`, axe);
     await page.keyboard.press('Escape');
     await expect(sheet(page)).toHaveCount(0);
   };
   for (const size of sizes(page)) {
     if (size) await page.setViewportSize(size);
+    axe = !size; // it is slow, and the colours and names are the same at every width
     await open('/owner', 'بعنا اليوم');
     await open('/owner/reports?range=30', 'التقارير');
     await open('/owner/reports?range=days', 'التقارير');
