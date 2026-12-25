@@ -16,7 +16,7 @@ const HANDSHAKE: &str =
 const SIGNATURE: &str = "sha256=8a659b272d063ddfa5e9a3f45b8e0359ff7e7118633f32dc9c010db2357ba1bf";
 const QUESTION: &str = r#"{"entry":[{"changes":[{"value":{"metadata":{"phone_number_id":"1000001"},"messages":[{"id":"wamid.a","from":"9613000001","type":"text","text":{"body":"1"}}]}}]}]}"#;
 
-fn with_keys(settings: Settings) -> Settings {
+pub fn with_keys(settings: Settings) -> Settings {
     settings
         .set("WHATSAPP_PHONE_NUMBER_ID", "1000001")
         .set("WHATSAPP_PHONE_NUMBER", "+961 1 000 000")
