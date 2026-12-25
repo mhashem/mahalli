@@ -121,6 +121,36 @@ async fn a_debt_with_nothing_paid_for_21_days_is_named(db: PgPool) {
     assert_eq!(of(&owner, "debt").await, [debt(70, again)]);
 }
 
+/// Two tills: what one took off yesterday counts, though the other sends an older payment after it.
+#[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
+async fn the_last_payment_is_the_latest_and_not_the_last_to_arrive(db: PgPool) {
+    let server = Server::new(db);
+    let owner = server.owner("03 000 001").await;
+    let id = owner.first_branch().await;
+    let stays = "update sessions set expires_at = '2030-01-01'";
+    sqlx::query(stays).execute(&server.db).await.unwrap();
+    let mut till = Till::enrol(&server, &owner, &id).await;
+    let mut offline = Till::enrol(&server, &owner, &id).await;
+    let customer = json!({ "type": "customerSaved", "customerId": "c1", "name": "أبو حسن" });
+    till.sync(&[event(&server, customer), sold(&server, NOBODY, 1, "debt", 1000)])
+        .await;
+    server.pass(DAY);
+    let older = paid(&server, 100);
+    server.pass(29 * DAY);
+    let latest = server.now_ms();
+    till.sync(&[paid(&server, 100)]).await;
+    offline.sync(&[older]).await;
+    server.pass(DAY);
+    assert_eq!(of(&owner, "debt").await, [] as [Value; 0]);
+    server.pass(20 * DAY);
+    let named = of(&owner, "debt").await;
+    assert_eq!(named.len(), 1);
+    assert_eq!(
+        (&named[0]["balance"], &named[0]["since"]),
+        (&json!(800), &json!(latest))
+    );
+}
+
 #[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
 async fn a_till_not_seen_for_a_day_is_offline(db: PgPool) {
     let server = Server::new(db);

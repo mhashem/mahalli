@@ -303,3 +303,34 @@ async fn a_report_agrees_with_itself_while_tills_sell(db: PgPool) {
     };
     futures::future::join(sell, read).await;
 }
+
+#[sqlx::test]
+async fn costs_beyond_all_sense_do_not_stop_the_report(db: PgPool) {
+    let world = World::new(db).await;
+    let till = world.till().await;
+    let days = Days {
+        from: day(0),
+        to: day(0),
+    };
+    // The most that `check` takes in one sale; 200 of them do not fit in a bigint.
+    let mut most = sale("s", &["a"; 500], None);
+    for line in most["lines"].as_array_mut().unwrap() {
+        line["qty"] = 1_000_000.into();
+        line["price"] = 0.into();
+        line["cost"] = 100_000_000.into();
+    }
+    most["total"] = 0.into();
+    most["paidU"] = 0.into();
+    let event = world.taken(till, most).await;
+    world.taken(till, sale("good", &["a"], None)).await;
+    sqlx::query("update day_sales set cost = cost * 200 where branch_id = $1")
+        .bind(world.branch)
+        .execute(&world.db)
+        .await
+        .unwrap();
+    assert!(mahalli_domain::check::read(&serde_json::to_value(&event).unwrap(), START).is_ok());
+    let got = reports::summary(&world.db, &world.actor, None, days)
+        .await
+        .unwrap();
+    assert_eq!((got.sales, got.count, got.profit), (100, 2, 100 - i64::MAX));
+}

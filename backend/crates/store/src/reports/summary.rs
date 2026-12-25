@@ -143,10 +143,12 @@ struct SumRow {
 }
 
 impl Sums {
+    /// Costs too large for a `bigint` can only be typed by mistake. They stop at its end, or one till's mistake would
+    /// leave the owner without any report of those days.
     async fn read(conn: &mut PgConnection, branches: &[Uuid], days: Days) -> Result<Self> {
         let rows: Vec<SumRow> = sqlx::query_as(
             "select day, hour, pay, by_user, branch_id, coalesce(sum(count), 0)::bigint as count,
-               coalesce(sum(sales), 0)::bigint as sales, coalesce(sum(cost), 0)::bigint as cost
+               coalesce(sum(sales), 0)::bigint as sales, least(coalesce(sum(cost), 0), 9223372036854775807)::bigint as cost
              from day_sales where branch_id = any($1) and day between $2 and $3
              group by grouping sets ((), (day), (hour), (pay), (by_user), (branch_id))",
         )
