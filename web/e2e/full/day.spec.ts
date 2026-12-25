@@ -1,4 +1,5 @@
 import type { Browser, Page } from '@playwright/test';
+import { invoiceLabel } from '../../src/domain/invoice.ts';
 import { ADMIN, expect, test, type Caller } from '../server/test.ts';
 import type { RealServer } from '../server/server.ts';
 import { signIn as adminIn } from '../admin/steps.ts';
@@ -100,9 +101,17 @@ async function trade({ server, counter, pocket, jbeil }: Day) {
     for (const till of [counter, pocket]) await expect(online(till)).toBeVisible({ timeout: 60_000 });
     await goTo(counter, 'فواتير');
     await goTo(pocket, 'فواتير');
+    // the counter is till 1 and the phone till 2: apart from each other, they still gave no number twice
+    const given = {
+      '$3.40': 1_001_001,
+      '$4.00': 1_001_002,
+      '$0.75': 1_001_003,
+      '$3.80': 2_001_001,
+      '$1.50': 2_001_002,
+    };
     for (const till of [counter, pocket])
-      for (const sum of ['$3.40', '$4.00', '$3.80', '$1.50', '$0.75'])
-        await expect(invoice(till, sum)).toBeVisible({ timeout: 15_000 });
+      for (const [sum, no] of Object.entries(given))
+        await expect(invoice(till, sum)).toContainText(invoiceLabel(no), { timeout: 15_000 });
   });
 }
 
