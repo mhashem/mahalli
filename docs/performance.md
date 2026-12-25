@@ -110,7 +110,7 @@ What this says:
 - With a sync a second from each of 200 tills, p95 is under 50 ms, with no error and no sale lost or doubled. 5 minutes, and a quiet machine, are still to be measured.
 - With no pause between syncs p95 is 630 ms, far over 50 ms: 200 calls then always wait for 10 connections. It shows the limit, about 380 syncs a second on this busy machine, or the real pace of some 3,800 tills. Nothing failed there either.
 - The work is PostgreSQL's more than the server's.
-- The most memory that the server used is from the start of the run, when 100 shops sign up: each password hash takes 19 MB, and at most 4 are made at once.
+- The most memory that the server used counts from its start, so the 100 sign-ups are in it. A password hash takes 19 MB while it is made, and at most 4 are made at once.
 
 To repeat it as the goal says, with nothing else running:
 
