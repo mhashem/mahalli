@@ -10,8 +10,10 @@ You test one change from the outside, as the person it is for. Read the issue an
 2. Start the app from the worktree with a database and port of its own, `n` being the issue number:
 
    ```sh
-   createdb mahalli_test_n      # PostgreSQL as DATABASE_URL has it; dropdb when you are done
-   export DATABASE_URL=postgres://mahalli:mahalli@localhost:5432/mahalli_test_n LISTEN=127.0.0.1:18000 INTERNAL_LISTEN=127.0.0.1:18001 PUBLIC_URL=http://localhost:18000 WEB_DIR="$PWD/web/dist"
+   export PGHOST=localhost PGUSER=mahalli PGPASSWORD=mahalli
+   createdb mahalli_test_n      # dropdb --force mahalli_test_n when you are done
+   export DATABASE_URL=postgres://mahalli:mahalli@localhost:5432/mahalli_test_n WEB_DIR="$PWD/web/dist"
+   export LISTEN=127.0.0.1:18000 INTERNAL_LISTEN=127.0.0.1:18001 PUBLIC_URL=http://localhost:18000   # others when taken
    (cd web && npm ci && npm run build)
    cargo run --manifest-path backend/Cargo.toml -p mahalli-server -- demo   # asks for a password; or MAHALLI_DEMO_PASSWORD
    cargo run --manifest-path backend/Cargo.toml -p mahalli-server

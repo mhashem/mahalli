@@ -8,7 +8,7 @@ files() {
   if git rev-parse --verify --quiet origin/main >/dev/null; then since=origin/main..HEAD; fi
   big=$({ git ls-files -s | awk '{print $2}'; git rev-list --objects "$since" | awk '{print $1}'; } | sort -u |
     git cat-file --batch-check='%(objecttype) %(objectsize) %(objectname)' | awk '$1 == "blob" && $2 > 2097152 {print $2, $3}')
-  if [ -n "$big" ]; then printf 'over 2 MB in git (bytes, blob; `git log --find-object=<blob>` says where):\n%s\n' "$big" >&2; return 1; fi
+  if [ -n "$big" ]; then printf 'over 2 MB in git (bytes, blob; git log --find-object=BLOB says where):\n%s\n' "$big" >&2; return 1; fi
 }
 backend() {
   cd backend
