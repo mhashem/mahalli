@@ -24,6 +24,8 @@ interface Shop {
   phone: string;
 }
 interface Fixtures {
+  /** More settings of the server, for a test that needs them */
+  settings: Record<string, string>;
   server: RealServer;
   /** A caller without a session yet */
   guest: () => Promise<Caller>;
@@ -43,10 +45,10 @@ export const test = base.extend<Fixtures, { built: void }>({
     },
     { scope: 'worker', auto: true, timeout: 15 * 60_000 },
   ],
+  settings: [{}, { option: true }],
   server: [
-    // oxlint-disable-next-line no-empty-pattern -- as above
-    async ({}, use) => {
-      const server = await realServer();
+    async ({ settings }, use) => {
+      const server = await realServer(settings);
       await use(server);
       await server.end();
     },
