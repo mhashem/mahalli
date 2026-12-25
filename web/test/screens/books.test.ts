@@ -27,7 +27,13 @@ describe('invoices', () => {
     expect(invoices(shop.sales, 'خبز')).toEqual([]);
   });
   const sale = shop.sales[0]!;
-  const back = (of: Partial<typeof sale>) => giveBack({ ...sale, total: 665, ...of }, 'أبو حسن');
+  const back = (of: Partial<typeof sale>, balance = 0) =>
+    giveBack({ ...sale, total: 665, ...of }, 'أبو حسن', balance);
+  it('say that a debt that was paid already stays as credit, and how much', () => {
+    const debt = { pay: 'debt', paidU: 0, backU: 0, backL: 0 } as const;
+    expect(back(debt, -410)).toMatch(/صار إلو .*\$4\.10.* عنّا/);
+    expect(back(debt, 0)).not.toContain('إلو');
+  });
   it('say what goes back to the customer, so that the drawer is right after it', () => {
     expect(back({ pay: 'usd', paidU: 665, paidL: 0, backU: 0, backL: 0 })).toContain(usd(665));
     const mixed = back({ pay: 'usd', paidU: 1000, paidL: 0, backU: 300, backL: 31_000 });

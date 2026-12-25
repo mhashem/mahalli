@@ -18,9 +18,15 @@ export function metaOf(sale: Sale, seller: string, now: number): string {
   );
 }
 
+/** Someone who had paid the debt already keeps the money as credit: no event gives cash back for it. */
+function offDebt(customer: string, balance: number): string {
+  const off = `نزلت عن دفتر ${customer}`;
+  return balance < 0 ? `${off}. صار إلو ${usd(-balance)} عنّا، منحسمها من المرة الجاي.` : off;
+}
+
 /** What to do with the money of a refund. It is what the sale put in the drawer, so the count stays right. */
-export function giveBack(sale: Sale, customer: string): string {
-  if (sale.pay === 'debt') return `نزلت عن دفتر ${customer}`;
+export function giveBack(sale: Sale, customer: string, balance: number): string {
+  if (sale.pay === 'debt') return offDebt(customer, balance);
   if (sale.pay === 'card') return `رجّعلو ${usd(sale.total)} عالبطاقة`;
   const u = sale.paidU - sale.backU;
   const l = sale.paidL - sale.backL;

@@ -3,6 +3,7 @@ import { useTill } from '../../app/useTill.ts';
 import { usd } from '../../domain/money.ts';
 import type { Customer } from '../../domain/state.ts';
 import { Button, Empty, ListRow, Money, SearchField } from '../../ui/index.ts';
+import { Balance } from '../kit/Balance.tsx';
 import { useMore } from '../kit/More.tsx';
 import { Panes } from '../kit/Panes.tsx';
 import { CustomerDetail } from './CustomerDetail.tsx';
@@ -27,7 +28,7 @@ function Rows({
           key={c.id}
           title={c.name}
           meta={lastMove(c)}
-          value={<Money>{usd(c.balance)}</Money>}
+          value={<Balance of={c.balance} />}
           selected={c.id === chosen?.id}
           onPick={() => onPick(c.id)}
         />

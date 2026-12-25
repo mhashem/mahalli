@@ -2,14 +2,14 @@ import { useNow } from '../../app/useNow.ts';
 import { useTill } from '../../app/useTill.ts';
 import { lbp, usd } from '../../domain/money.ts';
 import { saleLira } from '../../domain/sale.ts';
-import type { Sale } from '../../domain/state.ts';
+import type { Customer, Sale } from '../../domain/state.ts';
 import { Button, Money } from '../../ui/index.ts';
 import { useNames } from '../kit/names.ts';
 import { useWrite } from '../kit/useWrite.ts';
 import { Receipt } from '../receipt/Receipt.tsx';
 import { giveBack, metaOf } from './list.ts';
 
-function Refund({ sale, customer }: { sale: Sale; customer: string }) {
+function Refund({ sale, customer }: { sale: Sale; customer?: Customer }) {
   const { newest } = useTill();
   const { write } = useWrite();
   const refund = () => {
@@ -24,7 +24,7 @@ function Refund({ sale, customer }: { sale: Sale; customer: string }) {
       </Button>
       {sale.refunded && (
         <p className="invoice-back">
-          <Money>{giveBack(sale, customer)}</Money>
+          <Money>{giveBack(sale, customer?.name ?? '', customer?.balance ?? 0)}</Money>
         </p>
       )}
     </>
@@ -36,13 +36,13 @@ export function InvoiceDetail({ sale }: { sale: Sale }) {
   const { state, branch } = useTill();
   const nameOf = useNames();
   const now = useNow();
-  const customer = state.customers.find((c) => c.id === sale.customerId)?.name ?? null;
+  const customer = state.customers.find((c) => c.id === sale.customerId);
   return (
     <>
       <h2 className="side__title">{`فاتورة ${sale.no}`}</h2>
       <p className="invoice-meta">
         {metaOf(sale, nameOf(sale.by), now)}
-        {customer && ` · ${customer}`}
+        {customer && ` · ${customer.name}`}
       </p>
       <ul className="invoice-lines">
         {sale.lines.map((l) => (
@@ -77,8 +77,8 @@ export function InvoiceDetail({ sale }: { sale: Sale }) {
       <Button wide onClick={() => window.print()}>
         اطبع مرة تانية
       </Button>
-      <Refund sale={sale} customer={customer ?? ''} />
-      <Receipt sale={sale} shop={branch?.name ?? state.shop ?? ''} customer={customer} />
+      <Refund sale={sale} customer={customer} />
+      <Receipt sale={sale} shop={branch?.name ?? state.shop ?? ''} customer={customer?.name ?? null} />
     </>
   );
 }

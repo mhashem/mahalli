@@ -4,6 +4,7 @@ import { usd } from '../../domain/money.ts';
 import type { Customer } from '../../domain/state.ts';
 import { Button, Facts, Key, Money } from '../../ui/index.ts';
 import { AmountSheet } from '../kit/AmountSheet.tsx';
+import { Balance } from '../kit/Balance.tsx';
 import { useMore } from '../kit/More.tsx';
 import { typedCents } from '../kit/typed.ts';
 import { useWrite } from '../kit/useWrite.ts';
@@ -69,9 +70,13 @@ export function CustomerDetail({ customer }: { customer: Customer }) {
     <>
       <h2 className="side__title">{customer.name}</h2>
       <p className="debts__balance">
-        <Money>{usd(customer.balance)}</Money>
+        <Balance of={customer.balance} />
       </p>
-      <Paying customer={customer} onOther={() => setOpen('amount')} />
+      {customer.balance < 0 ? (
+        <p>منحسمها لما يشتري عالدفتر المرة الجاي.</p>
+      ) : (
+        <Paying customer={customer} onOther={() => setOpen('amount')} />
+      )}
       <h3 className="side__ask">الحركة</h3>
       <Moves customer={customer} />
       <Button kind="link" small onClick={() => setOpen('name')}>
