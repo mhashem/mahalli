@@ -19,7 +19,7 @@
   padding: 0;
   border: 0;
 }
-:where(.mh) :where(button, input) {
+:where(.mh) :where(button, input, select, textarea) {
   font: inherit;
   color: inherit;
 }

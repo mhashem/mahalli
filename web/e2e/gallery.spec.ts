@@ -31,7 +31,7 @@ test('axe finds nothing, with and without a sheet or a dialog', async ({ page })
 
 test('nothing to tap is smaller than 48 px', async ({ page }) => {
   const measure = () =>
-    page.locator('button, input, a[href], [role=switch]').evaluateAll((all) =>
+    page.locator('button, input, select, textarea, a[href], [role=switch]').evaluateAll((all) =>
       all
         .filter((x) => x.checkVisibility())
         .map((x) => ({ name: x.textContent || x.outerHTML, box: x.getBoundingClientRect() }))
@@ -45,7 +45,9 @@ test('nothing to tap is smaller than 48 px', async ({ page }) => {
 
 test('the keyboard reaches everything, and we see where it is', async ({ page }) => {
   const count = await page.evaluate(() => {
-    const all = [...document.querySelectorAll('button:enabled, input:enabled, [tabindex="0"]')];
+    const all = [
+      ...document.querySelectorAll('button:enabled, input:enabled, select, textarea, [tabindex="0"]'),
+    ];
     const seen = all.filter((x) => x.checkVisibility());
     seen.forEach((x, i) => x.setAttribute('data-stop', String(i)));
     return seen.length;

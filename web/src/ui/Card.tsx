@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Icon } from './Icon.tsx';
 import type { IconName } from './icons.ts';
 
@@ -12,11 +12,17 @@ export interface CardProps {
   children: ReactNode;
 }
 export function Card({ title, side, tone = 'surface', flush, children }: CardProps) {
+  const id = useId();
   return (
-    <section className={`mh-card mh-card--${tone}${flush ? ' mh-card--flush' : ''}`}>
+    <section
+      className={`mh-card mh-card--${tone}${flush ? ' mh-card--flush' : ''}`}
+      aria-labelledby={title ? id : undefined}
+    >
       {title && (
         <div className="mh-card__head">
-          <h2 className="mh-section">{title}</h2>
+          <h2 id={id} className="mh-section">
+            {title}
+          </h2>
           {side}
         </div>
       )}
@@ -51,12 +57,18 @@ export function ListRow({ title, meta, value, onPick, selected = false }: ListRo
   );
 }
 
+export interface Fact {
+  /** Needed when two rows have the same label */
+  id?: string | number;
+  label: string;
+  value: ReactNode;
+}
 /** Names and values, one under the other. */
-export function Facts({ rows }: { rows: readonly { label: string; value: ReactNode }[] }) {
+export function Facts({ rows }: { rows: readonly Fact[] }) {
   return (
     <dl className="mh-facts">
       {rows.map((r) => (
-        <div key={r.label}>
+        <div key={r.id ?? r.label}>
           <dt>{r.label}</dt>
           <dd>{r.value}</dd>
         </div>

@@ -168,6 +168,7 @@ test('an unknown code offers to add the item, which is then in the invoice and i
   await scan(page, '5289999999999');
   const sheet = page.getByRole('dialog', { name: 'غرض جديد' });
   await expect(sheet).toContainText('5289999999999');
+  await expect(sheet.getByLabel('الكلفة بالدولار')).toBeHidden(); // a cashier
   await sheet.getByRole('button', { name: 'احفظ وزيده عالفاتورة' }).click();
   await expect(sheet.getByText('اكتب الاسم والسعر')).toBeVisible();
   await sheet.getByLabel('سعر البيع بالدولار').fill('1000000.01');

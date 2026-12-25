@@ -1,0 +1,30 @@
+.debts__sum {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 16px 20px;
+  border-radius: var(--radius-card);
+  background: var(--sun);
+  font-weight: 600;
+}
+.debts__sum b {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+.debts__tools {
+  display: flex;
+  gap: 8px;
+}
+.debts__tools .mh-search {
+  flex: 1;
+}
+.debts__balance {
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.debts__in {
+  color: var(--ok);
+}

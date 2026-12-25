@@ -38,6 +38,8 @@ import { Button, CartLine, Money } from '../ui/index.ts';
 | --- | --- |
 | `Field` | `label`, `value`, `onChange(text)`, `hint?`, `error?`, `big?`, and what an `<input>` takes (`type`, `inputMode`, `disabled`, `focusHere`) |
 | `SearchField` | `label`, `value`, `onChange(text)` |
+| `TextArea` | `label`, `value`, `onChange(text)`, `onPaste?` |
+| `Select` | `label`, `options: {id, label}[]`, `value`, `onChange(id)`, `hint?`. For more choices than `Chips` can show |
 | `NumberPad` | `label`, `value`, `onChange(text)`, `extra?`: `.` for dollars, `000` for lira; `focusHere?`. The value is text for `parseNumber` |
 | `PersonButton` | `name`, `chosen`, `onPick`. On `--ink`, in `<div className="mh-people">` |
 | `PinPad` | `onDone(pin)`, `message?`, `disabled?` (while the PIN is checked), `focusHere?`. On `--ink`. It empties itself after 4 digits |
@@ -51,7 +53,7 @@ import { Button, CartLine, Money } from '../ui/index.ts';
 | `Table` | `caption`, `columns: {id, label, cell(row), width?}[]`, `rows`, `rowKey(row)`, `onPick?(row)`, `selected?` (a key), `empty?`, `minWidth?` |
 | `Card` | `title?`, `side?`, `tone`: `surface` `ink` `sun` `ok`; `flush?` for a list of rows |
 | `ListRow` | `title`, `meta?`, `value?`, `onPick?`, `selected?` |
-| `Facts` | `rows: {label, value}[]` |
+| `Facts` | `rows: {label, value, id?}[]`; `id` when labels repeat |
 | `Sheet`, `Dialog` | `title`, `onClose`. Open while it is on the page: `{open && <Sheet …>}`. Use `Field error` inside, because a toast is behind it |
 | `Empty` | `title`, `hint?`, `icon?`, `action?` |
 

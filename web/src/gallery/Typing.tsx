@@ -10,8 +10,10 @@ import {
   PersonButton,
   PinPad,
   SearchField,
+  Select,
   Sheet,
   Switch,
+  TextArea,
   Toast,
 } from '../ui/index.ts';
 import { Chapter, Show } from './Show.tsx';
@@ -39,6 +41,31 @@ function Fields() {
         <Field label="قديش الدولار بالليرة" big inputMode="numeric" value={rate} onChange={setRate} />
       </Card>
     </Show>
+  );
+}
+
+type What = 'name' | 'price';
+function Lists() {
+  const [text, setText] = useState('خبز\t0.75');
+  const [what, setWhat] = useState<What>('name');
+  return (
+    <>
+      <Show name="TextArea" says="لأكتر من سطر، متل لايحة من برنامج تاني.">
+        <TextArea label="لزّق هون" value={text} onChange={setText} />
+      </Show>
+      <Show name="Select" says="لما الخيارات أكتر من إنّا نحطّها أزرار.">
+        <Select
+          label="العمود 1"
+          hint="خبز، حليب"
+          options={[
+            { id: 'name', label: 'الاسم' },
+            { id: 'price', label: 'السعر' },
+          ]}
+          value={what}
+          onChange={setWhat}
+        />
+      </Show>
+    </>
   );
 }
 
@@ -163,6 +190,7 @@ export function Typing() {
     <Chapter title="كتابة وكبس">
       <Fields />
       <Pads />
+      <Lists />
       <People />
       <Show name="SearchField" says="الحقل الوحيد اللي اسمه جوّاته.">
         <SearchField label="فتّش عن غرض" value={search} onChange={setSearch} />
