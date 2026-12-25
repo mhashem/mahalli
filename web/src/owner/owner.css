@@ -1,0 +1,196 @@
+.own-page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 24px;
+  overflow-y: auto;
+}
+/* the page walks; what is in it keeps its height, and does not grow wider than a line one reads */
+.own-page > * {
+  flex-shrink: 0;
+  width: 100%;
+  max-width: 1160px;
+  margin-inline: auto;
+}
+.own-head {
+  display: flex;
+  min-height: 52px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.own-head > :is(h1, h2) {
+  flex: 1 1 140px;
+}
+.own-head h1 {
+  font-size: 26px;
+  font-weight: 700;
+}
+.own-head a.mh-btn {
+  color: var(--text);
+}
+a.mh-btn {
+  text-decoration: none;
+}
+.mh .own-page a.mh-btn--main {
+  color: var(--on-ink);
+}
+.own-page > .own-narrow {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 560px;
+}
+.own-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.own-stack--cards {
+  gap: 16px;
+}
+.own-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  align-items: start;
+  gap: 16px;
+}
+.own-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 16px;
+}
+.own-days {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  max-width: 460px;
+}
+.own-rows .mh-row {
+  padding-inline: 0;
+}
+.own-line {
+  display: block;
+}
+.own-ask {
+  padding: 0;
+  font-weight: 600;
+}
+.own-kind {
+  font-size: 16px;
+  font-weight: 600;
+}
+.own-refunded {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+/* today: the one number, on ink, and under it what is left to do */
+.own-home {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  background: var(--ink); /* behind the round corners */
+}
+.own-today {
+  flex: none;
+  --focus: var(--sun);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 26px 22px 20px;
+  background: var(--ink);
+  color: var(--on-ink-muted);
+}
+.own-today h1 {
+  color: var(--on-ink);
+  font-size: 17px;
+  font-weight: 500;
+}
+.own-today .mh-amount-hero {
+  color: var(--on-ink);
+}
+.own-today .mh-chips {
+  margin-top: 14px;
+  max-width: 460px;
+}
+.own-home__rest {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex: 1 0 auto;
+  padding: 22px 16px;
+  border-radius: 28px 28px 0 0;
+  background: var(--ground);
+}
+
+/* sign up: one question on the shop's own colour */
+.own-start {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-height: 100dvh;
+  padding: 24px max(20px, calc(50% - 280px));
+  background: var(--sun);
+}
+.own-start__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.own-start__head i {
+  width: 28px;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--surface);
+}
+.own-start__head i.now {
+  width: 64px;
+}
+.own-start__head i:is(.now, .done) {
+  background: var(--ink);
+}
+.own-start__head .mh-btn {
+  margin-inline-start: auto;
+}
+.own-start form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.own-qr {
+  display: block;
+  align-self: center;
+  max-width: 100%;
+  height: auto;
+}
+.own-came {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  text-align: center;
+}
+.own-waiting {
+  display: block;
+  font-weight: 600;
+  text-align: center;
+}
+@media (min-width: 820px) {
+  .own-today,
+  .own-home__rest {
+    padding-inline: max(24px, calc(50% - 580px));
+  }
+}
+@media (max-width: 819.98px) {
+  .own-page {
+    padding: 16px 14px;
+  }
+}

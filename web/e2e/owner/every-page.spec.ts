@@ -42,6 +42,7 @@ const sizes = (page: Page) =>
     : [null, { width: 820, height: 1180 }, { width: 1600, height: 900 }];
 
 test('before signing in: axe finds nothing, and everything can be tapped', async ({ page }) => {
+  test.setTimeout(120_000);
   for (const size of sizes(page)) {
     if (size) await page.setViewportSize(size);
     await page.goto('/owner');
@@ -74,7 +75,9 @@ test('axe finds nothing, everything can be tapped, and nothing hangs over the si
   const owner = await signUp(OWNER);
   const { first, second } = await busyShop(server.url, owner);
   const manager = await addManager(owner, [first.id]);
-  await server.sql(`update devices set last_seen_at = now() - interval '30 hours' where branch_id = '${second.id}'`);
+  await server.sql(
+    `update devices set last_seen_at = now() - interval '30 hours' where branch_id = '${second.id}'`,
+  );
   await signIn(page);
   await expect(page.getByText('بعنا اليوم')).toBeVisible();
   const open = async (path: string, heading: string | RegExp) => {

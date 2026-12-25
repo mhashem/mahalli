@@ -3,6 +3,9 @@ import jsqr from 'jsqr';
 import { expect, PASSWORD, test } from '../server/test.ts';
 import { addBranch, fillSignIn, OWNER, place, sheet, signIn, sync, tap, title, toast } from './steps.ts';
 
+// the package is an old one: node and TypeScript do not agree on where its function is
+const readCode = (jsqr as unknown as { default?: typeof jsqr }).default ?? jsqr;
+
 /** What the camera of another device reads */
 async function readQr(page: Page): Promise<string | undefined> {
   const image = await page.getByRole('img', { name: 'كود الكاسة' }).evaluate(async (svg) => {
@@ -14,7 +17,7 @@ async function readQr(page: Page): Promise<string | undefined> {
     pen.drawImage(picture, 0, 0, 400, 400);
     return [...pen.getImageData(0, 0, 400, 400).data];
   });
-  return jsqr.default(Uint8ClampedArray.from(image), 400, 400)?.data;
+  return readCode(Uint8ClampedArray.from(image), 400, 400)?.data;
 }
 
 test('from nothing to the first till: three questions, a PIN and a code', async ({ page, server }) => {
@@ -90,6 +93,7 @@ test('session ended elsewhere: back to sign in, and then to the same page', asyn
   await signUp(OWNER);
   await signIn(page, OWNER.phone, '/owner/reports?range=week');
   await expect(page.getByRole('button', { name: '7 أيام' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('ما في فواتير')).toBeVisible(); // nothing is still on its way
   await server.sql('delete from sessions');
   await page.getByRole('button', { name: 'مبارح' }).click();
   await expect(page.getByRole('alert')).toContainText('خلصت الجلسة');
@@ -142,6 +146,9 @@ test('a branch is added with the items of another, gets a till, and is turned of
   await expect(title(page, 'جبيل')).toBeVisible();
 
   await tap(page, 'زيد كاسة');
+  await tap(page, 'طلّع الكود');
+  await expect(page.getByLabel('رقمك السرّي')).toHaveAccessibleDescription(/4 أرقام/); // nobody has one yet
+  await page.getByLabel('رقمك السرّي').fill('1234');
   await tap(page, 'طلّع الكود');
   const link = await page.getByRole('link', { name: 'افتح الكاسة هون' }).getAttribute('href');
   const token = decodeURIComponent(link?.split('=')[1] ?? '');

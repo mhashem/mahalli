@@ -19,7 +19,9 @@ const dollars = (cents: number) =>
   `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const plain = (text: string) => text.replace(/[\u2066-\u2069]/g, '');
 const kpis = async (page: Page) =>
-  (await page.locator('dl.mh-kpis > div').allInnerTexts()).map((t) => plain(t).split('\n').filter(Boolean)[1]);
+  (await page.locator('dl.mh-kpis > div').allInnerTexts()).map(
+    (t) => plain(t).split('\n').filter(Boolean)[1],
+  );
 /** The sum of the table behind the chart */
 const chart = async (page: Page) => {
   const cells = await page.locator('.mh-chart table td').allTextContents();
@@ -99,7 +101,9 @@ test('today over all branches and what needs a look are on the first page', asyn
 }) => {
   const owner = await signUp(OWNER);
   const { all, second } = await shop(owner, server.url);
-  await server.sql(`update devices set last_seen_at = now() - interval '30 hours' where branch_id = '${second.id}'`);
+  await server.sql(
+    `update devices set last_seen_at = now() - interval '30 hours' where branch_id = '${second.id}'`,
+  );
   const { counts, items } = await owner.get<{
     counts: Record<string, number>;
     items: { text: string }[];
