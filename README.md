@@ -24,9 +24,10 @@ It builds everything, starts it at <https://localhost> and fills a demo shop: tw
 
 | Works | On its way |
 | --- | --- |
-| The till: selling with no internet, several tills in a branch, sync without losing or doubling a sale | The till's other screens: stock, debts, expenses, closing (#11) |
-| The server behind the portal: branches, people, tills, reports, CSV | The portal's screens (#12) |
-| Platform admin: accounts, plans, payments, launch offer, audit | WhatsApp (#6) |
+| The till with no internet: selling, invoices, stock, debts, expenses, closing, reports, settings; several tills in a branch, sync without losing or doubling a sale | Taking back a wrong payment (#29); old debts and cash taken out (#28); invoice numbers when a till is offline (#35) |
+| Owner's portal: branches, people, tills, reports, CSV | |
+| WhatsApp: today, yesterday, low stock and a daily summary, tested against a made-up Meta. Off until it has keys ([how](docs/whatsapp.md)) | A try with the real Meta; choosing the hour of the summary in the portal (#34) |
+| Platform admin: accounts, plans, payments, launch offer, audit | |
 | Backup, restore, update | One browser test of a whole day in two shops (#14) |
 
 The [issues](https://github.com/mhashem/mahalli/issues) say what is being worked on.
@@ -39,7 +40,7 @@ The [issues](https://github.com/mhashem/mahalli/issues) say what is being worked
 | `web/` | React: the till `/`, the owner's portal `/owner`, the platform admin `/admin` |
 | `design/` | Colours, type, logo, components and every screen |
 | `scripts/` | Start, backup, restore, and the measurements |
-| `docs/` | [Goals](docs/goals.md), [architecture](docs/architecture.md), [API](docs/api.md), [deploy](docs/deploy.md), [how fast](docs/performance.md), [security](docs/security.md), [review rules](docs/review.md) |
+| `docs/` | [Goals](docs/goals.md), [architecture](docs/architecture.md), [API](docs/api.md), [deploy](docs/deploy.md), [how fast](docs/performance.md), [security](docs/security.md), [WhatsApp](docs/whatsapp.md), [review rules](docs/review.md) |
 
 ## Check
 

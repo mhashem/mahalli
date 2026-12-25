@@ -38,6 +38,7 @@ pub async fn run() -> anyhow::Result<()> {
         db,
         clock: Clock::system(),
         behind_proxy: false,
+        whatsapp: None,
     };
     let people = shop::open(state, &password, OffsetDateTime::now_utc()).await?;
     println!(

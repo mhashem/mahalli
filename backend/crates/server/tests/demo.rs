@@ -55,6 +55,7 @@ impl Portal {
             db: db.clone(),
             clock: Clock::system(),
             behind_proxy: false,
+            whatsapp: None,
         });
         let request = Request::post("/api/v1/login")
             .header("content-type", "application/json")
