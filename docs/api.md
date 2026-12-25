@@ -26,7 +26,7 @@ Auth column: **none**, **user** (session cookie), **device** (bearer), **admin**
 
 Pins and passwords never come back. Phones are stored as E.164 (`+961...`) and are unique across the platform. A name or area is at most 80 characters, a password 8 to 128, a pin 4 digits (Arabic digits are fine).
 
-Login limit, over 15 minutes: 5 failures for a phone, then `too_many` even with the right password; 30 for an address, because phone networks put many people behind one (an IPv6 /64 is one address). Signing in clears the failures of the phone.
+Login limit, over 15 minutes: 5 failures for a phone, then `too_many` even with the right password; 30 for an address, because phone networks put many people behind one (an IPv6 /64 is one address). Signing in clears the failures of the phone. Sign-ups are counted apart: 30 for an address in 15 minutes, refused ones too, then `too_many`.
 
 ## Till sync
 

@@ -22,12 +22,12 @@ It builds everything, starts it at <https://localhost> and fills a demo shop: tw
 
 ## Status
 
-| Works | Not yet |
+| Works | On its way |
 | --- | --- |
-| Till that sells offline and syncs, several tills in a branch, refunds, debts, stock, closing | WhatsApp reports |
-| Owner's portal: branches, people, tills, reports, CSV | One browser test of a whole day in two shops |
-| Platform admin: accounts, plans, payments, launch offer, audit | |
-| Backup, restore, update without losing a sale | |
+| The till: selling with no internet, several tills in a branch, sync without losing or doubling a sale | The till's other screens: stock, debts, expenses, closing (#11) |
+| The server behind the portal: branches, people, tills, reports, CSV | The portal's screens (#12) |
+| Platform admin: accounts, plans, payments, launch offer, audit | WhatsApp (#6) |
+| Backup, restore, update | One browser test of a whole day in two shops (#14) |
 
 The [issues](https://github.com/mhashem/mahalli/issues) say what is being worked on.
 

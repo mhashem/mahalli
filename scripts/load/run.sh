@@ -24,7 +24,7 @@ trap end EXIT
 (cd backend && cargo build --release --locked --quiet -p mahalli-server)
 cp "${CARGO_TARGET_DIR:-backend/target}/release/mahalli" "$work/mahalli" # another build may replace it meanwhile
 psql "$from" -qc "create database $name"
-DATABASE_URL="${from%/*}/$name" RUST_LOG=warn LISTEN=127.0.0.1:$port INTERNAL_LISTEN=127.0.0.1:$((port + 1000)) \
+DATABASE_URL="${from%/*}/$name" RUST_LOG=warn TRUSTED_PROXIES=127.0.0.1 LISTEN=127.0.0.1:$port INTERNAL_LISTEN=127.0.0.1:$((port + 1000)) \
   "$work/mahalli" >"$work/log" 2>&1 &
 server=$!
 

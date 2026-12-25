@@ -103,7 +103,12 @@ struct SignUp {
     branch: BranchInput,
 }
 
-async fn sign_up(State(app): State<AppState>, Input(body): Input<SignUp>) -> Result<impl IntoResponse> {
+async fn sign_up(
+    State(app): State<AppState>,
+    address: ClientAddress,
+    Input(body): Input<SignUp>,
+) -> Result<impl IntoResponse> {
+    login::count_sign_up(&app, &address).await?;
     let new = NewAccount {
         account: input::name(&body.account)?,
         name: input::name(&body.name)?,

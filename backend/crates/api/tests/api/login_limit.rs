@@ -4,7 +4,7 @@ use futures::future::join_all;
 use serde_json::json;
 use sqlx::PgPool;
 
-use crate::support::{NEXT, PASSWORD, Server, WRONG};
+use crate::support::{NEXT, PASSWORD, Server, WRONG, signup};
 
 const MINUTE: Duration = Duration::from_secs(60);
 
@@ -164,4 +164,30 @@ async fn guessing_the_current_password_is_limited_like_login(db: PgPool) {
             .refused(403, "forbidden");
     }
     owner.post("/me/password", guess).await.refused(429, "too_many");
+}
+
+/// Opening accounts without end fills the database, and "this phone is in use" tells who our customers are.
+#[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
+async fn one_address_cannot_sign_up_without_end(db: PgPool) {
+    let server = Server::new(db);
+    let robot = server.guest().at_address("192.0.2.7");
+    assert_eq!(robot.post("/signup", signup("03 000 001")).await.status, 201);
+    for _ in 1..30 {
+        robot
+            .post("/signup", signup("03 000 001"))
+            .await
+            .refused(409, "conflict");
+    }
+    robot
+        .post("/signup", signup("03 000 002"))
+        .await
+        .refused(429, "too_many");
+    assert_eq!(server.count("select count(*) from accounts").await, 1);
+
+    // It is apart from the limit on guesses, and from other addresses.
+    assert_eq!(robot.login("03 000 001", &PASSWORD).await.status, 200);
+    let neighbour = server.guest().at_address("192.0.2.8");
+    assert_eq!(neighbour.post("/signup", signup("03 000 002")).await.status, 201);
+    server.pass(Duration::from_secs(15 * 60));
+    assert_eq!(robot.post("/signup", signup("03 000 003")).await.status, 201);
 }

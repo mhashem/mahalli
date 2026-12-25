@@ -1,7 +1,10 @@
 //! Calls the API inside this process, as the portal and a till would over the network.
+use std::net::SocketAddr;
+
 use anyhow::{Context, bail};
 use axum::Router;
 use axum::body::{Body, to_bytes};
+use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Request, header};
 use mahalli_api::AppState;
 use mahalli_domain::event::ShopEvent;
@@ -105,6 +108,7 @@ async fn call(
         .header("x-mahalli", "1")
         .header(credential.0, credential.1)
         .header(header::CONTENT_TYPE, "application/json")
+        .extension(ConnectInfo(SocketAddr::from(([127, 0, 0, 1], 0))))
         .body(Body::from(body.to_string()))?;
     let (parts, body) = app.clone().oneshot(request).await?.into_parts();
     let bytes = to_bytes(body, usize::MAX).await?;

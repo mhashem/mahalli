@@ -64,7 +64,9 @@ async function openShop(n) {
   const branch = { name: "one", area: "", rate: RATE, openU: 10_000, openL: 0 };
   const phone = `03 ${String(100_000 + n)}`;
   const owner = { account: `load ${n}`, name: "owner", phone, password: randomBytes(12).toString("hex"), branch };
-  const me = await must("POST", "/signup", {}, owner);
+  // Each shop signs up from an address of its own: one address may do it only 30 times.
+  const address = { "x-forwarded-for": `198.18.${n >> 8}.${n & 255}` };
+  const me = await must("POST", "/signup", address, owner);
   const linked = [];
   for (let t = 1; t <= TILLS_IN_A_BRANCH; t += 1) {
     const path = `/branches/${me.branches[0].id}/devices`;
