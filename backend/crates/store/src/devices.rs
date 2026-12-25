@@ -69,6 +69,18 @@ pub async fn enrol(
     Ok(device)
 }
 
+/// The till itself. `id` comes from its token, so it can only be its own.
+pub async fn own(db: &PgPool, id: Uuid) -> Result<Device> {
+    let device = sqlx::query_as(
+        "select id, name, number, last_seen_at, pending, version, revoked_at is not null as revoked
+         from devices where id = $1",
+    )
+    .bind(id)
+    .fetch_optional(db)
+    .await?;
+    device.ok_or(Error::NotFound)
+}
+
 /// Stops the token for good. Doing it again changes nothing.
 pub async fn revoke(db: &PgPool, actor: &Actor, id: Uuid) -> Result<()> {
     let branch_id: Option<Uuid> = sqlx::query_scalar("select branch_id from devices where id = $1")
