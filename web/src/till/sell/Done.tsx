@@ -1,7 +1,8 @@
 import { useEffect, useEffectEvent } from 'react';
-import { cash, usd } from '../../domain/money.ts';
+import { cash } from '../../domain/money.ts';
 import type { State } from '../../domain/state.ts';
 import { Button, DoneMark, Money } from '../../ui/index.ts';
+import { Balance } from '../kit/Balance.tsx';
 import { Receipt } from '../receipt/Receipt.tsx';
 import { shareReceipt } from '../receipt/text.ts';
 import type { SoldEvent } from './flow.ts';
@@ -13,12 +14,13 @@ let printed = '';
 function Said({ sold, state }: { sold: SoldEvent; state: State }) {
   if (sold.pay === 'debt') {
     const who = state.customers.find((c) => c.id === sold.customerId);
+    const balance = who?.balance ?? 0;
     return (
       <>
         <h2>تسجّلت عالدفتر</h2>
         <p>
-          {`${who?.name ?? ''} صار عليه `}
-          <Money>{usd(who?.balance ?? 0)}</Money>
+          {`${who?.name ?? ''} ${balance < 0 ? 'بعد' : 'صار عليه'} `}
+          <Balance of={balance} />
         </p>
       </>
     );

@@ -1,0 +1,34 @@
+.expenses__sum {
+  font-size: 22px;
+  font-weight: 700;
+}
+.suppliers {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.supplier {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.supplier > span {
+  flex: 1;
+  min-width: 0;
+}
+.supplier .mh-btn--link {
+  min-height: var(--touch-min);
+  max-width: 100%;
+  margin-block: -8px;
+  padding: 0;
+  color: var(--text);
+  font-weight: 600;
+  text-align: start;
+  text-decoration: none;
+}
+.supplier .mh-meta {
+  display: block;
+}

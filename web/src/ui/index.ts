@@ -1,7 +1,24 @@
 export { Button, type ButtonKind, type ButtonProps } from './Button.tsx';
-export { Card, Empty, Facts, ListRow, type CardProps, type EmptyProps, type ListRowProps } from './Card.tsx';
+export {
+  Card,
+  Empty,
+  Facts,
+  ListRow,
+  type CardProps,
+  type EmptyProps,
+  type Fact,
+  type ListRowProps,
+} from './Card.tsx';
 export { Chips, type ChipsProps } from './Chips.tsx';
-export { Field, SearchField, type FieldProps } from './Field.tsx';
+export {
+  Field,
+  SearchField,
+  Select,
+  TextArea,
+  type FieldProps,
+  type SelectProps,
+  type TextAreaProps,
+} from './Field.tsx';
 export { DoneMark, Icon, Logo } from './Icon.tsx';
 export type { IconName } from './icons.ts';
 export { Key, MoneyKeys, type KeyProps, type MoneyKeysProps } from './Key.tsx';

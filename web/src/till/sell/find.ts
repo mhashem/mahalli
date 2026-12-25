@@ -20,18 +20,17 @@ const NAMES: Record<Category, string> = {
   clean: 'تنظيف',
   other: 'غيرو',
 };
+export const SHELVES = (Object.keys(NAMES) as Category[]).map((id) => ({ id, label: NAMES[id] }));
 /** Only shelves with something on them. */
 export function shelves(items: readonly Item[]): { id: Shelf; label: string }[] {
   const used = new Set(items.map((i) => i.cat));
-  const all = Object.keys(NAMES) as Category[];
-  return [
-    { id: 'all', label: 'الكل' },
-    ...all.filter((c) => used.has(c)).map((id) => ({ id, label: NAMES[id] })),
-  ];
+  return [{ id: 'all', label: 'الكل' }, ...SHELVES.filter((s) => used.has(s.id))];
 }
 export function find(items: readonly Item[], shelf: Shelf, query: string): Item[] {
   const q = plain(query);
   return items.filter(
-    (i) => (shelf === 'all' || i.cat === shelf) && (!q || plain(i.name).includes(q) || i.barcode === q),
+    (i) =>
+      (shelf === 'all' || i.cat === shelf) &&
+      (!q || plain(i.name).includes(q) || i.barcode.toLowerCase() === q),
   );
 }

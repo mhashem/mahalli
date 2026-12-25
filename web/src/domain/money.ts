@@ -44,6 +44,11 @@ export const parseCents = (text: string): Cents | null => {
   return n === null || /[.٫][^.٫]{3,}$/.test(text.trim()) ? null : Math.round(n * 100);
 };
 
+/** Lira have no fractions, so a dot before three digits is between the thousands: "67.500", "3.000.000". */
+export function parseLira(text: string): Lira | null {
+  return parseNumber(text.trim().replace(/[.٫](?=[\d٠-٩]{3}(?![\d٠-٩]))/g, ''));
+}
+
 const ltr = (s: string) => `\u2066${s}\u2069`;
 export const usd = (c: Cents): string =>
   ltr(
