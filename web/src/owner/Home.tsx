@@ -5,7 +5,7 @@ import { useFetch, type Fetched } from '../app/useFetch.ts';
 import { usd } from '../domain/money.ts';
 import { Button, Card, Chips, ListRow, Money } from '../ui/index.ts';
 import { NeedsLook } from './NeedsLook.tsx';
-import { daysOf, invoices, RANGES, soonOver, subscription, type Range } from './text.ts';
+import { daysOf, invoices, RANGES, soonOver, subscription, zoneOf, type Range } from './text.ts';
 import type { Branch, Me, Summary } from './types.ts';
 
 const SOLD: Partial<Record<Range, string>> = {
@@ -20,7 +20,7 @@ const pick = (id: Range) => go(id === 'today' ? '/owner' : `/owner?range=${id}`,
 export function Home({ query, branches }: { query: URLSearchParams; branches: Fetched<Branch[]> }) {
   const { me } = useSession<Me>();
   const range = CHOICES.find((r) => r.id === query.get('range'))?.id ?? 'today';
-  const { from, to } = daysOf(new URLSearchParams({ range }), me.branches[0]?.timezone);
+  const { from, to } = daysOf(new URLSearchParams({ range }), zoneOf(me));
   const summary = useFetch<Summary>(`/reports/summary?from=${from}&to=${to}`);
   const many = me.branches.length > 1 || (branches.data?.length ?? 0) > 1;
   return (

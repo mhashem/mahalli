@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, dayBars, dayIn, hourBars, shortUsd } from '../src/domain/days.ts';
+import { addDays, dayBars, dayIn, hourBars, momentIn, shortUsd } from '../src/domain/days.ts';
 
 describe('dayIn', () => {
   it('is the day by the clock of the shop, not of this phone', () => {
     const at = Date.UTC(2026, 0, 1, 22, 30);
     expect(dayIn('Asia/Beirut', at)).toBe('2026-01-02');
     expect(dayIn('America/Sao_Paulo', at)).toBe('2026-01-01');
+    expect(momentIn('Asia/Beirut', at)).toMatch(/^0?2\/0?1\/2026، 00:30$/);
   });
 });
 

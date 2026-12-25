@@ -201,4 +201,8 @@ a.mh-btn {
   .own-page {
     padding: 16px 14px;
   }
+  /* two numbers next to each other on the smallest phone too */
+  .own-page .mh-kpis {
+    column-gap: 16px;
+  }
 }

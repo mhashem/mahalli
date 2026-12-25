@@ -1,9 +1,9 @@
 import { Loaded, More } from '../app/Loaded.tsx';
 import { usePages } from '../app/useFetch.ts';
 import { useWide } from '../app/useWide.ts';
+import { momentIn } from '../domain/days.ts';
 import { usd } from '../domain/money.ts';
 import { PAY_NAMES } from '../domain/report.ts';
-import { date, time } from '../domain/words.ts';
 import { Card, Icon, ListRow, Money, Table, type Column } from '../ui/index.ts';
 import type { Invoice } from './types.ts';
 
@@ -12,8 +12,10 @@ interface InvoicesProps {
   asked: string;
   /** More than one branch is in the list: say which */
   named: boolean;
+  /** The clock of the shop */
+  zone: string;
 }
-export function Invoices({ asked, named }: InvoicesProps) {
+export function Invoices({ asked, named, zone }: InvoicesProps) {
   const list = usePages<Invoice>(`/reports/invoices?${asked}`);
   return (
     <div className="own-stack">
@@ -24,7 +26,7 @@ export function Invoices({ asked, named }: InvoicesProps) {
           نزّلهن ملف Excel
         </a>
       </div>
-      <Loaded from={list}>{(all) => <List invoices={all} named={named} />}</Loaded>
+      <Loaded from={list}>{(all) => <List invoices={all} named={named} zone={zone} />}</Loaded>
       <More of={list} />
     </div>
   );
@@ -32,29 +34,28 @@ export function Invoices({ asked, named }: InvoicesProps) {
 
 const key = (i: Invoice) => `${i.branch.id} ${i.saleId}`;
 const paid = (i: Invoice) => [PAY_NAMES[i.pay], i.customer].filter(Boolean).join('، ');
-const when = (i: Invoice) => `${date(i.at)}، ${time(i.at)}`;
 const sum = (i: Invoice) => (
   <span className={i.refunded ? 'own-refunded' : undefined}>
     <Money>{usd(i.total)}</Money>
   </span>
 );
-const COLUMNS: Column<Invoice>[] = [
+const columns = (zone: string): Column<Invoice>[] => [
   { id: 'no', label: 'رقم', cell: (i) => (i.refunded ? `${i.no}، رجعت` : i.no) },
-  { id: 'when', label: 'أيمتى', cell: when },
+  { id: 'when', label: 'أيمتى', cell: (i) => momentIn(zone, i.at) },
   { id: 'branch', label: 'الفرع', cell: (i) => i.branch.name },
   { id: 'by', label: 'مين باع', cell: (i) => i.by.name ?? 'حدا مش معروف' },
   { id: 'pay', label: 'كيف دفعوا', cell: paid },
   { id: 'total', label: 'المجموع', cell: sum },
 ];
 
-function List({ invoices, named }: { invoices: Invoice[]; named: boolean }) {
+function List({ invoices, named, zone }: Omit<InvoicesProps, 'asked'> & { invoices: Invoice[] }) {
   const wide = useWide();
   const none = 'ما في فواتير بهالأيام';
   if (wide || invoices.length === 0)
     return (
       <Table
         caption="الفواتير"
-        columns={named ? COLUMNS : COLUMNS.filter((c) => c.id !== 'branch')}
+        columns={columns(zone).filter((c) => named || c.id !== 'branch')}
         rows={invoices}
         rowKey={key}
         empty={none}
@@ -68,7 +69,7 @@ function List({ invoices, named }: { invoices: Invoice[]; named: boolean }) {
           title={`فاتورة ${i.no}${i.refunded ? '، رجعت' : ''}`}
           meta={
             <>
-              {[when(i), named && i.branch.name].filter(Boolean).join('، ')}
+              {[momentIn(zone, i.at), named && i.branch.name].filter(Boolean).join('، ')}
               <span className="own-line">
                 {i.by.name ?? 'حدا مش معروف'}، {paid(i)}
               </span>

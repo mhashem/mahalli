@@ -9,7 +9,7 @@ import { counted, WORDS } from '../domain/words.ts';
 import { BarChart, Chips, Field, KpiStrip, RankList } from '../ui/index.ts';
 import { Invoices } from './Invoices.tsx';
 import { Page } from './Page.tsx';
-import { daysOf, pieces, rangeOf, RANGES } from './text.ts';
+import { daysOf, pieces, rangeOf, RANGES, zoneOf } from './text.ts';
 import type { Branch, Me, Summary } from './types.ts';
 
 /** The range and the branch are in the address: going back, a reload or a new sign in finds them again. */
@@ -18,7 +18,8 @@ export function Reports({ query, branches }: { query: URLSearchParams; branches:
   const all = branches.data ?? me.branches;
   const range = rangeOf(query.get('range'));
   const branch = query.get('branch') ?? '';
-  const { from, to } = daysOf(query, me.branches[0]?.timezone);
+  const zone = zoneOf(me);
+  const { from, to } = daysOf(query, zone);
   const asked = new URLSearchParams({ from, to, ...(branch && { branch }) }).toString();
   const set = (change: Record<string, string>) => {
     const next = new URLSearchParams(query);
@@ -30,7 +31,13 @@ export function Reports({ query, branches }: { query: URLSearchParams; branches:
   return (
     <Page title="التقارير">
       <div className="own-stack">
-        <Chips label="أي أيام" options={RANGES} value={range} onChange={(id) => set({ range: id })} />
+        <Chips
+          label="أي أيام"
+          look="wrap"
+          options={RANGES}
+          value={range}
+          onChange={(id) => set({ range: id })}
+        />
         {range === 'days' && (
           <div className="own-days">
             <Field label="من" type="date" max={to} value={from} onChange={(day) => set({ from: day })} />
@@ -47,7 +54,7 @@ export function Reports({ query, branches }: { query: URLSearchParams; branches:
         )}
       </div>
       <Numbers asked={asked} />
-      <Invoices key={asked} asked={asked} named={all.length > 1 && !branch} />
+      <Invoices key={asked} asked={asked} named={all.length > 1 && !branch} zone={zone} />
     </Page>
   );
 }

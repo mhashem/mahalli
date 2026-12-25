@@ -9,6 +9,19 @@ export const dayIn = (timeZone: string, at = Date.now()): Day =>
     at,
   );
 
+/** «25/12/2026، 21:30» by the clock of the shop, so that it falls on the day the reports count it in */
+export const momentIn = (timeZone: string, at: number): string =>
+  new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    day: 'numeric',
+    month: 'numeric',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+    .format(at)
+    .replace(', ', '، ');
+
 const noon = (day: Day) => new Date(`${day}T12:00:00Z`);
 export function addDays(day: Day, by: number): Day {
   const d = noon(day);

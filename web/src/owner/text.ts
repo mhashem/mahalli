@@ -60,10 +60,13 @@ export const RANGES: { id: Range; label: string }[] = [
 ];
 export const rangeOf = (typed: string | null): Range => RANGES.find((r) => r.id === typed)?.id ?? 'today';
 
+/** The clock that says which day it is: that of the first branch, as on the server */
+export const zoneOf = (me: Me): string => me.branches[0]?.timezone ?? 'Asia/Beirut';
+
 const DAY = /^\d{4}-\d\d-\d\d$/;
 /** From which day to which, for the shop's clock. `days` takes what they chose, or the last week. */
-export function daysOf(query: URLSearchParams, zone: string | undefined): { from: Day; to: Day } {
-  const today = dayIn(zone ?? 'Asia/Beirut');
+export function daysOf(query: URLSearchParams, zone: string): { from: Day; to: Day } {
+  const today = dayIn(zone);
   const chosen = (name: string, or: Day) => {
     const day = query.get(name) ?? '';
     return DAY.test(day) ? day : or;
