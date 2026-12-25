@@ -38,9 +38,10 @@ export function parseNumber(text: string): number | null {
     .replace(/,/g, '');
   return /^\d+(\.\d+)?$/.test(t) ? Number(t) : null;
 }
+/** Null too for parts of a cent: «1.500» may be meant as 1,500, so ask instead of guessing. */
 export const parseCents = (text: string): Cents | null => {
   const n = parseNumber(text);
-  return n === null ? null : Math.round(n * 100);
+  return n === null || /[.٫][^.٫]{3,}$/.test(text.trim()) ? null : Math.round(n * 100);
 };
 
 const ltr = (s: string) => `\u2066${s}\u2069`;

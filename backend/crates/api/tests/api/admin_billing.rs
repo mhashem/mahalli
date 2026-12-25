@@ -391,3 +391,45 @@ async fn the_offer_is_for_the_first_payment_only(db: PgPool) {
     let until = server.now_ms() + (14 + 31 + 28 + 31) * 24 * 60 * 60 * 1_000;
     assert_eq!(discount, json!({ "pct": 50, "until": until }));
 }
+
+#[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
+async fn an_admin_sets_the_launch_offer(db: PgPool) {
+    let server = Server::new(db);
+    let admin = server.admin().await;
+    let nothing = json!({ "used": 0, "limit": 0, "discountPct": 0, "months": 0 });
+    assert_eq!(admin.get("/admin/offer").await.body, nothing);
+
+    let offer = json!({ "limit": 2, "discountPct": 50, "months": 3 });
+    let set = admin.patch("/admin/offer", offer.clone()).await;
+    let expected = json!({ "used": 0, "limit": 2, "discountPct": 50, "months": 3 });
+    assert_eq!((set.status, &set.body), (200, &expected));
+    let written = &admin.get("/admin/audit?limit=1").await.body["items"][0];
+    assert_eq!(written["action"], "offer_changed");
+    assert_eq!(written["details"], offer);
+
+    for phone in ["03 000 001", "03 000 002"] {
+        let owner = server.owner(phone).await;
+        let paid = Account::of(&admin, &owner).await.pay(payment(1)).await;
+        assert_eq!(paid["discount"]["pct"], 50);
+    }
+    // What is left out stays, and what was given is not taken back.
+    let fewer = admin.patch("/admin/offer", json!({ "limit": 1 })).await;
+    fewer.refused(409, "conflict");
+    let more = admin.patch("/admin/offer", json!({ "limit": 3 })).await.body;
+    assert_eq!(
+        more,
+        json!({ "used": 2, "limit": 3, "discountPct": 50, "months": 3 })
+    );
+    for wrong in [
+        json!({ "limit": -1 }),
+        json!({ "limit": 1_000_001 }),
+        json!({ "discountPct": 101 }),
+        json!({ "months": 0 }),
+        json!({ "months": 61 }),
+    ] {
+        admin
+            .patch("/admin/offer", wrong)
+            .await
+            .refused(400, "bad_request");
+    }
+}

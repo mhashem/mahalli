@@ -18,6 +18,7 @@ web() {
   npm run --silent build
   cd ..
 }
+# Needs what `web` built, and PostgreSQL and cargo for the tests against the real server.
 e2e() { (cd web && npm run --silent e2e); }
 if [ $# -eq 0 ]; then set -- backend web; fi
 for g in "$@"; do echo "== $g"; "$g"; done

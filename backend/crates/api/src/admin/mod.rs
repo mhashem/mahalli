@@ -3,6 +3,7 @@
 mod accounts;
 mod audit;
 mod billing;
+mod offer;
 mod overview;
 mod plans;
 mod session;
@@ -18,5 +19,6 @@ pub fn routes() -> Routes {
         .merge(accounts::routes())
         .merge(plans::routes())
         .merge(billing::routes())
+        .merge(offer::routes())
         .merge(audit::routes())
 }

@@ -30,6 +30,15 @@ pub struct Payment {
 pub struct Offer {
     pub places: i32,
     pub taken: i32,
+    pub discount_pct: i32,
+    /// How long the discount lasts.
+    pub months: i32,
+}
+
+pub struct OfferChange {
+    pub places: Option<i32>,
+    pub discount_pct: Option<i32>,
+    pub months: Option<i32>,
 }
 
 /// Newest first.
@@ -148,8 +157,29 @@ async fn take_a_place(conn: &mut PgConnection, account_id: Uuid, now: OffsetDate
 }
 
 pub async fn offer(db: &PgPool) -> Result<Offer> {
-    let offer = sqlx::query_as("select places, taken from launch_offer")
+    let offer = sqlx::query_as("select places, taken, discount_pct, months from launch_offer")
         .fetch_one(db)
         .await?;
+    Ok(offer)
+}
+
+/// For the first payments from now on. Discounts already given stay as they were.
+pub async fn change_offer(db: &PgPool, admin: &Admin, change: &OfferChange) -> Result<Offer> {
+    let mut tx = db.begin().await?;
+    let offer: Offer = sqlx::query_as(
+        "update launch_offer set places = coalesce($1, places), discount_pct = coalesce($2, discount_pct),
+           months = coalesce($3, months)
+         returning places, taken, discount_pct, months",
+    )
+    .bind(change.places)
+    .bind(change.discount_pct)
+    .bind(change.months)
+    .fetch_one(&mut *tx)
+    .await?;
+    let details =
+        json!({ "limit": change.places, "discountPct": change.discount_pct, "months": change.months });
+    // There is only one offer, so it has no id to write down.
+    audit::record_ours(&mut tx, Some(admin), None, "offer_changed", Uuid::nil(), details).await?;
+    tx.commit().await?;
     Ok(offer)
 }

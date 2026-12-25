@@ -15,6 +15,8 @@ const DRAWER_LIRA: RangeInclusive<i64> = 0..=1_000_000_000_000;
 /// What a plan can cost or a payment can be, and how many months it can be for.
 const PRICE_CENTS: RangeInclusive<i64> = 0..=100_000_000;
 const MONTHS: RangeInclusive<i32> = 1..=60;
+/// How many accounts a launch offer can be for.
+const PLACES: RangeInclusive<i32> = 0..=1_000_000;
 const PERCENT: RangeInclusive<i32> = 0..=100;
 
 pub fn name(typed: &str) -> Result<String> {
@@ -75,6 +77,10 @@ pub fn price_cents(cents: i64) -> Result<i64> {
 
 pub fn months(months: i32) -> Result<i32> {
     within(months, &MONTHS, "اكتب كم شهر، من 1 لـ 60")
+}
+
+pub fn places(places: i32) -> Result<i32> {
+    within(places, &PLACES, "اكتب لكم محل العرض، من 0 لـ 1,000,000")
 }
 
 pub fn percent(pct: i32) -> Result<i32> {
