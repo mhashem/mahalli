@@ -101,7 +101,7 @@ The goal (#14): 200 tills that sync at once for 5 minutes, no error, and p95 und
 
 **The first runs** were for 60 seconds, on a machine that was also building and testing other branches, and with `fsync`, `synchronous_commit` and `full_page_writes` off, so they say little about a real disk:
 
-They ran, on 25 December 2026, on a machine that was also building and testing other branches (load 5.3 before, 4.4 after, on 2 cores: Intel Xeon at 2.10 GHz, PostgreSQL 16.16). The script that plays the tills ran on the same 2 cores, so its share is in the times.
+The same day, at load 5.3 before, 4.4 after, on 2 cores (Intel Xeon at 2.10 GHz, PostgreSQL 16.16). The script that plays the tills ran on the same 2 cores, so its share is in the times.
 
 | Each till syncs | For | Syncs a second | p50 ms | p95 ms | p99 ms | Slowest ms | Errors | Server | PostgreSQL | Server memory, at most |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
