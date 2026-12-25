@@ -29,6 +29,8 @@ export interface Bar {
   value: number;
   /** Written over the bar */
   text: string;
+  /** For the table of a screen reader, when `text` is rounded */
+  exact?: string;
 }
 export interface BarChartProps {
   title: string;
@@ -71,7 +73,7 @@ export function BarChart({ title, bars, heads = ['الوقت', 'المبيعات
           {bars.map((b) => (
             <tr key={b.label}>
               <th scope="row">{b.label}</th>
-              <td>{b.text}</td>
+              <td>{b.exact ?? b.text}</td>
             </tr>
           ))}
         </tbody>

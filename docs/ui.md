@@ -38,6 +38,8 @@ import { Button, CartLine, Money } from '../ui/index.ts';
 | --- | --- |
 | `Field` | `label`, `value`, `onChange(text)`, `hint?`, `error?`, `big?`, and what an `<input>` takes (`type`, `inputMode`, `disabled`, `focusHere`) |
 | `SearchField` | `label`, `value`, `onChange(text)` |
+| `TextArea` | `label`, `value`, `onChange(text)`, `onPaste?` |
+| `Select` | `label`, `options: {id, label}[]`, `value`, `onChange(id)`, `hint?`. For more choices than `Chips` can show |
 | `NumberPad` | `label`, `value`, `onChange(text)`, `extra?`: `.` for dollars, `000` for lira; `focusHere?`. The value is text for `parseNumber` |
 | `PersonButton` | `name`, `chosen`, `onPick`. On `--ink`, in `<div className="mh-people">` |
 | `PinPad` | `onDone(pin)`, `message?`, `disabled?` (while the PIN is checked), `focusHere?`. On `--ink`. It empties itself after 4 digits |
@@ -51,7 +53,7 @@ import { Button, CartLine, Money } from '../ui/index.ts';
 | `Table` | `caption`, `columns: {id, label, cell(row), width?}[]`, `rows`, `rowKey(row)`, `onPick?(row)`, `selected?` (a key), `empty?`, `minWidth?` |
 | `Card` | `title?`, `side?`, `tone`: `surface` `ink` `sun` `ok`; `flush?` for a list of rows |
 | `ListRow` | `title`, `meta?`, `value?`, `onPick?`, `selected?` |
-| `Facts` | `rows: {label, value}[]` |
+| `Facts` | `rows: {label, value, id?}[]`; `id` when labels repeat |
 | `Sheet`, `Dialog` | `title`, `onClose`. Open while it is on the page: `{open && <Sheet …>}`. Use `Field error` inside, because a toast is behind it |
 | `Empty` | `title`, `hint?`, `icon?`, `action?` |
 
@@ -60,7 +62,7 @@ import { Button, CartLine, Money } from '../ui/index.ts';
 | Component | Props |
 | --- | --- |
 | `KpiStrip` | `items: {label, value, note?}[]`, `light?` |
-| `BarChart` | `title`, `bars: {label, value, text}[]` (at most 8, oldest first), `heads?`. A screen reader gets the same as a table |
+| `BarChart` | `title`, `bars: {label, value, text, exact?}[]` (at most 8, oldest first; `exact` is for the table when `text` is rounded), `heads?`. A screen reader gets the same as a table |
 | `RankList` | `title`, `rows: {label, value, text?}[]`, biggest first |
 | `AskCard` | `title`, `hint?`, `yes` and `no`: `{label, onClick}` |
 | `AlertRow` | `title`, `reason`, `tone`: `danger` `debt`; `action?: {label, onClick}` |
@@ -68,6 +70,8 @@ import { Button, CartLine, Money } from '../ui/index.ts';
 | `Icon`, `DoneMark`, `Logo` | `name` and `size`; the names are in `src/ui/icons.ts` |
 
 `src/domain/words.ts` says counts, times and dates: `counted(2, WORDS.branch)` «فرعين», `ago(at)` «من 5 ساعات», `daysUntil(at)`, `date(at)`.
+
+`src/domain/days.ts` is for the days of a report by the clock of the shop: `dayIn(zone)`, `addDays`, and `dayBars` and `hourBars`, which fit any range in the 8 bars of a `BarChart`.
 
 Text sizes are classes with the names of `design/tokens.json`: `mh-amount-hero`, `mh-amount`, `mh-amount-kpi`, `mh-question`, `mh-title`, `mh-section`, `mh-meta`.
 
@@ -108,4 +112,5 @@ Each door is its own chunk under `assets/till`, `assets/owner` or `assets/admin`
 - `test/ui.test.tsx` and `test/app.test.tsx`: what they do. `e2e/gallery.spec.ts`: how they look and feel. A new component in `src/ui/index.ts` must have a `Show` in `src/gallery`, or the test says so.
 - The test of an amount between Arabic words compares two pictures taken in the same browser, so there is no picture in the repository to keep up to date.
 - `e2e/server/test.ts` is for tests against the real server: `import { expect, test } from './server/test.ts'`. Each test gets the real program (built once with cargo) on a port and an empty database of its own, and `page` opens the built app on it. `signUp({account, name, phone})` gives an owner who calls the api, `admin` a platform admin; both have `get` and `send`. `server.sql()` is for what no route can do, such as time that passed, and `server.stop()` and `start()` cut it and bring it back. It needs PostgreSQL, `psql` and cargo; `DATABASE_URL` says which PostgreSQL.
+- `PICTURES=/tmp/owner npx playwright test e2e/owner/every-page.spec.ts` also saves a picture of every page and sheet of the owner's portal at each width.
 - `E2E_PORT=4181 ./gate.sh e2e` uses another port, and that port plus 1000 for the gallery. Build first.

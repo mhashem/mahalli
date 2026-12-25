@@ -137,3 +137,23 @@ async fn a_manager_handles_the_tills_of_given_branches_only(db: PgPool) {
         .await
         .refused(403, "forbidden");
 }
+
+#[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
+async fn a_till_learns_who_it_is_from_its_token(db: PgPool) {
+    let server = Server::new(db);
+    let owner = server.owner("03 000 001").await;
+    let branch = owner.first_branch().await;
+    owner.enrol(&branch).await;
+    let (id, token) = owner.enrol(&branch).await;
+    let listed = owner.get(&format!("/branches/{branch}/devices")).await.body;
+    let reply = till(&server, &token).get("/device").await;
+    assert_eq!(
+        reply.body,
+        json!({ "id": id, "name": listed[1]["name"], "number": 2, "branchId": branch })
+    );
+    owner.delete(&format!("/devices/{id}")).await;
+    till(&server, &token)
+        .get("/device")
+        .await
+        .refused(401, "unauthorized");
+}

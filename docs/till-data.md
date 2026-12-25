@@ -16,8 +16,9 @@ const till = useTill(); // src/app/useTill.ts. One till per page, however many c
 | `branch` | `{name}` or null before the first sync |
 | `subscription` | `{status: 'trial' or 'active' or 'late'}` or null. Never a reason to stop a sale |
 | `people` | `User[]`: the active people of the branch. Names for `event.by` come from here |
-| `user` | Who signed in here, or null. A reload asks for the PIN again, and so does a move to another branch, in every tab. Someone turned off in the portal stays until they sign out |
+| `user` | Who signed in here, or null. A reload asks for the PIN again, and so does a move to another branch, in every tab. A new role or name from the portal counts at once; someone turned off there stays until they sign out |
 | `state` | The domain's `State`. The same object as long as nothing happened |
+| `newest()` | `state` as it is this moment. For what a tap does: the screen may not have been drawn since the last event |
 | `undoable` | The event that `undo()` would take back now, or null: hide the button |
 | `connection` | `{status, pending, lastSyncAt}`. `pending` is how many events the server lacks. `status` is `connecting`, `online`, `offline` (tries by itself) or `refused` (the owner stopped this device: sync has stopped until `enroll`, selling goes on) |
 | `rejected` | `{event, reason}[]`: what the server can never take. Not counted in `state`; show the count and the list |
@@ -25,11 +26,13 @@ const till = useTill(); // src/app/useTill.ts. One till per page, however many c
 
 | Does | How it ends |
 | --- | --- |
+| `start()` | Reads the disk again after a `problem` |
 | `record(body)` | Resolves with the event when it is on disk. Print from that event: for `sold`, the invoice number is given at that moment and the `no` in the body is ignored. Rejects with an error whose `message` can be shown (disk full, nobody signed in, ...), and then nothing was recorded: keep the cart |
-| `undo()` | True when `undoable` was taken back. False when something newer happened, for example in another tab |
+| `recordAll(bodies)` | The same for things that belong together, such as 500 items of a sheet: one write to the disk, all or none |
+| `undo(eventId?)` | True when `undoable` was taken back. False when something newer happened, for example in another tab, or when `undoable` is not the event that was named |
 | `signIn(userId, pin)` | True when the PIN is right. Works offline |
 | `signOut()` | |
-| `enroll({id, name, number, branchId, token})` | From the answer of `POST /branches/{id}/devices`. The same branch again only changes the token. Another branch is refused while events wait to be sent. When this device's token was stopped they cannot go: the message then names the old branch and says to enroll for it first, and to move after |
+| `enroll({id, name, number, branchId, token})` | From the answer of `GET /device`, asked with the token that `POST /branches/{id}/devices` gave. The same branch again only changes the token. Another branch is refused while events wait to be sent. When this device's token was stopped they cannot go: the message then names the old branch and says to enroll for it first, and to move after |
 | `syncNow()` | For a "try now" button. Resolves when the try is over |
 
 Make one `saleId` per cart and keep it when the person presses again: two `sold` with one `saleId` count once.

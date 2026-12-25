@@ -72,6 +72,39 @@ describe('recording', () => {
   });
 });
 
+const counted = (qty: number) => ({ type: 'stockCounted', itemId: 'bread', qty }) as const;
+describe('recording many things at once', () => {
+  it('writes all of them in their order, and they reach the server', async () => {
+    const server = new FakeServer();
+    const till = await newTill(server);
+    const events = await till.recordAll([breadSaved, counted(10), counted(12)]);
+    expect(events.map((e) => e.type)).toEqual(['itemSaved', 'stockCounted', 'stockCounted']);
+    expect(till.view.state.items[0]?.stock).toBe(12);
+    expect(till.view.undoable).toEqual(events.at(-1));
+    await till.syncNow();
+    expect(server.events().map((e) => e.id)).toEqual(events.map((e) => e.id));
+  });
+  it('writes none of them when the disk is full in the middle', async () => {
+    const disk = newDisk();
+    const till = await newTill(new FakeServer(), { disk });
+    const real = IDBObjectStore.prototype.put;
+    let left = 3;
+    const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (
+      this: IDBObjectStore,
+      ...a
+    ) {
+      if (left-- <= 0) throw new DOMException('no room', 'QuotaExceededError');
+      return real.apply(this, a);
+    });
+    await expect(till.recordAll([breadSaved, counted(1), counted(2)])).rejects.toMatchObject({
+      code: 'disk_full',
+    });
+    put.mockRestore();
+    expect((await onDisk(disk)).own).toEqual([]);
+    expect(till.view.state.items).toEqual([]);
+  });
+});
+
 describe('people', () => {
   it('checks the PIN on the device, with the network cut', async () => {
     const server = new FakeServer();
@@ -84,6 +117,19 @@ describe('people', () => {
     till.signOut();
     expect(await till.signIn(RANA.id, '1234')).toBe(true);
     expect(till.view.user?.name).toBe('رنا');
+    expect(await till.record(saleOf())).toMatchObject({ by: RANA.id });
+  });
+
+  it('gives the person who works the role that the owner gave them meanwhile, and lets them go on', async () => {
+    const server = new FakeServer();
+    server.people = [{ ...RANA, role: 'manager' }];
+    const till = await newTill(server);
+    expect(till.view.user?.role).toBe('manager');
+    server.people = [RANA];
+    await till.syncNow();
+    expect(till.view.user?.role).toBe('cashier');
+    server.people = [];
+    await till.syncNow();
     expect(await till.record(saleOf())).toMatchObject({ by: RANA.id });
   });
 

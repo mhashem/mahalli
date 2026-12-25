@@ -57,12 +57,15 @@ export class Book {
     return this.waiting;
   }
 
-  /** An event this tab has just written. It shows at once, also while a refresh is running. */
-  add(own: Own): void {
-    if (own.n <= this.seen) return; // a refresh found it on disk already
-    this.own = [...this.own, own];
-    this.last = own.event;
-    this.state = own.event.type === 'undone' ? this.sum() : extend(this.state, [own.event], NOTHING_UNDONE);
+  /** Events this tab has just written. They show at once, also while a refresh is running. */
+  add(...written: Own[]): void {
+    const fresh = written.filter((x) => x.n > this.seen); // a refresh may have found them on disk already
+    const events = fresh.map((x) => x.event);
+    this.own = [...this.own, ...fresh];
+    this.last = events.at(-1) ?? this.last;
+    this.state = events.some((e) => e.type === 'undone')
+      ? this.sum()
+      : extend(this.state, events, NOTHING_UNDONE);
   }
 
   /** The one thing that may be taken back now. */

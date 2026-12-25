@@ -1,0 +1,38 @@
+.invoice-meta {
+  color: var(--text-muted);
+}
+.invoice-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.invoice-lines li,
+.invoice-total p {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.invoice-lines span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.invoice-lines b {
+  font-weight: 600;
+}
+.invoice-total {
+  padding-top: 12px;
+  border-top: 2px dashed var(--control-border);
+  font-size: 22px;
+  font-weight: 700;
+}
+.invoice-total .mh-meta {
+  font-weight: 400;
+}
+.invoice-back {
+  font-weight: 600;
+  text-align: center;
+}

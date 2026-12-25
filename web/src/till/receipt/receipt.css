@@ -1,0 +1,84 @@
+/* The paper of design/screens/Receipt: black on white, 380 px drawn on 80 mm. */
+.receipt {
+  display: none;
+}
+@page {
+  margin: 0;
+}
+@media print {
+  #root {
+    display: none;
+  }
+  .mh:has(.receipt) {
+    background: none;
+  }
+  .receipt {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: 380px;
+    max-width: 100%;
+    zoom: 0.79;
+    margin: 0 auto;
+    padding: 34px 28px;
+    background: white;
+    color: black;
+    font-size: 18px;
+  }
+  .receipt h1 {
+    font-size: 26px;
+    font-weight: 700;
+    text-align: center;
+  }
+  .receipt__row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+  }
+  .receipt__row b {
+    font-weight: 600;
+    text-align: end;
+  }
+  /* a long name goes on to a second line, where an edge of the paper would cut it */
+  .receipt__row .mh-money {
+    white-space: normal;
+  }
+  .receipt__cut {
+    border-top: 2px dashed black;
+    padding-top: 14px;
+  }
+  .receipt__total b {
+    font-size: 22px;
+    font-weight: 700;
+  }
+  .receipt__total strong {
+    font-size: 36px;
+    font-weight: 700;
+    line-height: 1.45;
+  }
+  .receipt__lira {
+    margin-top: 4px;
+    font-size: 20px;
+    text-align: end;
+  }
+  .receipt__rate {
+    font-size: 15px;
+  }
+  .receipt footer {
+    margin-top: 14px;
+    padding-top: 18px;
+    text-align: center;
+  }
+  .receipt__bars {
+    display: block;
+    width: 250px;
+    height: 70px;
+    margin: 0 auto 6px;
+  }
+  .receipt__bye {
+    margin-top: 10px;
+    font-size: 20px;
+    font-weight: 700;
+  }
+}

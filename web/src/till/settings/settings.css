@@ -1,0 +1,7 @@
+.settings__note {
+  font-size: 15px;
+  color: var(--text-muted);
+}
+.settings__end {
+  margin-top: auto;
+}
