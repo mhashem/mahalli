@@ -272,7 +272,10 @@ fn refuses_text_that_the_database_cannot_hold_and_an_empty_id() {
 fn tells_a_time_too_far_ahead_from_what_can_never_be_right() {
     let early = json!({"at": NOW + DAY + 1});
     assert_taken(&with(sale(), json!({"at": NOW + DAY})));
-    assert_eq!(refused(&with(sale(), early.clone())), Rejection::Ahead);
+    assert!(matches!(
+        refused(&with(sale(), early.clone())),
+        Rejection::Ahead(_)
+    ));
     assert_eq!(refused(&with(sale(), json!({"at": -1}))), Rejection::Time);
     let also_wrong = with(with(sale(), early), json!({"total": 1}));
     assert_eq!(

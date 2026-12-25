@@ -11,3 +11,4 @@ pub mod money;
 pub mod phone;
 pub mod state;
 pub mod subscription;
+pub mod waiting;

@@ -1,8 +1,9 @@
 //! What a till sends: which events are new, which must wait, and which are refused.
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use mahalli_domain::check::Rejection;
 use mahalli_domain::event::{Body, ShopEvent};
+use mahalli_domain::waiting::Waiting;
 use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -62,10 +63,10 @@ async fn check_same_log(conn: &mut PgConnection, branch_id: Uuid, call: &Call) -
 }
 
 async fn store_new(conn: &mut PgConnection, till: Till, incoming: &[Incoming]) -> Result<Vec<Verdict>> {
-    let last_seq = events::lock(conn, till.branch_id).await?;
+    let last_seq = events::lock_soon(conn, till.branch_id).await?;
     let mut judge = Judge {
         known: find_known(conn, till, incoming).await?,
-        waiting: HashSet::new(),
+        waiting: Waiting::default(),
         new: Vec::new(),
     };
     let verdicts = incoming.iter().map(|x| judge.judge(x)).collect();
@@ -120,29 +121,27 @@ async fn find_known(
 }
 
 /// Goes through a call in its order, because an event can take back one that came just before it.
-struct Judge {
+struct Judge<'a> {
     known: HashMap<Uuid, Known>,
-    waiting: HashSet<Uuid>,
+    waiting: Waiting<'a>,
     new: Vec<ShopEvent>,
 }
 
-impl Judge {
-    fn judge(&mut self, incoming: &Incoming) -> Verdict {
+impl<'a> Judge<'a> {
+    fn judge(&mut self, incoming: &'a Incoming) -> Verdict {
         if incoming.id.is_some_and(|id| self.known.contains_key(&id)) {
             return Verdict::Accepted;
         }
         match &incoming.event {
+            Ok(event) if self.waiting.holds(event) => self.wait(event),
             Ok(event) => self.judge_read(event),
-            Err(Rejection::Ahead) => self.wait(incoming.id),
+            Err(Rejection::Ahead(event)) => self.wait(event),
             Err(why) => Verdict::Rejected(why.to_string()),
         }
     }
 
     fn judge_read(&mut self, event: &ShopEvent) -> Verdict {
         if let Body::Undone { event_id } = event.body {
-            if self.waiting.contains(&event_id) {
-                return self.wait(Some(event.id));
-            }
             let target = self.known.get(&event_id).ok_or("eventId: no such event");
             if let Err(why) = target.and_then(Known::check_undo) {
                 return Verdict::Rejected(why.to_owned());
@@ -158,8 +157,8 @@ impl Judge {
         Verdict::Accepted
     }
 
-    fn wait(&mut self, id: Option<Uuid>) -> Verdict {
-        self.waiting.extend(id);
+    fn wait(&mut self, event: &'a ShopEvent) -> Verdict {
+        self.waiting.add(event);
         Verdict::Retry
     }
 }

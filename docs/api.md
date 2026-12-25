@@ -33,9 +33,10 @@ Login limit, over 15 minutes: 5 failures for a phone, then `too_many` even with 
 | --- | --- | --- |
 | POST /sync | device | `{events:[ShopEvent], after:seq, afterMark, pending, version}` -> `{accepted:[id], rejected:[{id, reason}], retry:[id], events:[{seq, mark, event}], more, people:[TillUser], branch:{name}, subscription:{status}}` |
 
-- At most 500 events up and 1000 down per call; `more` says to call again.
+- At most 500 events up per call, and down 1000 or about 4 MB, whichever comes first; `more` says to call again.
+- While another call or a rebuild holds the branch for more than 2 seconds the answer is `too_many`: nothing is stored, and the till tries again.
 - An event id seen before counts as accepted and changes nothing. A rejected event is one the server can never take (bad shape, unknown type, amounts that do not add up); the till keeps it aside and goes on.
-- `retry` names events refused only for now, because their `at` is too far ahead of the server's clock. They stay in the till's queue, count as `pending` and are sent again with every sync; what comes after them is not held up. An `undone` whose event is in `retry` belongs there too.
+- `retry` names events refused only for now, because their `at` is too far ahead of the server's clock. They stay in the till's queue, count as `pending` and are sent again with every sync; what comes after them is not held up. What belongs to an event in `retry` waits with it, and is in `retry` too: an `undone` of it, and an event that names its sale, customer or item (a refund, a payment, a count, an edit, a sale of the item or on the customer's name). A till keeps these back itself when they would go in a later call than what they belong to, because the server only sees one call.
 - What the server refuses, from one event alone (`domain::check`). The till must keep to the same limits when people type, because a refused sale never reaches the reports:
   - amounts are whole numbers from 0 to 100,000,000 cents or 1,000,000,000,000 lira; a rate is a whole number from 1 to 10,000,000; a count is 0 to 1,000,000, and 1 or more on a sale's line; an invoice number is 1 to 1,000,000,000;
   - names and kinds have at most 200 characters, ids 1 to 64, barcodes at most 64, and none holds a zero character; an event's `id`, `by` and `eventId` are UUIDs;

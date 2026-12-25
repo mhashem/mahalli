@@ -45,6 +45,15 @@ impl Tally {
         }
     }
 
+    /// Drops the names in the lines of a sale, which are most of its size.
+    pub fn forget_names(&mut self, sale_id: &str) {
+        if let Some(sale) = self.state.sales.get_mut(sale_id) {
+            for line in &mut sale.sold.lines {
+                line.name = String::new();
+            }
+        }
+    }
+
     fn place(&mut self, seq: i64, body: &Body) {
         let state = &self.state;
         let (places, key, there) = match body {

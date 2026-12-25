@@ -151,7 +151,8 @@ create table day_sales (
   by_user uuid not null,
   count bigint not null,
   sales bigint not null,
-  cost bigint not null,
+  -- Of any size: the costs of a day of the largest sales do not fit in a bigint.
+  cost numeric not null,
   primary key (branch_id, day, hour, pay, by_user)
 );
 
@@ -164,6 +165,6 @@ create table day_items (
   count bigint not null,
   qty bigint not null,
   sales bigint not null,
-  cost bigint not null,
+  cost numeric not null,
   primary key (branch_id, day, item_id, name)
 );

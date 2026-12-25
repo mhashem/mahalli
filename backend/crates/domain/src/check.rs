@@ -33,9 +33,9 @@ pub enum Rejection {
     Shape(String),
     #[error("time: before 1970")]
     Time,
-    /// The one reason that passes: its time comes. An event has it only when nothing else is wrong.
+    /// The one reason that passes: its time comes. An event has it only when nothing else is wrong, so it comes along.
     #[error("time: more than a day ahead")]
-    Ahead,
+    Ahead(Box<ShopEvent>),
     #[error("{0}: too long, empty, or holds a zero character")]
     Text(&'static str),
     #[error("{0}: out of range")]
@@ -69,7 +69,7 @@ pub fn read(json: &Value, now: i64) -> Result<ShopEvent, Rejection> {
         check_sold(sold)?;
     }
     if event.at > now + MAX_AHEAD_MS {
-        return Err(Rejection::Ahead);
+        return Err(Rejection::Ahead(Box::new(event)));
     }
     Ok(event)
 }

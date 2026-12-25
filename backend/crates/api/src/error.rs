@@ -92,6 +92,9 @@ impl From<StoreError> for ApiError {
             StoreError::EndlessDiscount => Self::BadRequest("اكتب لأيمتى الحسم"),
             StoreError::PasswordChanged => Self::SIGN_IN,
             StoreError::LogChanged => Self::LogChanged,
+            StoreError::Busy => Self::TooMany {
+                wait: Duration::from_secs(2),
+            },
             StoreError::TooMany { wait } => Self::TooMany { wait },
             StoreError::Database(error) => {
                 tracing::error!(%error, "database");
