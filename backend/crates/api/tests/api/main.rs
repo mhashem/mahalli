@@ -14,4 +14,7 @@ mod requests;
 mod route_table;
 mod secrets;
 mod support;
+mod sync;
+mod sync_rules;
+mod till;
 mod users;

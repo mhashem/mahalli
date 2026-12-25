@@ -8,6 +8,7 @@ mod headers;
 mod health;
 mod jobs;
 mod metrics;
+mod rebuild;
 mod requests;
 mod run;
 mod web;
@@ -24,7 +25,8 @@ async fn main() -> ExitCode {
         None => serve().await,
         Some("health") => ask_health().await,
         Some("admin") => admin::run().await.map_err(|error| format!("{error:#}")),
-        Some(_) => Err("usage: mahalli [health | admin create]".into()),
+        Some("rebuild") => rebuild::run().await.map_err(|error| format!("{error:#}")),
+        Some(_) => Err("usage: mahalli [health | admin create | rebuild]".into()),
     };
     match done {
         Ok(()) => ExitCode::SUCCESS,

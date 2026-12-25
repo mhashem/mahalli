@@ -1,5 +1,6 @@
 use mahalli_domain::access::{self, Member, Role};
-use serde_json::{Value, json};
+use mahalli_domain::event::Body;
+use serde_json::json;
 use sqlx::{PgConnection, PgExecutor, PgPool};
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -122,7 +123,7 @@ pub(crate) async fn open(
     if let Some(source) = copy_items_from {
         first.extend(events::saved_items(conn, source).await?);
     }
-    events::append(conn, id, actor.user_id, now, &first).await?;
+    events::append(conn, id, actor.user_id, now, first).await?;
     audit::record(
         conn,
         actor,
@@ -134,9 +135,14 @@ pub(crate) async fn open(
     Ok(id)
 }
 
-fn opened(new: &NewBranch) -> Value {
+fn opened(new: &NewBranch) -> Body {
     let Opening { rate, open_u, open_l } = new.opening;
-    json!({ "type": "branchOpened", "name": new.name, "rate": rate, "openU": open_u, "openL": open_l })
+    Body::BranchOpened {
+        name: new.name.clone(),
+        rate,
+        open_u,
+        open_l,
+    }
 }
 
 pub async fn update(db: &PgPool, actor: &Actor, id: Uuid, change: &Change) -> Result<Branch> {

@@ -7,6 +7,7 @@ use serde::{Serialize, Serializer};
 use uuid::Uuid;
 
 use crate::event::{Body, ItemInfo, Options, Pay, ShopEvent, Sold};
+use crate::keyed::Keyed;
 
 /// Written as the till writes it: the maps become lists, in the order things were first seen.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -16,8 +17,7 @@ pub struct State {
     pub rate: i64,
     pub options: Options,
     /// By item id.
-    #[serde(serialize_with = "as_list")]
-    pub items: IndexMap<String, Item>,
+    pub items: Keyed<Item>,
     /// By customer id.
     #[serde(serialize_with = "as_list")]
     pub customers: IndexMap<String, Customer>,
@@ -116,7 +116,7 @@ impl Default for State {
                 cashier_discount: true,
                 blind_count: true,
             },
-            items: IndexMap::new(),
+            items: Keyed::default(),
             customers: IndexMap::new(),
             sales: IndexMap::new(),
             spent: Vec::new(),
@@ -187,7 +187,7 @@ impl State {
             Body::OptionsSet { options } => self.options = options.clone(),
             Body::ItemSaved { item } => self.save_item(item),
             Body::ItemRemoved { item_id } => {
-                self.items.shift_remove(item_id);
+                self.items.remove(item_id);
             }
             Body::StockCounted { item_id, qty } => self.set_stock(item_id, |_| Some(*qty)),
             Body::StockReceived { item_id, qty } => {
@@ -219,7 +219,7 @@ impl State {
     }
 
     /// An undone sale's number is never given again.
-    fn keep_number(&mut self, event: &ShopEvent) {
+    pub fn keep_number(&mut self, event: &ShopEvent) {
         if let Body::Sold(sold) = &event.body {
             self.last_no = self.last_no.max(sold.no);
         }
@@ -274,6 +274,15 @@ impl State {
         sale.refunded = true;
         let sold = sale.sold.clone();
         self.settle(&sold, -1, format!("رجّع {}", sold.no), at);
+    }
+
+    /// Takes out a sale that was not refunded, with the money, stock and debt it moved. Right only when nothing after
+    /// it had to do with the same sale, items, customer or drawer, and its line in the customer's moves stays: in any
+    /// other case `fold` the whole list again.
+    pub fn unsell(&mut self, sale_id: &str) {
+        if let Some(sale) = self.sales.shift_remove(sale_id) {
+            self.settle(&sale.sold, -1, String::new(), sale.at);
+        }
     }
 
     /// Adds the money and the debt of a sale (`sign` 1), or takes them away again for a refund (`sign` -1).

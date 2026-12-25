@@ -48,6 +48,8 @@ const NO_IDS: &[(&str, &str)] = &[
     ("POST", "/me/password"),
     ("GET", "/branches"),
     ("GET", "/users"),
+    // the branch comes from the till's token
+    ("POST", "/sync"),
 ];
 
 const AIMED: &[Aimed] = &[

@@ -70,26 +70,21 @@ async fn fill_with_secrets(server: &Server, owner: &Client<'_>) {
     body["rate"] = json!(SECRET_NUMBER);
     let id = owner.create("/branches", body).await;
     let user = owner.get("/me").await.id_at("/user/id");
-    let (at, by) = (0, &user);
-    let mark = |event: Value| {
-        let mut event = event;
-        event["at"] = json!(at);
-        event["by"] = json!(by);
-        event
-    };
     let line =
         json!({ "itemId": SECRET, "name": SECRET, "qty": 1, "price": SECRET_NUMBER, "cost": SECRET_NUMBER });
     let events = [
-        json!({ "type": "itemSaved", "item": { "id": SECRET, "name": SECRET, "price": SECRET_NUMBER } }),
-        json!({ "type": "customerSaved", "customer": { "id": SECRET, "name": SECRET, "phone": SECRET } }),
-        json!({ "type": "sold", "saleId": SECRET, "lines": [line], "total": SECRET_NUMBER, "pay": "debt",
-                "customerId": SECRET }),
-        json!({ "type": "debtPaid", "customerId": SECRET, "u": SECRET_NUMBER }),
-    ]
-    .map(mark);
+        json!({ "type": "itemSaved", "item": { "id": SECRET, "name": SECRET, "cat": "food", "price": SECRET_NUMBER,
+                "cost": SECRET_NUMBER, "min": 0, "barcode": SECRET } }),
+        json!({ "type": "customerSaved", "customerId": SECRET, "name": SECRET }),
+        json!({ "type": "sold", "saleId": SECRET, "no": SECRET_NUMBER, "lines": [line], "discount": 0,
+                "total": SECRET_NUMBER, "rate": SECRET_NUMBER, "pay": "debt", "customerId": SECRET,
+                "paidU": 0, "paidL": 0, "backU": 0, "backL": 0 }),
+        json!({ "type": "debtPaid", "customerId": SECRET, "amount": SECRET_NUMBER }),
+    ];
+    let events = events.map(|body| serde_json::from_value(body).unwrap()).to_vec();
     let mut conn = server.db.acquire().await.unwrap();
     let ids: [Uuid; 2] = [id.parse().unwrap(), user.parse().unwrap()];
-    mahalli_store::events::append(&mut conn, ids[0], ids[1], OffsetDateTime::UNIX_EPOCH, &events)
+    mahalli_store::events::append(&mut conn, ids[0], ids[1], OffsetDateTime::UNIX_EPOCH, events)
         .await
         .unwrap();
     owner.enrol(&id).await;

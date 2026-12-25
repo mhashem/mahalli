@@ -1,10 +1,10 @@
 //! Tills. Each is enrolled to one branch and known by the SHA-256 of its token.
 use serde_json::json;
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::{Actor, Error, Result, audit, branches};
+use crate::{Actor, Error, Result, audit, branches, events};
 
 #[derive(Debug, sqlx::FromRow)]
 pub struct Device {
@@ -46,10 +46,7 @@ pub async fn enrol(
     branches::check_access(db, actor, branch_id).await?;
     let mut tx = db.begin().await?;
     // Holds the branch, so two tills enrolled at once do not get the same number.
-    sqlx::query("select from branches where id = $1 for no key update")
-        .bind(branch_id)
-        .execute(&mut *tx)
-        .await?;
+    events::lock_soon(&mut tx, branch_id).await?;
     let device: Device = sqlx::query_as(
         "insert into devices (branch_id, name, number, token_hash)
          select $1, $2, coalesce(max(number), 0) + 1, $3 from devices where branch_id = $1
@@ -107,4 +104,22 @@ pub async fn find(db: &PgPool, token_hash: &[u8; 32]) -> Result<Option<Till>> {
     .fetch_optional(db)
     .await?;
     Ok(till)
+}
+
+/// Keeps what a till says about itself when it syncs.
+pub(crate) async fn seen(
+    conn: &mut PgConnection,
+    id: Uuid,
+    now: OffsetDateTime,
+    pending: i32,
+    version: &str,
+) -> Result<()> {
+    sqlx::query("update devices set last_seen_at = $2, pending = $3, version = $4 where id = $1")
+        .bind(id)
+        .bind(now)
+        .bind(pending)
+        .bind(version)
+        .execute(conn)
+        .await?;
+    Ok(())
 }

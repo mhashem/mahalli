@@ -17,8 +17,10 @@ pub mod events;
 pub mod payments;
 pub mod plans;
 pub mod platform;
+pub mod read_tables;
 pub mod sessions;
 pub mod subscriptions;
+pub mod sync;
 pub mod users;
 
 pub use actor::Actor;
