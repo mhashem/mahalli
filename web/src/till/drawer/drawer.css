@@ -1,0 +1,35 @@
+.drawer__how {
+  color: var(--text-muted);
+}
+.mh-btn.drawer__close {
+  min-height: 64px;
+  border-radius: var(--radius-tile);
+  font-size: 20px;
+  font-weight: 700;
+}
+.drawer__result {
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px;
+  border-radius: var(--radius-button);
+  background: var(--surface-sunken);
+}
+.drawer__result b {
+  font-size: 20px;
+}
+.drawer__result--right {
+  background: var(--ok-soft);
+  color: var(--on-ok-soft);
+}
+.drawer__result--wrong {
+  background: var(--danger-soft);
+  color: var(--on-danger-soft);
+}
+.drawer__shifts .mh-row {
+  padding-inline: 0;
+}
+.drawer__gap {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+}

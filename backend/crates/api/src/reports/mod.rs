@@ -1,5 +1,5 @@
 //! What owners and managers see of their shops. The numbers are `mahalli_store::reports`.
-mod attention;
+pub(crate) mod attention;
 mod csv;
 mod invoices;
 mod summary;
@@ -60,7 +60,7 @@ fn read_day(typed: &str) -> Result<Date> {
     day.ok_or(ApiError::BadRequest("اكتب النهار متل 2026-01-31"))
 }
 
-fn write_day(day: Date) -> String {
+pub(crate) fn write_day(day: Date) -> String {
     format!("{:04}-{:02}-{:02}", day.year(), u8::from(day.month()), day.day())
 }
 

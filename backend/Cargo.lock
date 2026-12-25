@@ -1201,6 +1201,7 @@ name = "mahalli-api"
 version = "0.1.0"
 dependencies = [
  "argon2",
+ "async-trait",
  "axum",
  "futures",
  "futures-util",
@@ -1245,6 +1246,7 @@ dependencies = [
  "mahalli-api",
  "mahalli-domain",
  "mahalli-store",
+ "mahalli-whatsapp",
  "metrics",
  "metrics-exporter-prometheus",
  "rand",

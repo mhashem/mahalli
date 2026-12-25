@@ -1,4 +1,4 @@
-import { useId, useRef, type InputHTMLAttributes } from 'react';
+import { useId, useRef, type ClipboardEventHandler, type InputHTMLAttributes } from 'react';
 import { useAutoFocus } from './useAutoFocus.ts';
 
 interface TextInput extends Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value' | 'autoFocus'> {
@@ -39,6 +39,65 @@ export function Field({ label, onChange, hint, error, big, focusHere, ...rest }:
       {note && (
         <span id={`${id}-note`} className={`mh-field__note${error ? ' mh-field__note--error' : ''}`}>
           {note}
+        </span>
+      )}
+    </div>
+  );
+}
+
+export interface TextAreaProps {
+  label: string;
+  value: string;
+  onChange: (text: string) => void;
+  onPaste?: ClipboardEventHandler<HTMLTextAreaElement>;
+}
+/** For a text of many lines, such as a list out of another program. */
+export function TextArea({ label, onChange, ...rest }: TextAreaProps) {
+  const id = useId();
+  return (
+    <div className="mh-field">
+      <label htmlFor={id}>{label}</label>
+      <textarea
+        id={id}
+        rows={6}
+        className="mh-input mh-input--area"
+        onChange={(e) => onChange(e.target.value)}
+        {...rest}
+      />
+    </div>
+  );
+}
+
+export interface SelectProps<T extends string> {
+  label: string;
+  hint?: string;
+  options: readonly { id: T; label: string }[];
+  value: T;
+  onChange: (id: T) => void;
+}
+/** One choice out of too many for `Chips`. */
+export function Select<T extends string>({ label, hint, options, value, onChange }: SelectProps<T>) {
+  const id = useId();
+  const chosen = (text: string) => options.find((o) => o.id === text)?.id ?? value;
+  return (
+    <div className="mh-field">
+      <label htmlFor={id}>{label}</label>
+      <select
+        id={id}
+        className="mh-input"
+        aria-describedby={hint ? `${id}-note` : undefined}
+        value={value}
+        onChange={(e) => onChange(chosen(e.target.value))}
+      >
+        {options.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+      {hint && (
+        <span id={`${id}-note`} className="mh-field__note">
+          {hint}
         </span>
       )}
     </div>

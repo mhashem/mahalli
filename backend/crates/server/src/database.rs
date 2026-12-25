@@ -16,6 +16,7 @@ use tokio::time::{sleep, timeout};
 /// because it would not notice that nobody waits any more.
 pub const LONGEST_CALL: Duration = Duration::from_secs(20);
 const CONNECTIONS: u32 = 10;
+const WHATSAPP_CONNECTIONS: u32 = 4;
 const CHECK_EVERY: Duration = Duration::from_secs(1);
 
 #[derive(Clone)]
@@ -24,6 +25,8 @@ pub struct Database {
     /// One connection of its own, so a busy server does not look like one without a database. It also runs
     /// the migrations, which may take longer than a call.
     checks: PgPool,
+    /// For what comes from and goes to WhatsApp, so that however much it is, no till waits for a connection.
+    pub whatsapp: PgPool,
     up: Arc<AtomicBool>,
 }
 
@@ -32,7 +35,8 @@ impl Database {
     pub fn new(options: PgConnectOptions) -> Self {
         let limit = [("statement_timeout", LONGEST_CALL.as_millis().to_string())];
         Self {
-            calls: mahalli_store::pool(options.clone().options(limit), CONNECTIONS),
+            calls: mahalli_store::pool(options.clone().options(limit.clone()), CONNECTIONS),
+            whatsapp: mahalli_store::pool(options.clone().options(limit), WHATSAPP_CONNECTIONS),
             checks: mahalli_store::pool(options, 1),
             up: Arc::default(),
         }
@@ -73,6 +77,7 @@ impl Database {
 
     pub async fn close(&self) {
         self.calls.close().await;
+        self.whatsapp.close().await;
         self.checks.close().await;
     }
 }

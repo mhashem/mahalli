@@ -22,3 +22,4 @@ mod sync;
 mod sync_rules;
 mod till;
 mod users;
+mod whatsapp;

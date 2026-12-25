@@ -48,14 +48,14 @@ Items belong to a branch, because prices and stock differ. A new branch can star
 | --- | --- | --- |
 | `domain` | Money, events, fold, permissions, subscription maths, WhatsApp intents. No IO, no async | nothing of ours |
 | `store` | PostgreSQL queries and transactions, one module per area | domain |
-| `whatsapp` | Meta signature, message shapes, the `Messenger` trait with a Meta and a fake implementation | domain |
+| `whatsapp` | Meta signature, message shapes, the `Messenger` trait with a Meta and a fake implementation, the `Assistant` trait | domain |
 | `api` | axum routes, authentication extractors, request and response types, background jobs | domain, store, whatsapp |
 | `server` | Configuration, wiring, shutdown | all |
 
 Handlers are thin: check who asks, call store, map to a response. SQL lives only in `store`.
 
 - A handler's first arguments say who may call it: `SignedIn`, `Owner`, `Platform` (an admin), `Device`. Routes are added through `Routes`, which keeps a list; `tests/api/route_table.rs` fails until a new route is in its table, with another account's ids.
-- A store function that touches an account's data takes an `Actor`, made only from a session, and gets the account from it. A branch id from a request goes through `branches::check_access`.
+- A store function that touches an account's data takes an `Actor`, made only from a session or from the phone of a WhatsApp message that Meta signed, and gets the account from it. A branch id from a request goes through `branches::check_access`.
 - Only `store::platform` reads across accounts, for platform admins. It never reads `events` or a table made from them.
 - A change and its audit row are one transaction. Rules live in the schema where they can; `store::Error` turns a broken constraint into its meaning.
 - "Now" comes from `AppState.clock`, so tests move time by hand.
@@ -91,5 +91,6 @@ Times are UTC in the database; days are cut in the branch's time zone (`Asia/Bei
 - **Limits.** A body has at most 2 MB, a call 20 seconds; PostgreSQL ends a statement after 20 seconds too. An answer that is streamed may take longer to send, but each statement may not.
 - **Stop.** SIGTERM: no new requests, running ones finish, then jobs, for at most 25 seconds.
 - **Background jobs.** `api` has a function that does one short round; `server` runs it with one `jobs.every(...)` line in `run.rs`. Rounds never overlap, and a stop waits for the one that runs.
+- **WhatsApp.** Off without its keys: no webhook, no jobs. The webhook writes to `whatsapp_inbox`; jobs answer into `whatsapp_outbox` and send from there. Any number of servers may run them: a row is set aside for a minute (`for update skip locked`), and no transaction is open while Meta is called. All of it has 4 database connections of its own, so it never takes one from a till. What people wrote and what we answered is emptied when done, and rows go after 30 days.
 - **Whose request.** Only the proxies in `TRUSTED_PROXIES` are believed about `X-Forwarded-For`. `server` (`caller.rs`) settles it before `api` sees the request.
 - **Logs** hold the route, never the path, query, address or body.

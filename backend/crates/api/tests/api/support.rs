@@ -52,6 +52,7 @@ impl Server {
             db: db.clone(),
             clock: Clock::new(move || *now.lock().unwrap()),
             behind_proxy: false,
+            whatsapp: None,
         }
     }
 

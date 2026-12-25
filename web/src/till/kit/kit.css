@@ -1,0 +1,121 @@
+.panes {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 16px;
+  padding: 16px 20px;
+}
+.panes__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.panes__list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  scrollbar-width: none;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.panes__list > * {
+  flex: none;
+}
+/* the list scrolls, so the heads of a table stay at its top */
+.panes__list > .mh-table {
+  overflow: visible;
+}
+.panes__list > .mh-empty {
+  margin-block: auto;
+}
+.panes__side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: var(--side-panel);
+  min-width: 0;
+  padding: 20px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.panes__side > * {
+  flex: none;
+}
+.panes__side > .mh-empty {
+  margin-block: auto;
+}
+.mh-btn.panes__back {
+  display: none;
+  align-self: flex-start;
+}
+.side__title {
+  font-size: 22px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.side__ask {
+  font-size: 15px;
+  font-weight: 600;
+}
+.side__keys {
+  display: flex;
+  gap: 8px;
+}
+.side__keys > * {
+  flex: 1;
+}
+
+/* cards next to each other as long as they fit */
+.cards {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 16px;
+  padding: 16px 20px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.cards > .mh-card {
+  flex: 1 1 320px;
+}
+.typed-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+/* the design's middle size: as wide as a card, and lower than the one button of a sale */
+.mh-btn.save {
+  min-height: 58px;
+  font-size: 18px;
+}
+
+@media (max-width: 819.98px) {
+  .panes,
+  .cards {
+    padding-inline: 14px;
+  }
+  .panes__side {
+    flex: 1;
+    width: auto;
+  }
+  .panes[data-open='true'] .panes__main,
+  .panes[data-open='false'] .panes__side {
+    display: none;
+  }
+  /* what is chosen is not next to the list here, so nothing in it stands out */
+  .panes__list .mh-row[aria-pressed='true'] {
+    background: none;
+  }
+  .mh-btn.panes__back {
+    display: inline-flex;
+  }
+}

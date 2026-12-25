@@ -50,6 +50,7 @@ export interface NewItemProps {
 }
 /** An item nobody knew, added in the middle of a sale: the name and the price are enough. */
 export function NewItem({ name, barcode, onSaved, onClose }: NewItemProps) {
+  const { user } = useTill();
   const { typed, type, wrong, problem, save } = useNewItem(name, barcode, onSaved);
   return (
     <Sheet title="غرض جديد" onClose={onClose}>
@@ -74,14 +75,17 @@ export function NewItem({ name, barcode, onSaved, onClose }: NewItemProps) {
           error={wrong.price}
           focusHere={name !== ''}
         />
-        <Field
-          label="الكلفة بالدولار"
-          hint="إذا بتعرفها، ليطلع الربح مزبوط"
-          inputMode="decimal"
-          value={typed.cost}
-          onChange={type('cost')}
-          error={wrong.cost}
-        />
+        {/* what goods cost is not for a cashier; the owner fills it in later */}
+        {user?.role !== 'cashier' && (
+          <Field
+            label="الكلفة بالدولار"
+            hint="إذا بتعرفها، ليطلع الربح مزبوط"
+            inputMode="decimal"
+            value={typed.cost}
+            onChange={type('cost')}
+            error={wrong.cost}
+          />
+        )}
         <p role="alert" className="given__problem">
           {problem}
         </p>

@@ -31,6 +31,14 @@
   background: var(--surface-sunken);
   color: var(--disabled);
 }
+.mh-input--area {
+  height: auto;
+  min-height: 180px;
+  padding: 12px 14px;
+  font-size: 16px;
+  font-weight: 400;
+  resize: vertical;
+}
 .mh-input--big {
   height: 60px;
   padding: 0 16px;

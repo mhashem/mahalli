@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { useToast } from '../../app/ToastHost.tsx';
 import { useTill } from '../../app/useTill.ts';
 import { MAX_NAME } from '../../domain/limits.ts';
-import { usd } from '../../domain/money.ts';
-import { Button, Card, ListRow, Money, SearchField, Sheet } from '../../ui/index.ts';
+import { Button, Card, ListRow, SearchField, Sheet } from '../../ui/index.ts';
+import { Balance } from '../kit/Balance.tsx';
 import { SCANNED, useNoScan } from '../scan/useScanner.ts';
 import { plain } from './find.ts';
 
@@ -60,7 +60,7 @@ export function PickCustomer({ title, chosen, orNobody, onPick, onClose }: PickC
           <ListRow
             key={c.id}
             title={c.name}
-            value={<Money>{usd(c.balance)}</Money>}
+            value={<Balance of={c.balance} />}
             selected={c.id === chosen}
             onPick={() => onPick(c.id)}
           />
