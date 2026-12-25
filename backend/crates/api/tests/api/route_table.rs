@@ -22,6 +22,9 @@ struct Aimed {
 
 const OPEN: &[(&str, &str)] = &[("POST", "/signup"), ("POST", "/login"), ("POST", "/admin/login")];
 
+/// Called by Meta, who signs each call. Without keys they are not there.
+const META: &[(&str, &str)] = &[("GET", "/webhook/whatsapp"), ("POST", "/webhook/whatsapp")];
+
 /// Routes of the platform admin, who belongs to no account and may see each of them.
 const ADMIN: &[(&str, &str)] = &[
     ("POST", "/admin/logout"),
@@ -44,6 +47,8 @@ const NO_IDS: &[(&str, &str)] = &[
     ("POST", "/logout"),
     ("GET", "/me"),
     ("POST", "/me/password"),
+    ("GET", "/me/summary"),
+    ("PATCH", "/me/summary"),
     ("GET", "/branches"),
     ("GET", "/users"),
     ("GET", "/reports/attention"),
@@ -101,7 +106,7 @@ const AIMED: &[Aimed] = &[
 #[test]
 fn every_route_is_in_a_table() {
     let aimed: Vec<_> = AIMED.iter().map(|a| a.route).collect();
-    let tables: BTreeSet<_> = [OPEN, ADMIN, NO_IDS, &aimed].concat().into_iter().collect();
+    let tables: BTreeSet<_> = [OPEN, META, ADMIN, NO_IDS, &aimed].concat().into_iter().collect();
     let routes = routes();
     let real: BTreeSet<_> = routes
         .list()
@@ -110,7 +115,7 @@ fn every_route_is_in_a_table() {
         .collect();
     assert_eq!(real, tables);
 
-    for (auth, table) in [(Auth::Open, OPEN), (Auth::Admin, ADMIN)] {
+    for (auth, table) in [(Auth::Open, OPEN), (Auth::Meta, META), (Auth::Admin, ADMIN)] {
         let labelled = routes.list().iter().filter(|r| r.auth == auth);
         let labelled: BTreeSet<_> = labelled.map(|r| (r.method.as_str(), r.path)).collect();
         assert_eq!(
@@ -135,7 +140,7 @@ async fn without_a_session_every_route_answers_401(db: PgPool) {
             .with_header("cookie", "mahalli_session=made-up")
             .with_header("authorization", "Bearer x"),
     ];
-    for route in routes().list().iter().filter(|r| r.auth != Auth::Open) {
+    for route in routes().list().iter().filter(|r| !matches!(r.auth, Auth::Open | Auth::Meta)) {
         let path = route.path.replace("{id}", "00000000-0000-4000-8000-000000000000");
         for guest in &guests {
             guest
@@ -206,7 +211,7 @@ async fn a_route_is_guarded_the_way_its_label_says(db: PgPool) {
     server.owner("03 000 001").await;
     let admin = server.admin().await;
     admin.post("/admin/logout", json!({})).await;
-    for route in routes().list().iter().filter(|r| r.auth != Auth::Open) {
+    for route in routes().list().iter().filter(|r| !matches!(r.auth, Auth::Open | Auth::Meta)) {
         let path = route.path.replace("{id}", "00000000-0000-4000-8000-000000000000");
         let method = route.method.as_str();
         // Signing out is one of the routes, so each turn signs in again.
