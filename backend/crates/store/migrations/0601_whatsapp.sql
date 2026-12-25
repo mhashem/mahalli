@@ -41,3 +41,21 @@ create table whatsapp_summaries (
   -- The last day it went out, in the shop's time zone.
   last_day date
 );
+
+-- Owners and managers who wrote to us from the phone they have now. Nobody checks at sign-up whose phone it is, so only
+-- they get the summary. It also counts what each asked in the hour that began at hour_began.
+create table whatsapp_people (
+  user_id uuid primary key references users,
+  wrote_at timestamptz not null,
+  hour_began timestamptz not null,
+  asked integer not null
+);
+
+-- A new phone has not written yet, whichever way it came to be there.
+create function forget_whatsapp_person() returns trigger language plpgsql as $$
+begin
+  delete from whatsapp_people where user_id = new.id;
+  return null;
+end $$;
+create trigger forget_whatsapp_person after update of phone on users
+  for each row when (old.phone is distinct from new.phone) execute function forget_whatsapp_person();

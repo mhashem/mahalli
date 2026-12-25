@@ -14,6 +14,8 @@ pub const MENU: &str = "أهلا! ابعتلي رقم:\n1 مبيعات اليو�
 /// The same for everyone we do not answer, whatever the reason.
 pub const STRANGER: &str =
     "أهلا! هالرقم لأصحاب المحلات اللي عنّا. إذا إنت منهم، ابعت من نفس التلفون اللي بتفوت فيه عالحساب";
+/// Once in an hour, and then nothing until it is over.
+pub const ENOUGH: &str = "سألتنا كتير بهالساعة، نطور شوي وارجع اسألنا";
 const NO_BRANCH: &str = "ما في فرع معطى إلك بعد، احكي صاحب المحل";
 
 /// Meta takes 4096 letters in a text and about 1000 in a template: these keep us under both.

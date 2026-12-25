@@ -7,16 +7,19 @@ use mahalli_domain::question::Question;
 use mahalli_store::whatsapp::inbox::{self, Received};
 use mahalli_store::whatsapp::outbox::{self, Failed, NewMessage, Reader, Waiting};
 use mahalli_store::whatsapp::summaries::{self, Due};
-use mahalli_store::{Result, whatsapp as store};
+use mahalli_store::whatsapp::{self as store, Writer};
+use mahalli_store::{Actor, Result};
 use mahalli_whatsapp::{Message, SendError};
 use serde_json::json;
-use time::Duration;
+use time::{Duration, OffsetDateTime};
 
 use super::{WhatsApp, answer};
 use crate::reports::write_day;
 
 /// A round starts nothing new after this, so a stop does not wait long.
 const ROUND: std::time::Duration = std::time::Duration::from_secs(5);
+/// For one person in an hour, so that nobody can make us work, or pay, without end.
+const MOST_ANSWERS: i32 = 20;
 const FIRST_WAIT: Duration = Duration::seconds(10);
 const LONGEST_WAIT: Duration = Duration::hours(1);
 
@@ -58,28 +61,38 @@ impl WhatsApp {
 
     async fn answer_one(&self, question: &Received) -> Result<()> {
         let now = self.0.clock.now();
-        let (key, reader, body) = match store::person(&self.0.db, &question.phone).await? {
-            Some(actor) => {
+        let phone = &question.phone;
+        // A key that was used already keeps the same line from being said again.
+        let (key, reader, body) = match store::wrote(&self.0.db, phone, now).await? {
+            Some(writer) if writer.asked > MOST_ANSWERS => {
+                let hour = writer.hour_began.unix_timestamp();
+                let key = format!("enough:{}:{hour}", writer.actor.user_id);
+                (key, Reader::anyone(), answer::ENOUGH.into())
+            }
+            Some(Writer { actor, .. }) => {
                 let reader = Reader::of(&self.0.db, &actor).await?;
-                let body = match self.understand(&question.body).await {
-                    Some(asked) => answer::answer(&self.0.db, &actor, asked, now).await?,
-                    None => answer::MENU.into(),
-                };
+                let body = self.reply(&actor, &question.body, now).await?;
                 (format!("answer:{}", question.id), reader, body)
             }
-            None => (
-                format!("stranger:{}:{}", question.phone, write_day(now.date())),
-                Reader::anyone(),
-                answer::STRANGER.into(),
-            ),
+            None => {
+                let key = format!("stranger:{phone}:{}", write_day(now.date()));
+                (key, Reader::anyone(), answer::STRANGER.into())
+            }
         };
         let new = NewMessage {
             key,
-            phone: question.phone.clone(),
+            phone: phone.clone(),
             reader,
             message: json!(Message::Text { body }),
         };
         inbox::answer(&self.0.db, &question.id, &new, now).await
+    }
+
+    async fn reply(&self, actor: &Actor, text: &str, now: OffsetDateTime) -> Result<String> {
+        match self.understand(text).await {
+            Some(asked) => answer::answer(&self.0.db, actor, asked, now).await,
+            None => Ok(answer::MENU.into()),
+        }
     }
 
     /// The assistant is asked only when our own words do not do, and only a name of our own is taken from it.

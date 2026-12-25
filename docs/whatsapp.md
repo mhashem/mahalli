@@ -42,7 +42,7 @@ Name `daily_summary`, category *Utility*, language *Arabic* (`ar`), body only:
 
 Meta asks for an example of each: `سامي`, `2026-01-31`, `$1,250.00`, `48`, `الفرع الأول: $900.00، فرع البحر: $350.00`. The server fills the places in this order (`summary` in `backend/crates/api/src/whatsapp/answer.rs`), so a change to one is a change to both.
 
-Nobody gets it before they chose an hour (`PATCH /me/summary`), because Meta wants people to have asked for what they are sent. The portal has no screen for it yet.
+Nobody gets it before they chose an hour (`PATCH /me/summary`) and wrote to our number from their phone, any word will do. Meta wants people to have asked for what they are sent, and nobody can make us write to the phone of someone else. A user whose phone changes writes again from the new one. The portal has no screen for it yet; it must say this while `waitingForMessage` is true.
 
 ## The assistant
 

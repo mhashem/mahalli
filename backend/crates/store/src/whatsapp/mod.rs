@@ -18,16 +18,39 @@ const USEFUL: Duration = Duration::hours(24);
 /// Longer than Meta goes on sending the same message again.
 const KEPT: Duration = Duration::days(30);
 
-/// The owner or manager with this phone. Whoever could not use the portal now is nobody here either.
-pub async fn person(db: &PgPool, phone: &str) -> Result<Option<Actor>> {
-    let actor = sqlx::query_as(
-        "select u.account_id, u.id as user_id, u.role from users u join accounts a on a.id = u.account_id
-         where u.phone = $1 and u.role in ('owner', 'manager') and u.active and a.active",
+/// An owner or manager who wrote to us.
+#[derive(Debug, sqlx::FromRow)]
+pub struct Writer {
+    #[sqlx(flatten)]
+    pub actor: Actor,
+    /// How many messages in this hour, with this one. The hour begins with the first.
+    pub asked: i32,
+    pub hour_began: OffsetDateTime,
+}
+
+/// Notes that this phone wrote, if it is an owner's or manager's. Whoever could not use the portal now is nobody here
+/// either. The user is held meanwhile, so a change of the phone comes before this or forgets it.
+pub async fn wrote(db: &PgPool, phone: &str, now: OffsetDateTime) -> Result<Option<Writer>> {
+    let writer = sqlx::query_as(
+        "with who as (
+           select u.account_id, u.id as user_id, u.role from users u join accounts a on a.id = u.account_id
+           where u.phone = $1 and u.role in ('owner', 'manager') and u.active and a.active
+           for share of u
+         ), noted as (
+           insert into whatsapp_people as p (user_id, wrote_at, hour_began, asked)
+           select user_id, $2, $2, 1 from who
+           on conflict (user_id) do update set wrote_at = $2,
+             asked = case when p.hour_began > $3 then p.asked + 1 else 1 end,
+             hour_began = case when p.hour_began > $3 then p.hour_began else $2 end
+           returning asked, hour_began
+         ) select * from who cross join noted",
     )
     .bind(phone)
+    .bind(now)
+    .bind(now - Duration::hours(1))
     .fetch_optional(db)
     .await?;
-    Ok(actor)
+    Ok(writer)
 }
 
 /// Empties what waited too long, and deletes what is old. Gives back how many messages were never sent.

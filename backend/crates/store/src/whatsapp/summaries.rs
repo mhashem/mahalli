@@ -7,13 +7,23 @@ use crate::{Actor, Result};
 /// More wait for the next round.
 const AT_ONCE: i64 = 100;
 
-/// The hour this user chose, if any.
-pub async fn hour(db: &PgPool, actor: &Actor) -> Result<Option<i16>> {
-    let hour = sqlx::query_scalar("select hour from whatsapp_summaries where user_id = $1")
-        .bind(actor.user_id)
-        .fetch_optional(db)
-        .await?;
-    Ok(hour.flatten())
+#[derive(Debug, sqlx::FromRow)]
+pub struct Choice {
+    /// `None`: no summary.
+    pub hour: Option<i16>,
+    /// Whether they wrote to us from the phone they have now. Before that nothing is sent.
+    pub wrote: bool,
+}
+
+pub async fn choice(db: &PgPool, actor: &Actor) -> Result<Choice> {
+    let choice = sqlx::query_as(
+        "select (select hour from whatsapp_summaries where user_id = $1) as hour,
+           exists (select from whatsapp_people where user_id = $1) as wrote",
+    )
+    .bind(actor.user_id)
+    .fetch_one(db)
+    .await?;
+    Ok(choice)
 }
 
 /// `None` ends it.
@@ -40,11 +50,12 @@ pub struct Due {
     pub day: Date,
 }
 
-/// Whose hour has come today and who did not get it yet.
+/// Whose hour has come today and who did not get it yet, of those who wrote to us.
 pub async fn due(db: &PgPool, now: OffsetDateTime) -> Result<Vec<Due>> {
     let due = sqlx::query_as(
         "select u.account_id, u.id as user_id, u.role, u.name, u.phone, s.hour, local.now::date as day
-         from whatsapp_summaries s join users u on u.id = s.user_id join accounts a on a.id = u.account_id
+         from whatsapp_summaries s join whatsapp_people using (user_id) join users u on u.id = s.user_id
+           join accounts a on a.id = u.account_id
            cross join lateral (
              select b.timezone from branches b
              where b.account_id = u.account_id

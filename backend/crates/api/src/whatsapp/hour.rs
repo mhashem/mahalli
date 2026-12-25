@@ -10,26 +10,37 @@ use crate::error::{ApiError, Result};
 use crate::extract::Input;
 use crate::state::AppState;
 
-#[derive(Serialize, Deserialize)]
+#[derive(Deserialize)]
 pub struct Hour {
     /// `null` is no summary, and must be said.
     #[serde(deserialize_with = "Option::deserialize")]
     hour: Option<i16>,
 }
 
-pub async fn get(State(app): State<AppState>, who: SignedIn) -> Result<Json<Hour>> {
-    let hour = summaries::hour(&app.db, &who.actor).await?;
-    Ok(Json(Hour { hour }))
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Choice {
+    hour: Option<i16>,
+    /// Nothing comes until they write to our number from their phone.
+    waiting_for_message: bool,
+}
+
+pub async fn get(State(app): State<AppState>, who: SignedIn) -> Result<Json<Choice>> {
+    let summaries::Choice { hour, wrote } = summaries::choice(&app.db, &who.actor).await?;
+    Ok(Json(Choice {
+        hour,
+        waiting_for_message: hour.is_some() && !wrote,
+    }))
 }
 
 pub async fn set(
     State(app): State<AppState>,
     who: SignedIn,
     Input(chosen): Input<Hour>,
-) -> Result<Json<Hour>> {
+) -> Result<Json<Choice>> {
     if chosen.hour.is_some_and(|hour| !(0..24).contains(&hour)) {
         return Err(ApiError::BadRequest("اختار ساعة من 0 لـ 23"));
     }
     summaries::set_hour(&app.db, &who.actor, chosen.hour).await?;
-    Ok(Json(chosen))
+    get(State(app), who).await
 }

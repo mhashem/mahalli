@@ -216,7 +216,9 @@ async fn only_a_phone_that_wrote_to_us_gets_it(db: PgPool) {
 
     let id = owner.get("/me").await.id_at("/user/id");
     let move_to = async |phone: &str| {
-        let reply = owner.patch(&format!("/users/{id}"), json!({ "phone": phone })).await;
+        let reply = owner
+            .patch(&format!("/users/{id}"), json!({ "phone": phone }))
+            .await;
         assert_eq!(reply.status, 200, "{}", reply.body);
     };
     move_to("03 000 001").await;
