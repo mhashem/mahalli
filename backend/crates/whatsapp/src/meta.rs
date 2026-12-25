@@ -17,7 +17,8 @@ pub struct MetaSettings {
     pub url: String,
     /// `v24.0`
     pub version: String,
-    pub phone_number_id: String,
+    /// Meta calls it the phone number id. It is an id and no phone.
+    pub sender_id: String,
     pub token: String,
     /// The approved template of the daily summary, and the language it was approved in.
     pub template: String,
@@ -70,13 +71,13 @@ impl Messenger for MetaMessenger {
         let MetaSettings {
             url,
             version,
-            phone_number_id,
+            sender_id,
             token,
             ..
         } = &self.settings;
         let sent = self
             .http
-            .post(format!("{url}/{version}/{phone_number_id}/messages"))
+            .post(format!("{url}/{version}/{sender_id}/messages"))
             .bearer_auth(token)
             .json(&self.body(to, message))
             .send()

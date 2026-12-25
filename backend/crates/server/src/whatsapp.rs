@@ -37,7 +37,7 @@ pub fn read<F: Fn(&str) -> Option<String>>(settings: &mut Reader<F>) -> Option<O
         return Some(None);
     }
     let [id, token, app_secret, verify_token] = KEYS;
-    let phone_number_id = settings.take(id, None, number);
+    let sender_id = settings.take(id, None, number);
     let token = settings.take(token, None, text);
     let app_secret = settings.take(app_secret, None, text);
     let verify_token = settings.take(verify_token, None, text);
@@ -53,7 +53,7 @@ pub fn read<F: Fn(&str) -> Option<String>>(settings: &mut Reader<F>) -> Option<O
         meta: MetaSettings {
             url: url?,
             version: version?,
-            phone_number_id: phone_number_id?,
+            sender_id: sender_id?,
             token: token?,
             template: template?,
             language: language?,
@@ -92,7 +92,7 @@ fn address(value: &str) -> Result<String, String> {
 
 pub fn build(settings: Settings, database: &Database) -> anyhow::Result<WhatsApp> {
     let keys = Keys {
-        phone_number_id: settings.meta.phone_number_id.clone(),
+        phone_number_id: settings.meta.sender_id.clone(),
         app_secret: settings.app_secret,
         verify_token: settings.verify_token,
     };

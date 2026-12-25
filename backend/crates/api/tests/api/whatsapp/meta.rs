@@ -54,7 +54,7 @@ impl FakeMeta {
         let settings = MetaSettings {
             url: format!("http://{address}"),
             version: "v24.0".into(),
-            phone_number_id: OUR_NUMBER.into(),
+            sender_id: OUR_NUMBER.into(),
             token: TOKEN.into(),
             template: "daily_summary".into(),
             language: "ar".into(),
