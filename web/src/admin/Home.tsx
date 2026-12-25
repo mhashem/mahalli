@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import type { ApiError } from '../data/errors.ts';
 import { Loaded, More } from '../app/Loaded.tsx';
 import { go } from '../app/router.tsx';
 import { useSession } from '../app/session.tsx';
+import { useToast } from '../app/ToastHost.tsx';
 import { useFetch, usePages, type Fetched } from '../app/useFetch.ts';
 import { usd } from '../domain/money.ts';
 import { counted, WORDS } from '../domain/words.ts';
@@ -16,11 +18,12 @@ const greeting = () => (new Date().getHours() < 12 ? 'صباح الخير' : 'م
 
 export function Home({ overview }: { overview: Fetched<Overview> }) {
   const { me, signOut } = useSession<Me>();
+  const say = useToast();
   const offer = useFetch<Offer>('/admin/offer');
   return (
     <Page
       title={`${greeting()}، ${me.name}`}
-      side={<Button onClick={() => void signOut().catch(() => {})}>اطلع</Button>}
+      side={<Button onClick={() => void signOut().catch((e: ApiError) => say(e.message))}>اطلع</Button>}
     >
       <Loaded from={overview}>{(o) => <KpiStrip light items={numbers(o)} />}</Loaded>
       <div className="adm-two">
