@@ -6,12 +6,19 @@ import { defineConfig } from 'vitest/config';
 const doorOf = (files: string[]) =>
   ['till', 'owner', 'admin'].find((door) => files.some((f) => `/${f}`.includes(`/src/${door}/`)));
 const folder = (door?: string) => (door ? `assets/${door}/[name]-[hash]` : 'assets/[name]-[hash]');
+/**
+ * The screens about money and what all later screens share. Not `Balance` and `Both`: the selling screen has them, and
+ * it must not wait for the rest.
+ */
+const LATER = /\/src\/till\/(debts|drawer|expenses|kit\/(?!Balance|Both))/;
 
 export default defineConfig({
   build: {
     rolldownOptions: {
       output: {
         chunkFileNames: (chunk) => `${folder(doorOf(chunk.moduleIds))}.js`,
+        // in one file, because a till loads them together anyway and many small ones are packed worse
+        codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: 'later', test: LATER }] },
         assetFileNames: (asset) => `${folder(doorOf(asset.originalFileNames))}[extname]`,
       },
     },

@@ -82,6 +82,9 @@ button.mh-row {
 .mh-facts dt {
   color: var(--text-soft);
 }
+.mh-facts dt .mh-meta {
+  display: block;
+}
 .mh-facts dd {
   font-weight: 600;
   text-align: end;

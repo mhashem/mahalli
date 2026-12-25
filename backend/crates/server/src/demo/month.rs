@@ -1,13 +1,13 @@
 //! A month in a branch: deliveries, sales, debts, expenses and a closing each evening, as events of its till.
 use mahalli_domain::event::{Body, ItemInfo, Line, Pay, ShopEvent, Sold};
-use mahalli_domain::money::{Cash, change, round_div, to_lira};
-use mahalli_domain::state::{Drawer, State};
+use mahalli_domain::money::{Cash, change, round_div, to_lira, worth};
+use mahalli_domain::state::State;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
 use super::dice::Dice;
 
-const MINUTE: i64 = 60_000;
+pub(super) const MINUTE: i64 = 60_000;
 const DAY: i64 = 24 * 60 * MINUTE;
 /// Days that are over; today comes on top.
 const DAYS: i64 = 30;
@@ -17,23 +17,19 @@ const OPENS: i64 = 7 * 60 * MINUTE;
 const CLOSES: i64 = 21 * 60 * MINUTE;
 /// The last mornings without a delivery, so that something runs low.
 const NOTHING_CAME: i64 = 2;
-/// How many days ago the drawer was short.
-const SHORT_DRAWER: i64 = 3;
 
 const CUSTOMERS: [&str; 5] = ["أبو حسن", "إم جورج", "سمير النجّار", "ليلى", "الأستاذ فادي"];
 /// Owes from the first days and never pays.
 const NEVER_PAYS: usize = 2;
-const EXPENSES: [(&str, i64); 5] = [
-    ("اشتراك المولّد", 9_000),
-    ("كهربا", 3_500),
-    ("أكياس", 1_200),
-    ("تصليح البراد", 4_000),
-    ("تنضيف", 1_500),
-];
-
-const SUPPLIER: &str = "موزّع الضيعة";
-/// Cents that stay in the drawer overnight.
-const FOR_CHANGE: i64 = 10_000;
+/// Owed on paper before the shop had us.
+const OWED_BEFORE: usize = 0;
+const ON_PAPER: Cash = Cash { u: 0, l: 1_500_000 };
+pub(super) const SUPPLIER: &str = "موزّع الضيعة";
+/// What stays in the drawer overnight.
+pub(super) const FOR_CHANGE: Cash = Cash {
+    u: 10_000,
+    l: 3_000_000,
+};
 
 pub struct Month {
     now: i64,
@@ -84,12 +80,12 @@ fn event(at: i64, by: Uuid, body: Body) -> ShopEvent {
 }
 
 /// Adds up its own events the way a real till does, to know what is on the shelf and in the drawer.
-struct Till<'a> {
-    branch: &'a Branch,
+pub(super) struct Till<'a> {
+    pub(super) branch: &'a Branch,
     items: &'a [ItemInfo],
-    rate: i64,
-    dice: Dice,
-    state: State,
+    pub(super) rate: i64,
+    pub(super) dice: Dice,
+    pub(super) state: State,
     done: Vec<ShopEvent>,
     no: i64,
     /// Nothing happens after this moment.
@@ -103,8 +99,8 @@ impl<'a> Till<'a> {
         let opened = Body::BranchOpened {
             name: String::new(),
             rate,
-            open_u: FOR_CHANGE,
-            open_l: 3_000_000,
+            open_u: FOR_CHANGE.u,
+            open_l: FOR_CHANGE.l,
         };
         state.apply(&event(0, Uuid::nil(), opened));
         for item in items {
@@ -123,7 +119,7 @@ impl<'a> Till<'a> {
         }
     }
 
-    fn add(&mut self, at: i64, by: Uuid, body: Body) {
+    pub(super) fn add(&mut self, at: i64, by: Uuid, body: Body) {
         let event = event(at, by, body);
         self.state.apply(&event);
         self.done.push(event);
@@ -146,6 +142,14 @@ impl<'a> Till<'a> {
             };
             self.add(at, by, body);
         }
+        let on_paper = Body::DebtBefore {
+            customer_id: customer(OWED_BEFORE),
+            amount: worth(ON_PAPER, self.rate),
+            owed_u: ON_PAPER.u,
+            owed_l: ON_PAPER.l,
+            rate: self.rate,
+        };
+        self.add(at, by, on_paper);
     }
 
     fn live(&mut self, midnight: i64, ago: i64) {
@@ -222,37 +226,10 @@ impl<'a> Till<'a> {
                 Body::SupplierBilled {
                     name: SUPPLIER.into(),
                     amount: bill,
+                    rate: Some(self.rate),
                 },
             );
         }
-    }
-
-    /// Pays the supplier from what the drawer has over its change.
-    fn pay_supplier(&mut self, at: i64, by: Uuid) {
-        let owed = self.state.suppliers.get(SUPPLIER).map_or(0, |s| s.owed);
-        let amount = owed.min(self.dollars() - FOR_CHANGE) / 500 * 500;
-        if amount > 0 {
-            self.add(
-                at,
-                by,
-                Body::SupplierPaid {
-                    name: SUPPLIER.into(),
-                    amount,
-                },
-            );
-        }
-    }
-
-    /// Cents that should be in the drawer.
-    fn dollars(&self) -> i64 {
-        let Drawer {
-            open_u,
-            sales_u,
-            debts,
-            out,
-            ..
-        } = self.state.drawer;
-        open_u + sales_u + debts - out
     }
 
     fn sell(&mut self, at: i64, ago: i64) {
@@ -347,48 +324,8 @@ impl<'a> Till<'a> {
             Pay::Card | Pay::Debt => Cash { u: 0, l: 0 },
         }
     }
-
-    /// Debts come in, bills go out, and the drawer is counted.
-    fn end_day(&mut self, at: i64, ago: i64) {
-        let by = self.branch.sellers[1];
-        if self.dice.chance(35) {
-            self.take_a_debt(at - 8 * MINUTE, by);
-        }
-        if self.dice.chance(30) {
-            let (kind, amount) = EXPENSES[self.dice.roll(EXPENSES.len())];
-            self.add(
-                at - 5 * MINUTE,
-                by,
-                Body::Spent {
-                    kind: kind.into(),
-                    amount,
-                },
-            );
-        }
-        self.pay_supplier(at - 2 * MINUTE, by);
-        let short = if ago == SHORT_DRAWER { 700 } else { 0 };
-        let counted_u = (self.dollars() - short).max(0);
-        let counted_l = (self.state.drawer.open_l + self.state.drawer.sales_l).max(0);
-        self.add(at, by, Body::ShiftClosed { counted_u, counted_l });
-    }
-
-    fn take_a_debt(&mut self, at: i64, by: Uuid) {
-        let id = customer([0, 1, 3, 4][self.dice.roll(4)]);
-        let owes = self.state.customers.get(&id).map_or(0, |c| c.balance);
-        if owes > 0 {
-            let amount = if owes > 2_000 { owes / 2 } else { owes };
-            self.add(
-                at,
-                by,
-                Body::DebtPaid {
-                    customer_id: id,
-                    amount,
-                },
-            );
-        }
-    }
 }
 
-fn customer(n: usize) -> String {
+pub(super) fn customer(n: usize) -> String {
     format!("demo-customer-{}", n + 1)
 }

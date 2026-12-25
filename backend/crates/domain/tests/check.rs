@@ -3,6 +3,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)] // helpers outside #[test] count as code
 
 use mahalli_domain::check::{self, Rejection, read, read_text};
+use mahalli_domain::money::{Cash, pay_off, to_lira};
 use serde_json::{Value, json};
 
 const NOW: i64 = 1_767_225_600_000;
@@ -57,6 +58,22 @@ fn refuses_an_unknown_type() {
         panic!("not a shape")
     };
     assert!(why.contains("flew"), "{why}");
+    // tills know by these words that the server is older than they are, and keep the event (web/src/data/exchange.ts)
+    let text = refused(&event(json!({"type": "flew"}))).to_string();
+    assert!(text.starts_with("shape: unknown variant `flew`"), "{text}");
+}
+
+#[test]
+fn refuses_notes_that_are_not_whole_instead_of_forgetting_them() {
+    let paid =
+        |notes: Value| event(json!({"type": "debtPaid", "customerId": "c", "amount": 100, "notes": notes}));
+    assert_taken(&paid(
+        json!({"paidU": 100, "paidL": 0, "backU": 0, "backL": 0, "rate": 89500}),
+    ));
+    assert_bad_shape(&paid(json!({"paidU": 100})));
+    assert_bad_shape(&paid(
+        json!({"paidU": 100, "paidL": 0.5, "backU": 0, "backL": 0, "rate": 89500}),
+    ));
 }
 
 #[test]
@@ -295,4 +312,51 @@ fn half_an_emoji_is_a_bad_shape() {
 #[test]
 fn takes_an_old_event_because_a_till_can_be_offline_for_long() {
     assert_taken(&with(sale(), json!({"at": NOW - 400 * DAY})));
+}
+
+/// Numbers that look random and are the same ones every time (splitmix64).
+struct Dice(u64);
+
+impl Dice {
+    fn int(&mut self, from: i64, to: i64) -> i64 {
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        let many = u64::try_from(to - from + 1).unwrap();
+        from + i64::try_from((z ^ (z >> 31)) % many).unwrap()
+    }
+    /// Small ones as often as large ones.
+    fn up_to(&mut self, digits: u32) -> i64 {
+        let digits = u32::try_from(self.int(1, i64::from(digits))).unwrap();
+        self.int(1, 10_i64.pow(digits))
+    }
+}
+
+/// The till has the same test in `web/test/payment.test.ts`.
+#[test]
+fn takes_the_lira_that_the_till_shows_for_the_rest_as_all_of_it() {
+    let mut dice = Dice(46);
+    for _ in 0..50_000 {
+        let rate = if dice.int(0, 1) == 0 {
+            dice.int(80_000, 100_000)
+        } else {
+            dice.up_to(7)
+        };
+        let due = dice.up_to(7);
+        let dollars = dice.int(0, due - 1);
+        let paid = Cash {
+            u: dollars,
+            l: to_lira(due - dollars, rate),
+        };
+        let about = format!("{paid:?} for {due} at {rate}");
+        assert_eq!(pay_off(due, paid, rate), (due, Cash::default()), "{about}");
+        let notes = json!({"paidU": paid.u, "paidL": paid.l, "backU": 0, "backL": 0, "rate": rate});
+        for body in [
+            json!({"type": "debtPaid", "customerId": "c", "amount": due, "notes": notes}),
+            json!({"type": "supplierPaid", "name": "x", "amount": due, "notes": notes}),
+        ] {
+            assert_eq!(read(&event(body), NOW).err(), None, "{about}");
+        }
+    }
 }

@@ -18,9 +18,9 @@ impl Touched {
             Body::ItemRemoved { item_id }
             | Body::StockCounted { item_id, .. }
             | Body::StockReceived { item_id, .. } => insert(&mut self.items, item_id),
-            Body::CustomerSaved { customer_id, .. } | Body::DebtPaid { customer_id, .. } => {
-                insert(&mut self.customers, customer_id);
-            }
+            Body::CustomerSaved { customer_id, .. }
+            | Body::DebtPaid { customer_id, .. }
+            | Body::DebtBefore { customer_id, .. } => insert(&mut self.customers, customer_id),
             Body::Sold(sold) => self.add_sale(sold),
             // what is in the sale is added once it is read
             Body::Refunded { sale_id } => insert(&mut self.sales, sale_id),
@@ -31,6 +31,7 @@ impl Touched {
             | Body::RateSet { .. }
             | Body::OptionsSet { .. }
             | Body::Spent { .. }
+            | Body::CashTaken { .. }
             | Body::ShiftClosed { .. }
             | Body::Undone { .. } => {}
         }

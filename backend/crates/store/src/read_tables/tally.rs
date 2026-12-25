@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use mahalli_domain::event::{Body, ShopEvent};
-use mahalli_domain::state::{Expense, Move, Shift, State};
+use mahalli_domain::state::{Expense, Move, Shift, State, Taken};
 use uuid::Uuid;
 
 /// The state, all of it or the part that some events touch, with the numbers its rows need.
@@ -16,6 +16,7 @@ pub struct Tally {
     /// Rows that the events added here left, each with its `seq`. They are moved out of `state`.
     pub moves: Vec<(i64, String, Move)>,
     pub spent: Vec<(i64, Uuid, Expense)>,
+    pub taken: Vec<(i64, Uuid, Taken)>,
     pub shifts: Vec<(i64, Shift)>,
 }
 
@@ -81,7 +82,9 @@ impl Tally {
         match body {
             Body::Sold(sold) => sold.customer_id.clone(),
             Body::Refunded { sale_id } => self.state.sales.get(sale_id)?.sold.customer_id.clone(),
-            Body::DebtPaid { customer_id, .. } => Some(customer_id.clone()),
+            Body::DebtPaid { customer_id, .. } | Body::DebtBefore { customer_id, .. } => {
+                Some(customer_id.clone())
+            }
             _ => None,
         }
     }
@@ -93,6 +96,7 @@ impl Tally {
             self.moves.extend(moves.map(|m| (seq, id.clone(), m)));
         }
         self.spent.extend(state.spent.drain(..).map(|x| (seq, by, x)));
+        self.taken.extend(state.taken.drain(..).map(|x| (seq, by, x)));
         self.shifts.extend(state.shifts.drain(..).map(|x| (seq, x)));
     }
 }

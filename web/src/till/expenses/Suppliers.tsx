@@ -1,19 +1,14 @@
 import { useState } from 'react';
 import { useTill } from '../../app/useTill.ts';
-import { usd } from '../../domain/money.ts';
-import { Button, Card, Money } from '../../ui/index.ts';
-import { useWrite } from '../kit/useWrite.ts';
-import { suppliersFirst, type Supplier } from './expenses.ts';
+import type { Supplier } from '../../domain/state.ts';
+import { Button, Card } from '../../ui/index.ts';
+import { Both } from '../kit/Both.tsx';
+import { suppliersFirst } from './expenses.ts';
 import { SupplierSheet } from './SupplierSheet.tsx';
 
 function Row({ supplier, onOpen }: { supplier: Supplier; onOpen: () => void }) {
-  const { newest } = useTill();
-  const { write } = useWrite();
+  const { rate } = useTill().state;
   const { name, owed } = supplier;
-  const payAll = () => {
-    const amount = newest().suppliers.find((s) => s.name === name)?.owed ?? 0; // a second tap finds nothing to pay
-    if (amount > 0) void write({ type: 'supplierPaid', name, amount }, `دفعنا ${usd(amount)} لـ ${name}`);
-  };
   return (
     <li className="supplier">
       <span>
@@ -23,14 +18,14 @@ function Row({ supplier, onOpen }: { supplier: Supplier; onOpen: () => void }) {
         <span className="mh-meta">
           {owed > 0 ? (
             <>
-              إلو <Money>{usd(owed)}</Money>
+              إلو <Both cents={owed} rate={rate} />
             </>
           ) : (
             'ما إلو شي'
           )}
         </span>
       </span>
-      <Button small disabled={owed <= 0} onClick={payAll}>
+      <Button small disabled={owed <= 0} onClick={onOpen}>
         {owed > 0 ? 'دفعناله' : 'خالص'}
       </Button>
     </li>

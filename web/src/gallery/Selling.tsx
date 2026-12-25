@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { cash, lbp, usd } from '../domain/money.ts';
-import { Button, Card, CartLine, Chips, Key, Money, MoneyKeys, ProductTile } from '../ui/index.ts';
+import { Button, Card, CartLine, Chips, Key, Money, MoneyKeys, ProductTile, TwoPrices } from '../ui/index.ts';
 import { Chapter, Show } from './Show.tsx';
 
 const nothing = () => {};
@@ -153,27 +153,32 @@ function Buttons() {
 
 function Amounts() {
   return (
-    <Show name="Money" says="الأرقام و$ بيبقوا بترتيبهن بين الكلمات.">
-      <div data-testid="bidi" className="show__bidi">
-        <div>
-          المجموع <Money>{usd(123456)}</Money> كاش
+    <>
+      <Show name="Money" says="الأرقام و$ بيبقوا بترتيبهن بين الكلمات.">
+        <div data-testid="bidi" className="show__bidi">
+          <div>
+            المجموع <Money>{usd(123456)}</Money> كاش
+          </div>
+          <div>
+            الباقي <Money>$1,234.56</Money> عالدفتر
+          </div>
         </div>
-        <div>
-          الباقي <Money>$1,234.56</Money> عالدفتر
-        </div>
-      </div>
-      <Card>
-        <p className="mh-amount">
-          <Money>{usd(665)}</Money>
-        </p>
-        <p>
-          رجّعلو: <Money>{cash({ u: 300, l: 31_000 })}</Money>، يعني <Money>{lbp(299_500)}</Money>
-        </p>
-        <p>
-          ناقص <Money>{usd(-1250)}</Money>
-        </p>
-      </Card>
-    </Show>
+        <Card>
+          <p className="mh-amount">
+            <Money>{usd(665)}</Money>
+          </p>
+          <p>
+            رجّعلو: <Money>{cash({ u: 300, l: 31_000 })}</Money>، يعني <Money>{lbp(299_500)}</Money>
+          </p>
+          <p>
+            ناقص <Money>{usd(-1250)}</Money>
+          </p>
+        </Card>
+      </Show>
+      <Show name="TwoPrices" says="السعر بالدولار، وتحتو بالليرة.">
+        <TwoPrices other={lbp(595_000)}>{usd(665)}</TwoPrices>
+      </Show>
+    </>
   );
 }
 

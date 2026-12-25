@@ -25,6 +25,26 @@
   font-weight: 700;
   line-height: 1.2;
 }
-.debts__in {
-  color: var(--ok);
+.debts__balance .mh-two {
+  align-items: flex-start;
+}
+.debts__balance .mh-two__other {
+  font-size: 18px;
+}
+.debts__more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.debts__before {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.debts__before legend {
+  margin-bottom: 8px;
+  font-weight: 600;
 }

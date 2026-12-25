@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use uuid::Uuid;
 
-use crate::money::round_div;
+use crate::money::{Cash, round_div};
 
 /// `id` is made on the device, so sending twice is safe. `by` is the user's id.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -54,21 +54,46 @@ pub enum Body {
     Refunded {
         sale_id: String,
     },
+    /// Without notes, here and below: from a till that knew only dollars, so `amount` is what moved.
     DebtPaid {
         customer_id: String,
         amount: i64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        notes: Option<Notes>,
+    },
+    /// Owed since before the shop had us, or for something that was not sold here. The drawer has no part in it.
+    DebtBefore {
+        customer_id: String,
+        amount: i64,
+        /// As it was typed, in either currency or both.
+        owed_u: i64,
+        owed_l: i64,
+        rate: i64,
     },
     Spent {
         kind: String,
         amount: i64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        notes: Option<Notes>,
     },
     SupplierBilled {
         name: String,
         amount: i64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        rate: Option<i64>,
     },
     SupplierPaid {
         name: String,
         amount: i64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        notes: Option<Notes>,
+    },
+    /// The owner takes money home: not an expense.
+    CashTaken {
+        took_u: i64,
+        took_l: i64,
+        note: String,
+        rate: i64,
     },
     ShiftClosed {
         counted_u: i64,
@@ -77,6 +102,56 @@ pub enum Body {
     Undone {
         event_id: Uuid,
     },
+}
+
+/// What went over the counter for an amount in dollars, and the rate of that moment.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Notes {
+    pub paid_u: i64,
+    pub paid_l: i64,
+    pub back_u: i64,
+    pub back_l: i64,
+    pub rate: i64,
+}
+
+impl Notes {
+    /// An amount that was all dollars.
+    #[must_use]
+    pub const fn dollars(amount: i64, rate: i64) -> Self {
+        Self {
+            paid_u: amount,
+            paid_l: 0,
+            back_u: 0,
+            back_l: 0,
+            rate,
+        }
+    }
+
+    #[must_use]
+    pub const fn paid(&self) -> Cash {
+        Cash {
+            u: self.paid_u,
+            l: self.paid_l,
+        }
+    }
+
+    #[must_use]
+    pub const fn back(&self) -> Cash {
+        Cash {
+            u: self.back_u,
+            l: self.back_l,
+        }
+    }
+
+    /// What changed hands in the end. One of the two can be below zero: lira came in and dollars went back.
+    #[must_use]
+    pub const fn moved(&self) -> Cash {
+        Cash {
+            u: self.paid_u - self.back_u,
+            l: self.paid_l - self.back_l,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

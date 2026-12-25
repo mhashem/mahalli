@@ -1,5 +1,6 @@
-import type { Body, Category, Role, ShopEvent } from '../src/domain/events.ts';
-import { toLira, type Cash } from '../src/domain/money.ts';
+import type { Body, Category, Notes, Role, ShopEvent } from '../src/domain/events.ts';
+import { payOff, toLira, worth, type Cash } from '../src/domain/money.ts';
+import { left, pay } from '../src/domain/payment.ts';
 import { cartTotal, newCart, sell, type Cart, type Method } from '../src/domain/sale.ts';
 import { fold, type State } from '../src/domain/state.ts';
 
@@ -14,7 +15,7 @@ export interface History {
 }
 
 /** mulberry32: small, and the same on every machine. */
-function dice(seed: number) {
+export function dice(seed: number) {
   let a = seed;
   const next = () => {
     a = (a + 0x6d2b79f5) | 0;
@@ -51,6 +52,18 @@ function cash(r: Dice, due: number, rate: number): Cash {
   const u = r.chance(50) ? 0 : r.int(0, due);
   const rest = Math.max(0, toLira(due, rate) - (u * rate) / 100);
   return { u, l: (Math.ceil(rest / 1000) + r.pick([0, 0, 1, 50, 173])) * 1000 };
+}
+/** Notes for what is due or for a part of it. None now and then: events from before tills wrote them stay in the log. */
+function payment(r: Dice, due: number, rate: number): { amount: number; notes?: Notes } {
+  if (r.chance(30)) return { amount: due };
+  if (r.chance(30)) {
+    // some dollars, and the lira that the till shows for the rest
+    const u = r.int(0, due - 1);
+    return pay(due, { u, l: left(due, { u, l: 0 }, rate).l }, rate);
+  }
+  const paid = r.chance(30) ? { u: r.int(0, due), l: r.int(0, 900) * 1000 } : cash(r, due, rate);
+  const { amount, back } = payOff(due, paid, rate);
+  return { amount, notes: { paidU: paid.u, paidL: paid.l, backU: back.u, backL: back.l, rate } };
 }
 function method(r: Dice, s: State, cart: Cart): Method {
   if (s.customers.length && r.chance(25)) return { kind: 'debt', customerId: r.pick(s.customers).id };
@@ -114,10 +127,40 @@ const make: Record<Body['type'], Make> = {
     return sell(s, cart, method(r, s, cart), r.chance(4) ? saleId(r, s) : `s${r.uuid().slice(0, 8)}`);
   },
   refunded: (r, s) => ({ type: 'refunded', saleId: saleId(r, s) }),
-  debtPaid: (r) => ({ type: 'debtPaid', customerId: customerId(r), amount: r.int(1, 5000) }),
-  spent: (r) => ({ type: 'spent', kind: r.pick(['كهربا', 'مي', 'أكل']), amount: r.int(1, 5000) }),
-  supplierBilled: (r) => ({ type: 'supplierBilled', name: r.pick(SUPPLIERS), amount: r.int(1, 30000) }),
-  supplierPaid: (r) => ({ type: 'supplierPaid', name: r.pick(SUPPLIERS), amount: r.int(1, 30000) }),
+  debtPaid: (r, s) => {
+    const id = customerId(r);
+    const owed = s.customers.find((c) => c.id === id)?.balance ?? 0;
+    const due = owed > 0 && r.chance(60) ? owed : r.int(1, 5000);
+    return { type: 'debtPaid', customerId: id, ...payment(r, due, s.rate) };
+  },
+  debtBefore: (r, s) => {
+    const owed = { u: r.pick([0, r.int(1, 9000)]), l: r.pick([0, r.int(1, 5000) * 1000]) };
+    const event = { customerId: customerId(r), owedU: owed.u, owedL: owed.l, rate: s.rate };
+    return { type: 'debtBefore', ...event, amount: worth(owed, s.rate) };
+  },
+  spent: (r, s) => ({
+    type: 'spent',
+    kind: r.pick(['كهربا', 'مي', 'أكل']),
+    ...payment(r, r.int(1, 5000), s.rate),
+  }),
+  supplierBilled: (r, s) => ({
+    type: 'supplierBilled',
+    name: r.pick(SUPPLIERS),
+    amount: r.int(1, 30000),
+    ...(r.chance(50) ? { rate: s.rate } : {}),
+  }),
+  supplierPaid: (r, s) => ({
+    type: 'supplierPaid',
+    name: r.pick(SUPPLIERS),
+    ...payment(r, r.int(1, 30000), s.rate),
+  }),
+  cashTaken: (r, s) => ({
+    type: 'cashTaken',
+    tookU: r.int(0, 100) * 100,
+    tookL: r.int(0, 900) * 1000,
+    note: r.pick(['', 'لصاحب المحل']),
+    rate: s.rate,
+  }),
   shiftClosed: (r) => ({
     type: 'shiftClosed',
     countedU: r.int(0, 50000),
@@ -151,7 +194,7 @@ function history(seed: number): History {
   };
   for (const type of ['branchOpened', 'itemSaved', 'itemSaved', 'stockCounted', 'customerSaved'] as const)
     add(type);
-  for (let left = r.int(10, 30); left > 0; left--) {
+  for (let more = r.int(10, 30); more > 0; more--) {
     if (r.chance(6)) events.push(r.pick(events));
     else add(r.pick(OFTEN));
   }

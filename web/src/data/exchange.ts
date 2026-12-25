@@ -86,12 +86,25 @@ export class Exchange {
     const body = { events, after, afterMark, pending, version: VERSION };
     const options = { body, token: device.token, timeout: TIMEOUT, signal, fetch: this.parts.fetch };
     try {
-      return await call<Answer>('POST', '/sync', options);
+      return keepNewKinds(batch, await call<Answer>('POST', '/sync', options));
     } catch (e) {
       if (e instanceof ApiError && e.isRefusal) this.parts.onRefused(device.token);
       throw e;
     }
   }
+}
+
+/**
+ * A server that was put back to the release before this app does not know every kind of event. It will again, so they
+ * wait instead of being set aside for good, and so does the taking back of one of them. The words are `domain::check`'s.
+ */
+const TOO_NEW = /^shape: unknown variant/;
+function keepNewKinds({ events }: Batch, answer: Answer): Answer {
+  const waiting = new Set(answer.rejected.filter((x) => TOO_NEW.test(x.reason)).map((x) => x.id));
+  if (waiting.size === 0) return answer;
+  for (const e of events) if (e.type === 'undone' && waiting.has(e.eventId)) waiting.add(e.id);
+  const rejected = answer.rejected.filter((x) => !waiting.has(x.id));
+  return { ...answer, rejected, retry: [...(answer.retry ?? []), ...waiting] };
 }
 
 const moved = ({ events, accepted, rejected, retry = [] }: Answer): boolean =>

@@ -5,3 +5,15 @@
 export function Money({ children }: { children: string }) {
   return <bdi className="mh-money">{children}</bdi>;
 }
+
+/** An amount and, smaller under it, the same in the other currency. */
+export function TwoPrices({ children, other }: { children: string; other: string }) {
+  return (
+    <span className="mh-two">
+      <Money>{children}</Money>
+      <small className="mh-two__other">
+        <Money>{other}</Money>
+      </small>
+    </span>
+  );
+}

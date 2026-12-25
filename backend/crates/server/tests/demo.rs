@@ -123,6 +123,8 @@ async fn the_demo_is_a_shop_with_a_month_of_sales(db: PgPool) {
     let sales = sums["sales"].as_i64().unwrap();
     assert!((10..40).contains(&(profit * 100 / sales)), "{profit} of {sales}");
     assert!(sums["spent"].as_i64().unwrap() > 0);
+    assert!(sums["taken"]["u"].as_i64().unwrap() > 0);
+    assert!(sums["taken"]["l"].as_i64().unwrap() > 0);
 
     let counts = &owner.get("/reports/attention").await["counts"];
     for kind in ["short_drawer", "low_stock", "debt"] {
@@ -147,6 +149,28 @@ async fn the_sales_of_the_demo_are_events_of_its_tills(db: PgPool) {
     );
     let closed = "select count(distinct day) from shifts";
     assert!(count(&db, closed).await >= 29);
+}
+
+/// It sells in lira every day, so they must also go out: for bills, expenses, and home with the owner.
+#[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
+async fn the_drawer_of_the_demo_does_not_pile_up_lira(db: PgPool) {
+    assert!(demo(&db, &[], PASSWORD).status.success());
+    let most = count(&db, "select max(counted_l) from shifts").await;
+    let of_a_day =
+        "select max(l)::bigint from (select sum(paid_l - back_l) l from sales group by branch_id, day) d";
+    let of_a_day = count(&db, of_a_day).await;
+    // the change that stays overnight, and at most a day or two that no bill took
+    assert!(most < 3_000_000 + 2 * of_a_day, "{most}, a day: {of_a_day}");
+    for paid_in_lira in ["debtPaid", "spent", "supplierPaid"] {
+        let sql = "select count(*) from events where (body->'notes'->>'paidL')::bigint > 0 and type = '";
+        let sql = sqlx::AssertSqlSafe(format!("{sql}{paid_in_lira}'"));
+        let some: i64 = sqlx::query_scalar(sql).fetch_one(&db).await.unwrap();
+        assert!(some > 0, "{paid_in_lira}");
+    }
+    assert_eq!(
+        count(&db, "select count(*) from events where type = 'debtBefore'").await,
+        2
+    );
 }
 
 #[sqlx::test(migrator = "mahalli_store::MIGRATOR")]

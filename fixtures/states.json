@@ -20,11 +20,16 @@
         "openL": 0,
         "salesU": 0,
         "salesL": 0,
-        "debts": 0,
-        "out": 0
+        "debtsU": 0,
+        "debtsL": 0,
+        "outU": 0,
+        "outL": 0,
+        "takenU": 0,
+        "takenL": 0
       },
       "shifts": [],
-      "lastNo": 1000
+      "lastNo": 1000,
+      "taken": []
     }
   },
   {
@@ -134,11 +139,16 @@
         "openL": 3000000,
         "salesU": 0,
         "salesL": 0,
-        "debts": 0,
-        "out": 0
+        "debtsU": 0,
+        "debtsL": 0,
+        "outU": 0,
+        "outL": 0,
+        "takenU": 0,
+        "takenL": 0
       },
       "shifts": [],
-      "lastNo": 1000
+      "lastNo": 1000,
+      "taken": []
     }
   },
   {
@@ -300,11 +310,16 @@
         "openL": 3000000,
         "salesU": 400,
         "salesL": -69000,
-        "debts": 0,
-        "out": 0
+        "debtsU": 0,
+        "debtsL": 0,
+        "outU": 0,
+        "outL": 0,
+        "takenU": 0,
+        "takenL": 0
       },
       "shifts": [],
-      "lastNo": 1001
+      "lastNo": 1001,
+      "taken": []
     }
   },
   {
@@ -460,10 +475,37 @@
           "name": "أبو حسن الكبير",
           "balance": 280,
           "moves": [
-            { "text": "فاتورة 1001", "amount": 380, "at": 1767225840000 },
-            { "text": "دفعة", "amount": -100, "at": 1767225900000 },
-            { "text": "فاتورة 1002", "amount": 190, "at": 1767225960000 },
-            { "text": "رجّع 1002", "amount": -190, "at": 1767226020000 }
+            {
+              "text": "فاتورة 1001",
+              "amount": 380,
+              "at": 1767225840000,
+              "rate": 89500
+            },
+            {
+              "text": "دفعة",
+              "amount": -100,
+              "at": 1767225900000,
+              "rate": 89500,
+              "notes": {
+                "paidU": 100,
+                "paidL": 0,
+                "backU": 0,
+                "backL": 0,
+                "rate": 89500
+              }
+            },
+            {
+              "text": "فاتورة 1002",
+              "amount": 190,
+              "at": 1767225960000,
+              "rate": 89500
+            },
+            {
+              "text": "رجّع 1002",
+              "amount": -190,
+              "at": 1767226020000,
+              "rate": 89500
+            }
           ]
         }
       ],
@@ -530,11 +572,16 @@
         "openL": 3000000,
         "salesU": 0,
         "salesL": 0,
-        "debts": 100,
-        "out": 0
+        "debtsU": 100,
+        "debtsL": 0,
+        "outU": 0,
+        "outL": 0,
+        "takenU": 0,
+        "takenL": 0
       },
       "shifts": [],
-      "lastNo": 1002
+      "lastNo": 1002,
+      "taken": []
     }
   },
   {
@@ -651,18 +698,30 @@
       ],
       "customers": [],
       "sales": [],
-      "spent": [{ "kind": "كهربا", "amount": 500, "at": 1767225960000 }],
+      "spent": [
+        {
+          "kind": "كهربا",
+          "amount": 500,
+          "at": 1767225960000,
+          "rate": 89500
+        }
+      ],
       "suppliers": [],
       "drawer": {
         "openU": 10000,
         "openL": 3000000,
         "salesU": 0,
         "salesL": 0,
-        "debts": 0,
-        "out": 500
+        "debtsU": 0,
+        "debtsL": 0,
+        "outU": 500,
+        "outL": 0,
+        "takenU": 0,
+        "takenL": 0
       },
       "shifts": [],
-      "lastNo": 1001
+      "lastNo": 1001,
+      "taken": []
     }
   },
   {
@@ -870,11 +929,16 @@
         "openL": 3000000,
         "salesU": 0,
         "salesL": 67000,
-        "debts": 0,
-        "out": 0
+        "debtsU": 0,
+        "debtsL": 0,
+        "outU": 0,
+        "outL": 0,
+        "takenU": 0,
+        "takenL": 0
       },
       "shifts": [],
-      "lastNo": 1001
+      "lastNo": 1001,
+      "taken": []
     }
   },
   {
@@ -1005,11 +1069,16 @@
         "openL": 3000000,
         "salesU": 0,
         "salesL": 0,
-        "debts": 0,
-        "out": 0
+        "debtsU": 0,
+        "debtsL": 0,
+        "outU": 0,
+        "outL": 0,
+        "takenU": 0,
+        "takenL": 0
       },
       "shifts": [],
-      "lastNo": 1000
+      "lastNo": 1000,
+      "taken": []
     }
   },
   {
@@ -1085,18 +1154,71 @@
       "items": [],
       "customers": [],
       "sales": [],
-      "spent": [{ "kind": "أكل", "amount": 300, "at": 1767225960000 }],
+      "spent": [
+        {
+          "kind": "أكل",
+          "amount": 300,
+          "at": 1767225960000,
+          "rate": 89500
+        }
+      ],
       "suppliers": [
-        { "name": "الفرن", "owed": 2500 },
-        { "name": "المي", "owed": -200 }
+        {
+          "name": "الفرن",
+          "owed": 2500,
+          "moves": [
+            {
+              "text": "فاتورة",
+              "amount": 4000,
+              "at": 1767225660000,
+              "rate": 89500
+            },
+            {
+              "text": "دفعة",
+              "amount": -1500,
+              "at": 1767225720000,
+              "rate": 89500,
+              "notes": {
+                "paidU": 1500,
+                "paidL": 0,
+                "backU": 0,
+                "backL": 0,
+                "rate": 89500
+              }
+            }
+          ]
+        },
+        {
+          "name": "المي",
+          "owed": -200,
+          "moves": [
+            {
+              "text": "دفعة",
+              "amount": -200,
+              "at": 1767225780000,
+              "rate": 89500,
+              "notes": {
+                "paidU": 200,
+                "paidL": 0,
+                "backU": 0,
+                "backL": 0,
+                "rate": 89500
+              }
+            }
+          ]
+        }
       ],
       "drawer": {
         "openU": 8300,
         "openL": 2990000,
         "salesU": 0,
         "salesL": 0,
-        "debts": 0,
-        "out": 300
+        "debtsU": 0,
+        "debtsL": 0,
+        "outU": 300,
+        "outL": 0,
+        "takenU": 0,
+        "takenL": 0
       },
       "shifts": [
         {
@@ -1105,7 +1227,551 @@
           "expectedU": 8350,
           "expectedL": 3000000,
           "countedU": 8300,
-          "countedL": 2990000
+          "countedL": 2990000,
+          "takenU": 0,
+          "takenL": 0
+        }
+      ],
+      "lastNo": 1000,
+      "taken": []
+    }
+  },
+  {
+    "name": "a debt from before is no sale and leaves the drawer; its rounded price in lira pays all of it",
+    "events": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "at": 1767225600000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "branchOpened",
+        "name": "محل",
+        "rate": 89500,
+        "openU": 10000,
+        "openL": 3000000
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "at": 1767225660000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "customerSaved",
+        "customerId": "c1",
+        "name": "أبو حسن"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "at": 1767225720000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "debtBefore",
+        "customerId": "c1",
+        "amount": 1233,
+        "owedU": 1233,
+        "owedL": 0,
+        "rate": 89500
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000004",
+        "at": 1767225780000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "rateSet",
+        "rate": 100000
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000005",
+        "at": 1767225840000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "debtPaid",
+        "customerId": "c1",
+        "amount": 1233,
+        "notes": {
+          "paidU": 0,
+          "paidL": 1104000,
+          "backU": 0,
+          "backL": 0,
+          "rate": 89500
+        }
+      }
+    ],
+    "state": {
+      "shop": "محل",
+      "rate": 100000,
+      "options": {
+        "print": false,
+        "cashierDiscount": true,
+        "blindCount": true
+      },
+      "items": [],
+      "customers": [
+        {
+          "id": "c1",
+          "name": "أبو حسن",
+          "balance": 0,
+          "moves": [
+            {
+              "text": "من قبل",
+              "amount": 1233,
+              "at": 1767225720000,
+              "rate": 89500
+            },
+            {
+              "text": "دفعة",
+              "amount": -1233,
+              "at": 1767225840000,
+              "rate": 89500,
+              "notes": {
+                "paidU": 0,
+                "paidL": 1104000,
+                "backU": 0,
+                "backL": 0,
+                "rate": 89500
+              }
+            }
+          ]
+        }
+      ],
+      "sales": [],
+      "spent": [],
+      "suppliers": [],
+      "taken": [],
+      "drawer": {
+        "openU": 10000,
+        "openL": 3000000,
+        "salesU": 0,
+        "salesL": 0,
+        "debtsU": 0,
+        "debtsL": 1104000,
+        "outU": 0,
+        "outL": 0,
+        "takenU": 0,
+        "takenL": 0
+      },
+      "shifts": [],
+      "lastNo": 1000
+    }
+  },
+  {
+    "name": "lira come in and dollars go back: the drawer has the notes that moved",
+    "events": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "at": 1767225600000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "branchOpened",
+        "name": "محل",
+        "rate": 89500,
+        "openU": 10000,
+        "openL": 3000000
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "at": 1767225660000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "customerSaved",
+        "customerId": "c1",
+        "name": "أبو حسن"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "at": 1767225720000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "debtBefore",
+        "customerId": "c1",
+        "amount": 1233,
+        "owedU": 1233,
+        "owedL": 0,
+        "rate": 89500
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000004",
+        "at": 1767225780000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "debtPaid",
+        "customerId": "c1",
+        "amount": 1233,
+        "notes": {
+          "paidU": 0,
+          "paidL": 2000000,
+          "backU": 1000,
+          "backL": 1000,
+          "rate": 89500
+        }
+      }
+    ],
+    "state": {
+      "shop": "محل",
+      "rate": 89500,
+      "options": {
+        "print": false,
+        "cashierDiscount": true,
+        "blindCount": true
+      },
+      "items": [],
+      "customers": [
+        {
+          "id": "c1",
+          "name": "أبو حسن",
+          "balance": 0,
+          "moves": [
+            {
+              "text": "من قبل",
+              "amount": 1233,
+              "at": 1767225720000,
+              "rate": 89500
+            },
+            {
+              "text": "دفعة",
+              "amount": -1233,
+              "at": 1767225780000,
+              "rate": 89500,
+              "notes": {
+                "paidU": 0,
+                "paidL": 2000000,
+                "backU": 1000,
+                "backL": 1000,
+                "rate": 89500
+              }
+            }
+          ]
+        }
+      ],
+      "sales": [],
+      "spent": [],
+      "suppliers": [],
+      "taken": [],
+      "drawer": {
+        "openU": 10000,
+        "openL": 3000000,
+        "salesU": 0,
+        "salesL": 0,
+        "debtsU": -1000,
+        "debtsL": 1999000,
+        "outU": 0,
+        "outL": 0,
+        "takenU": 0,
+        "takenL": 0
+      },
+      "shifts": [],
+      "lastNo": 1000
+    }
+  },
+  {
+    "name": "an event without notes is all dollars, at the rate that held when it happened",
+    "events": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "at": 1767225600000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "branchOpened",
+        "name": "محل",
+        "rate": 89500,
+        "openU": 10000,
+        "openL": 3000000
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "at": 1767225660000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "customerSaved",
+        "customerId": "c1",
+        "name": "أبو حسن"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "at": 1767225720000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "debtPaid",
+        "customerId": "c1",
+        "amount": 200
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000004",
+        "at": 1767225780000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "rateSet",
+        "rate": 100000
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000005",
+        "at": 1767225840000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "spent",
+        "kind": "مي",
+        "amount": 300
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000006",
+        "at": 1767225900000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "rateSet",
+        "rate": 90000
+      }
+    ],
+    "state": {
+      "shop": "محل",
+      "rate": 90000,
+      "options": {
+        "print": false,
+        "cashierDiscount": true,
+        "blindCount": true
+      },
+      "items": [],
+      "customers": [
+        {
+          "id": "c1",
+          "name": "أبو حسن",
+          "balance": -200,
+          "moves": [
+            {
+              "text": "دفعة",
+              "amount": -200,
+              "at": 1767225720000,
+              "rate": 89500,
+              "notes": {
+                "paidU": 200,
+                "paidL": 0,
+                "backU": 0,
+                "backL": 0,
+                "rate": 89500
+              }
+            }
+          ]
+        }
+      ],
+      "sales": [],
+      "spent": [
+        {
+          "kind": "مي",
+          "amount": 300,
+          "at": 1767225840000,
+          "rate": 100000
+        }
+      ],
+      "suppliers": [],
+      "taken": [],
+      "drawer": {
+        "openU": 10000,
+        "openL": 3000000,
+        "salesU": 0,
+        "salesL": 0,
+        "debtsU": 200,
+        "debtsL": 0,
+        "outU": 300,
+        "outL": 0,
+        "takenU": 0,
+        "takenL": 0
+      },
+      "shifts": [],
+      "lastNo": 1000
+    }
+  },
+  {
+    "name": "an expense and a supplier in lira count in dollars and leave the drawer in lira",
+    "events": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "at": 1767225600000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "branchOpened",
+        "name": "محل",
+        "rate": 89500,
+        "openU": 10000,
+        "openL": 3000000
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "at": 1767225660000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "supplierBilled",
+        "name": "الفرن",
+        "amount": 1000,
+        "rate": 89500
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "at": 1767225720000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "supplierPaid",
+        "name": "الفرن",
+        "amount": 1000,
+        "notes": {
+          "paidU": 0,
+          "paidL": 895000,
+          "backU": 0,
+          "backL": 0,
+          "rate": 89500
+        }
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000004",
+        "at": 1767225780000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "spent",
+        "kind": "كهربا",
+        "amount": 1059,
+        "notes": {
+          "paidU": 500,
+          "paidL": 500000,
+          "backU": 0,
+          "backL": 0,
+          "rate": 89500
+        }
+      }
+    ],
+    "state": {
+      "shop": "محل",
+      "rate": 89500,
+      "options": {
+        "print": false,
+        "cashierDiscount": true,
+        "blindCount": true
+      },
+      "items": [],
+      "customers": [],
+      "sales": [],
+      "spent": [
+        {
+          "kind": "كهربا",
+          "amount": 1059,
+          "at": 1767225780000,
+          "rate": 89500
+        }
+      ],
+      "suppliers": [
+        {
+          "name": "الفرن",
+          "owed": 0,
+          "moves": [
+            {
+              "text": "فاتورة",
+              "amount": 1000,
+              "at": 1767225660000,
+              "rate": 89500
+            },
+            {
+              "text": "دفعة",
+              "amount": -1000,
+              "at": 1767225720000,
+              "rate": 89500,
+              "notes": {
+                "paidU": 0,
+                "paidL": 895000,
+                "backU": 0,
+                "backL": 0,
+                "rate": 89500
+              }
+            }
+          ]
+        }
+      ],
+      "taken": [],
+      "drawer": {
+        "openU": 10000,
+        "openL": 3000000,
+        "salesU": 0,
+        "salesL": 0,
+        "debtsU": 0,
+        "debtsL": 0,
+        "outU": 500,
+        "outL": 1395000,
+        "takenU": 0,
+        "takenL": 0
+      },
+      "shifts": [],
+      "lastNo": 1000
+    }
+  },
+  {
+    "name": "cash taken out is no expense; the shift that closes says how much it was, and an undone one is not there",
+    "events": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "at": 1767225600000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "branchOpened",
+        "name": "محل",
+        "rate": 89500,
+        "openU": 10000,
+        "openL": 3000000
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "at": 1767225660000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "cashTaken",
+        "tookU": 5000,
+        "tookL": 2000000,
+        "note": "لصاحب المحل",
+        "rate": 89500
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "at": 1767225720000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "cashTaken",
+        "tookU": 700,
+        "tookL": 0,
+        "note": "",
+        "rate": 89500
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000004",
+        "at": 1767225780000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "undone",
+        "eventId": "00000000-0000-4000-8000-000000000003"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000005",
+        "at": 1767225840000,
+        "by": "00000000-0000-4000-8000-000000000900",
+        "type": "shiftClosed",
+        "countedU": 5000,
+        "countedL": 1000000
+      }
+    ],
+    "state": {
+      "shop": "محل",
+      "rate": 89500,
+      "options": {
+        "print": false,
+        "cashierDiscount": true,
+        "blindCount": true
+      },
+      "items": [],
+      "customers": [],
+      "sales": [],
+      "spent": [],
+      "suppliers": [],
+      "taken": [
+        {
+          "u": 5000,
+          "l": 2000000,
+          "note": "لصاحب المحل",
+          "at": 1767225660000,
+          "rate": 89500
+        }
+      ],
+      "drawer": {
+        "openU": 5000,
+        "openL": 1000000,
+        "salesU": 0,
+        "salesL": 0,
+        "debtsU": 0,
+        "debtsL": 0,
+        "outU": 0,
+        "outL": 0,
+        "takenU": 0,
+        "takenL": 0
+      },
+      "shifts": [
+        {
+          "at": 1767225840000,
+          "by": "00000000-0000-4000-8000-000000000900",
+          "expectedU": 5000,
+          "expectedL": 1000000,
+          "countedU": 5000,
+          "countedL": 1000000,
+          "takenU": 5000,
+          "takenL": 2000000
         }
       ],
       "lastNo": 1000

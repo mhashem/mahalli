@@ -2,6 +2,7 @@
 //! goes through the same API that tills and the portal use, so it obeys every rule that a real shop does.
 mod caller;
 mod dice;
+mod evening;
 mod month;
 mod shop;
 

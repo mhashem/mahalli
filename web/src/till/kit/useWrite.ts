@@ -8,8 +8,11 @@ const words = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const TOO_LATE = 'صار في شي بعدها، وما بقى فينا نتراجع عنها.';
 
 export interface Write {
-  /** Writes one thing, says it and offers to take it back. Null when it was not written; the person was told. */
-  write: (body: Writable, said: string) => Promise<ShopEvent | null>;
+  /**
+   * Writes one thing, says it and offers to take it back. Null when it was not written; the person was told.
+   * `first` is written with it and stays when it is taken back: a customer whose debt was a mistake.
+   */
+  write: (body: Writable, said: string, first?: readonly Writable[]) => Promise<ShopEvent | null>;
   /** The same for things that belong together. `back` gives what undoes them at the moment it is asked for. */
   writeAll: (bodies: readonly Writable[], said: string, back: () => readonly Writable[]) => Promise<boolean>;
 }
@@ -35,16 +38,17 @@ export function useWrite(): Write {
     [say],
   );
   const write = useCallback<Write['write']>(
-    (body, said) =>
+    (body, said, first = []) =>
       once(async () => {
-        const event = await record(body);
+        const event = first.length ? (await recordAll([...first, body])).at(-1) : await record(body);
+        if (!event) return null;
         const takeBack = async () => {
           if (!(await undo(event.id))) say(TOO_LATE);
         };
         say(said, () => void once(takeBack));
         return event;
       }),
-    [once, record, undo, say],
+    [once, record, recordAll, undo, say],
   );
   const writeAll = useCallback<Write['writeAll']>(
     async (bodies, said, back) => {

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { ShopEvent } from '../src/domain/events.ts';
-import { change, covers, toLira, type Cash } from '../src/domain/money.ts';
+import { change, covers, payOff, toLira, type Cash } from '../src/domain/money.ts';
 import { apply, empty, fold, type State } from '../src/domain/state.ts';
 import { monthly, status, type Discount, type Plan, type Status } from '../src/domain/subscription.ts';
 import { histories, toFile, type History } from './histories.ts';
@@ -27,7 +27,7 @@ describe('histories.json', () => {
     expect(toFile(histories()) === text('histories')).toBe(true));
   it('holds 200 histories with every event, undo, refund, repeats and an empty shelf', () => {
     expect(all).toHaveLength(200);
-    expect(new Set(events.map((e) => e.type)).size).toBe(16);
+    expect(new Set(events.map((e) => e.type)).size).toBe(18);
     expect(all.some((h) => new Set(h.events.map((e) => e.id)).size < h.events.length)).toBe(true);
     expect(all.some((h) => h.state.sales.some((s) => s.refunded))).toBe(true);
     expect(all.some((h) => h.state.items.some((i) => (i.stock ?? 0) < 0))).toBe(true);
@@ -46,11 +46,15 @@ describe('money.json', () => {
     toLira: { cents: number; rate: number; lira: number }[];
     covers: { due: number; rate: number; paid: Cash; covers: boolean }[];
     change: { due: number; rate: number; paid: Cash; back: Cash }[];
+    payOff: { due: number; rate: number; paid: Cash; amount: number; back: Cash }[];
   };
   it.each(cases.toLira)('$cents cents at $rate', (c) => expect(toLira(c.cents, c.rate)).toBe(c.lira));
   it.each(cases.covers)('$paid for $due', (c) => expect(covers(c.due, c.paid, c.rate)).toBe(c.covers));
   it.each(cases.change)('back from $paid for $due', (c) =>
     expect(change(c.due, c.paid, c.rate)).toEqual(c.back),
+  );
+  it.each(cases.payOff)('$paid off a debt of $due', (c) =>
+    expect(payOff(c.due, c.paid, c.rate)).toEqual({ amount: c.amount, back: c.back }),
   );
 });
 

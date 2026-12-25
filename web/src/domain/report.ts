@@ -1,5 +1,5 @@
 import { invoiceLabel } from './invoice.ts';
-import type { Cents } from './money.ts';
+import { toLira, type Cash, type Cents } from './money.ts';
 import type { Pay } from './events.ts';
 import type { Sale, State } from './state.ts';
 
@@ -24,6 +24,8 @@ export interface Report {
   sales: Cents;
   profit: Cents;
   spent: Cents;
+  /** Notes that went out of the drawer without being an expense */
+  taken: Cash;
   count: number;
   average: Cents;
   bars: Bar[];
@@ -85,11 +87,13 @@ export function report(s: State, period: Period, now: number): Report {
   const sales = total(v);
   const lines = v.flatMap((x) => x.lines);
   const spent = s.spent.filter((x) => x.at >= from && x.at <= now);
+  const taken = s.taken.filter((x) => x.at >= from && x.at <= now);
   return {
     from,
     sales,
     profit: sales - sum(lines, (l) => l.qty * l.cost),
     spent: sum(spent, (x) => x.amount),
+    taken: { u: sum(taken, (x) => x.u), l: sum(taken, (x) => x.l) },
     count: v.length,
     average: v.length ? Math.round(sales / v.length) : 0,
     bars: BARS[period](v, now),
@@ -120,7 +124,7 @@ const cell = (x: string | number) => {
 };
 export function toCsv(s: State, r: Report, nameOf: (userId: string) => string = (x) => x): string {
   const rows: (string | number)[][] = [
-    ['فاتورة', 'التاريخ', 'مين باع', 'كيف دفع', 'المجموع بالدولار', 'سعر الصرف', 'مرتجعة'],
+    ['فاتورة', 'التاريخ', 'مين باع', 'كيف دفع', 'المجموع بالدولار', 'سعر الصرف', 'المجموع بالليرة', 'مرتجعة'],
   ];
   s.sales
     .filter((x) => x.at >= r.from)
@@ -132,6 +136,7 @@ export function toCsv(s: State, r: Report, nameOf: (userId: string) => string = 
         PAY_NAMES[x.pay],
         (x.total / 100).toFixed(2),
         x.rate,
+        toLira(x.total, x.rate),
         x.refunded ? 'إيه' : '',
       ]),
     );

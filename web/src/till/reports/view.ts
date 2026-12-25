@@ -1,4 +1,4 @@
-import { usd } from '../../domain/money.ts';
+import { cash, usd } from '../../domain/money.ts';
 import type { Period, Report } from '../../domain/report.ts';
 import type { State } from '../../domain/state.ts';
 import { outside } from '../debts/debts.ts';
@@ -49,4 +49,6 @@ export const lists = (
       { label: 'ديون الزباين', value: usd(outside(s.customers)) },
     ],
   },
+  // not an expense, so it has its own place and never touches the profit
+  { title: 'الصندوق', rows: [{ label: 'سحبنا منو', value: cash(r.taken) }] },
 ];

@@ -1,70 +1,93 @@
 import { useState } from 'react';
 import { useTill } from '../../app/useTill.ts';
-import { usd } from '../../domain/money.ts';
+import { lbp, toLira, type Cash } from '../../domain/money.ts';
+import { inDollars, pay as payWith } from '../../domain/payment.ts';
 import type { Customer } from '../../domain/state.ts';
-import { Button, Facts, Key, Money } from '../../ui/index.ts';
-import { AmountSheet } from '../kit/AmountSheet.tsx';
+import { Button, Key } from '../../ui/index.ts';
 import { Balance } from '../kit/Balance.tsx';
-import { useMore } from '../kit/More.tsx';
-import { typedCents } from '../kit/typed.ts';
+import { MoneySheet } from '../kit/MoneySheet.tsx';
+import { Moves } from '../kit/Moves.tsx';
 import { useWrite } from '../kit/useWrite.ts';
-import { day } from '../receipt/text.ts';
-import { payments, tooMuch } from './debts.ts';
+import { debtBefore, KEYS } from './debts.ts';
 import { NameSheet } from './NameSheet.tsx';
+import { paidText, PaySheet } from './PaySheet.tsx';
 
-/** How much they paid: a key, all of it, or an amount that is typed. */
-function Paying({ customer, onOther }: { customer: Customer; onOther: () => void }) {
-  const { newest } = useTill();
+/** How much they paid: a key, all of it in either currency, or notes that are typed. */
+function Paying({ customer }: { customer: Customer }) {
+  const { newest, state } = useTill();
   const { write } = useWrite();
-  const pay = (wanted: number) => {
+  const [typing, setTyping] = useState(false);
+  const pay = (paid: (left: number, rate: number) => Cash) => {
     // two quick taps on «كلّن» come before the screen shows that nothing is left
-    const left = newest().customers.find((c) => c.id === customer.id)?.balance ?? 0;
-    const amount = Math.min(wanted, left);
-    if (amount <= 0) return;
-    void write({ type: 'debtPaid', customerId: customer.id, amount }, `تسجّلت الدفعة: ${usd(amount)}`);
+    const { customers, rate } = newest();
+    const left = customers.find((c) => c.id === customer.id)?.balance ?? 0;
+    if (left <= 0) return;
+    const payment = payWith(left, paid(left, rate), rate);
+    void write({ type: 'debtPaid', customerId: customer.id, ...payment }, paidText(payment));
   };
   const nothing = customer.balance <= 0;
+  const allInLira = toLira(Math.max(0, customer.balance), state.rate);
   return (
     <>
       <h3 className="side__ask">قديش دفع؟</h3>
       <div className="side__keys">
-        {payments(customer.balance).map(({ label, amount }) => (
-          <Key key={label} kind="usd" disabled={nothing} onClick={() => pay(amount)}>
-            {label}
+        {KEYS.map((u) => (
+          <Key key={u} kind="usd" disabled={nothing} onClick={() => pay(() => inDollars(u))}>
+            {`$${u / 100}`}
           </Key>
         ))}
+        <Key kind="usd" disabled={nothing} onClick={() => pay(inDollars)}>
+          كلّن
+        </Key>
       </div>
-      <Button small disabled={nothing} onClick={onOther}>
+      <Key
+        kind="lira"
+        disabled={nothing}
+        onClick={() => pay((left, rate) => ({ u: 0, l: toLira(left, rate) }))}
+      >
+        {nothing ? 'كلّن بالليرة' : `كلّن بالليرة: ${lbp(allInLira)}`}
+      </Key>
+      <Button small disabled={nothing} onClick={() => setTyping(true)}>
         مبلغ تاني
       </Button>
+      {typing && (
+        <PaySheet
+          customer={customer}
+          rate={state.rate}
+          onPay={(paid) => {
+            setTyping(false);
+            pay(() => paid);
+          }}
+          onClose={() => setTyping(false)}
+        />
+      )}
     </>
   );
 }
 
-function Moves({ customer }: { customer: Customer }) {
-  const { shown, more } = useMore(customer.moves.map((m, i) => ({ ...m, id: i })).toReversed(), 30);
-  if (shown.length === 0) return <p className="mh-meta">ما في حركة بعد</p>;
+/** What they owed on paper before, or for something that was not sold here. */
+function Before({ customer, onClose }: { customer: Customer; onClose: () => void }) {
+  const { rate } = useTill().state;
+  const { write } = useWrite();
   return (
-    <>
-      <Facts
-        rows={shown.map((m) => ({
-          id: m.id,
-          label: `${m.text} · \u2066${day(m.at)}\u2069`,
-          value: (
-            <span className={m.amount < 0 ? 'debts__in' : undefined}>
-              <Money>{usd(m.amount)}</Money>
-            </span>
-          ),
-        }))}
-      />
-      {more}
-    </>
+    <MoneySheet
+      title="عليه من قبل"
+      labels={['المبلغ بالدولار', 'المبلغ بالليرة']}
+      rate={rate}
+      action="زيدو عالدفتر"
+      onDone={(owed) => {
+        onClose();
+        void write(...debtBefore(customer.id, owed, rate));
+      }}
+      onClose={onClose}
+    >
+      <p className="mh-meta">دين من الدفتر القديم. ما بينحسب بيعة، وما بيغيّر الصندوق.</p>
+    </MoneySheet>
   );
 }
 
 export function CustomerDetail({ customer }: { customer: Customer }) {
-  const { write } = useWrite();
-  const [open, setOpen] = useState<'amount' | 'name' | null>(null);
+  const [open, setOpen] = useState<'before' | 'name' | null>(null);
   const close = () => setOpen(null);
   return (
     <>
@@ -72,31 +95,19 @@ export function CustomerDetail({ customer }: { customer: Customer }) {
       <p className="debts__balance">
         <Balance of={customer.balance} />
       </p>
-      {customer.balance < 0 ? (
-        <p>منحسمها لما يشتري عالدفتر المرة الجاي.</p>
-      ) : (
-        <Paying customer={customer} onOther={() => setOpen('amount')} />
-      )}
+      {customer.balance < 0 ? <p>منحسمها لما يشتري عالدفتر المرة الجاي.</p> : <Paying customer={customer} />}
       <h3 className="side__ask">الحركة</h3>
-      <Moves customer={customer} />
-      <Button kind="link" small onClick={() => setOpen('name')}>
-        غيّر الاسم
-      </Button>
+      <Moves of={customer.moves} paid="دفع" />
+      <div className="debts__more">
+        <Button small onClick={() => setOpen('before')}>
+          عليه من قبل
+        </Button>
+        <Button kind="link" small onClick={() => setOpen('name')}>
+          غيّر الاسم
+        </Button>
+      </div>
       {open === 'name' && <NameSheet customer={customer} onClose={close} />}
-      {open === 'amount' && (
-        <AmountSheet
-          title={customer.name}
-          label="قديش دفع بالدولار؟"
-          action="سجّل الدفعة"
-          read={typedCents}
-          tooMuch={tooMuch(customer.balance)}
-          onDone={(amount) => {
-            close();
-            void write({ type: 'debtPaid', customerId: customer.id, amount }, `تسجّلت الدفعة: ${usd(amount)}`);
-          }}
-          onClose={close}
-        />
-      )}
+      {open === 'before' && <Before customer={customer} onClose={close} />}
     </>
   );
 }

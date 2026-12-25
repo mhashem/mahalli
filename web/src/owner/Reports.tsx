@@ -3,10 +3,10 @@ import { go } from '../app/router.tsx';
 import { useSession } from '../app/session.tsx';
 import { useFetch, type Fetched } from '../app/useFetch.ts';
 import { dayBars, daysInBar, hourBars, shortUsd } from '../domain/days.ts';
-import { usd } from '../domain/money.ts';
+import { cash, usd } from '../domain/money.ts';
 import { PAY_NAMES } from '../domain/report.ts';
 import { counted, WORDS } from '../domain/words.ts';
-import { BarChart, Chips, Field, KpiStrip, RankList } from '../ui/index.ts';
+import { BarChart, Card, Chips, Facts, Field, KpiStrip, Money, RankList } from '../ui/index.ts';
 import { Invoices } from './Invoices.tsx';
 import { Page } from './Page.tsx';
 import { daysOf, pieces, rangeOf, RANGES, zoneOf } from './text.ts';
@@ -87,6 +87,9 @@ function Numbers({ asked }: { asked: string }) {
             {s.branches.length > 1 && (
               <RankList title="كل فرع شو باع" rows={money(s.branches.map((b) => [b.name, b.sales]))} />
             )}
+            <Card title="الصندوق">
+              <Facts rows={[{ label: 'سحبوا منو', value: <Money>{cash(s.taken)}</Money> }]} />
+            </Card>
           </div>
         </>
       )}

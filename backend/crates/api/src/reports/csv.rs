@@ -9,6 +9,7 @@ use axum::response::{IntoResponse, Response};
 use futures_util::stream;
 use mahalli_domain::event::Pay;
 use mahalli_domain::invoice::invoice_label;
+use mahalli_domain::money::to_lira;
 use mahalli_store::reports::{self, Days, Invoice, Place};
 use mahalli_store::{Actor, Error};
 use uuid::Uuid;
@@ -20,7 +21,8 @@ use crate::extract::Params;
 use crate::state::AppState;
 
 /// Excel takes a file for UTF-8 only with the mark in front.
-const HEAD: &str = "\u{feff}الفرع,فاتورة,التاريخ,مين باع,كيف دفع,المجموع بالدولار,سعر الصرف,مرتجعة\r\n";
+const HEAD: &str =
+    "\u{feff}الفرع,فاتورة,التاريخ,مين باع,كيف دفع,المجموع بالدولار,سعر الصرف,المجموع بالليرة,مرتجعة\r\n";
 /// Invoices in memory at once.
 const PART: i64 = 1000;
 
@@ -97,7 +99,7 @@ impl File {
             self.rows =
                 Some(next.inspect_err(|error| tracing::error!(%error, "a file of invoices was cut off"))?);
         } else {
-            text += &format!("مجموع المبيعات,,,,,{},,\r\n", dollars(self.sum));
+            text += &format!("مجموع المبيعات,,,,,{},,,\r\n", dollars(self.sum));
         }
         Ok(Some((text, self)))
     }
@@ -112,6 +114,7 @@ fn write_row(text: &mut String, x: &Invoice) {
         pay_name(x.pay).to_owned(),
         dollars(x.total),
         x.rate.to_string(),
+        to_lira(x.total, x.rate).to_string(),
         if x.refunded { "إيه" } else { "" }.to_owned(),
     ];
     *text += &cells.join(",");

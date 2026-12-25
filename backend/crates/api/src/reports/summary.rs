@@ -1,6 +1,7 @@
 use axum::Json;
 use axum::extract::State;
 use mahalli_domain::event::Pay;
+use mahalli_domain::money::Cash;
 use mahalli_store::reports::{self, Days};
 use serde::Serialize;
 use uuid::Uuid;
@@ -18,6 +19,7 @@ pub struct Summary {
     sales: i64,
     profit: i64,
     spent: i64,
+    taken: Cash,
     count: i64,
     average: i64,
     days: Vec<DaySales>,
@@ -93,6 +95,7 @@ impl Summary {
             sales: summary.sales,
             profit: summary.profit,
             spent: summary.spent,
+            taken: summary.taken,
             count: summary.count,
             average: summary.average(),
             days: list(summary.days, |(day, sales)| DaySales {

@@ -32,6 +32,7 @@ import { Button, CartLine, Money } from '../ui/index.ts';
 | `Key` | `kind`: `usd` `lira` `ink`; `onClick`, `disabled?`, text. Three in a row: `<div className="mh-keys__row">` |
 | `Chips` | `label`, `options: {id, label}[]`, `value`, `onChange(id)`, `look`: `scroll` `wrap` `fill` `equal` `ink` |
 | `Money` | text |
+| `TwoPrices` | text, `other`: the same amount in the other currency, small under it |
 
 ## Typing
 
@@ -54,7 +55,7 @@ import { Button, CartLine, Money } from '../ui/index.ts';
 | `Table` | `caption`, `columns: {id, label, cell(row), width?}[]`, `rows`, `rowKey(row)`, `onPick?(row)`, `selected?` (a key), `empty?`, `minWidth?` |
 | `Card` | `title?`, `side?`, `tone`: `surface` `ink` `sun` `ok`; `flush?` for a list of rows |
 | `ListRow` | `title`, `meta?`, `value?`, `onPick?`, `selected?` |
-| `Facts` | `rows: {label, value, id?}[]`; `id` when labels repeat |
+| `Facts` | `rows: {label, value, id?, note?}[]`; `id` when labels repeat, `note` smaller under the label |
 | `Sheet`, `Dialog` | `title`, `onClose`. Open while it is on the page: `{open && <Sheet …>}`. Use `Field error` inside, because a toast is behind it |
 | `Empty` | `title`, `hint?`, `icon?`, `action?` |
 

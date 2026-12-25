@@ -56,6 +56,28 @@ pub fn change(due: i64, paid: Cash, rate: i64) -> Cash {
     }
 }
 
+/// What notes are worth in cents, to the nearest one.
+#[must_use]
+pub const fn worth(cash: Cash, rate: i64) -> i64 {
+    round_div(cash.u * rate + cash.l * 100, rate)
+}
+
+/// Notes given for something due: how much of it they pay, and what goes back. After the dollars the lira price of the
+/// rest, rounded as people are shown it, pays all of it, and so does the rounded price of the whole.
+#[must_use]
+pub fn pay_off(due: i64, paid: Cash, rate: i64) -> (i64, Cash) {
+    let rest = due - paid.u;
+    if rest <= 0 {
+        (due, change(due, paid, rate))
+    } else if paid.l >= to_lira(rest, rate) {
+        (due, change(rest, Cash { u: 0, l: paid.l }, rate))
+    } else if covers(due, paid, rate) {
+        (due, Cash::default())
+    } else {
+        (worth(paid, rate).min(due), Cash::default())
+    }
+}
+
 /// Dollars for a text to a person, as the till writes them. The marks keep the sign and the digits in order between
 /// Arabic words.
 #[must_use]

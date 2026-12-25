@@ -56,6 +56,7 @@ class Shop {
       () => ({ ...breadSaved, item: { ...breadSaved.item, price: this.roll(200) } }),
       () => ({ type: 'spent', kind: 'x', amount: this.roll(500) }), // the server refuses these
       () => ({ type: 'supplierPaid', name: 'الفرن', amount: this.roll(500) }),
+      () => ({ type: 'cashTaken', tookU: this.roll(500), tookL: 1000, note: '', rate: 89500 }),
       () => ({ type: 'shiftClosed', countedU: this.roll(9000), countedL: 0 }),
     ];
     return all[this.roll(all.length)]!();

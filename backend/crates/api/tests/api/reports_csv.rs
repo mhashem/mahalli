@@ -37,11 +37,11 @@ async fn the_file_has_every_invoice_and_their_sum(db: PgPool) {
         file.headers["content-disposition"],
         "attachment; filename=\"mahalli-2025-12-31-2026-01-01.csv\""
     );
-    let expected = "\u{feff}الفرع,فاتورة,التاريخ,مين باع,كيف دفع,المجموع بالدولار,سعر الصرف,مرتجعة\r\n\
-         الفرع الأول,\u{2066}2-1003\u{2069},2026-01-01 10:00,سامي,بطاقة,7.00,89500,إيه\r\n\
-         الفرع الأول,1002,2026-01-01 10:00,مش معروف,عالدفتر,0.05,89500,\r\n\
-         الفرع الأول,1001,2026-01-01 10:00,سامي,كاش دولار,1234.56,89500,\r\n\
-         مجموع المبيعات,,,,,1234.61,,\r\n";
+    let expected = "\u{feff}الفرع,فاتورة,التاريخ,مين باع,كيف دفع,المجموع بالدولار,سعر الصرف,المجموع بالليرة,مرتجعة\r\n\
+         الفرع الأول,\u{2066}2-1003\u{2069},2026-01-01 10:00,سامي,بطاقة,7.00,89500,627000,إيه\r\n\
+         الفرع الأول,1002,2026-01-01 10:00,مش معروف,عالدفتر,0.05,89500,4000,\r\n\
+         الفرع الأول,1001,2026-01-01 10:00,سامي,كاش دولار,1234.56,89500,110493000,\r\n\
+         مجموع المبيعات,,,,,1234.61,,,\r\n";
     assert_eq!(file.body, json!(expected));
 }
 
@@ -72,7 +72,7 @@ async fn no_name_can_run_as_a_formula_or_break_out_of_its_cell(db: PgPool) {
         let row = file.as_str().unwrap().lines().nth(1).unwrap().to_owned();
         assert_eq!(
             row,
-            format!("الفرع الأول,1001,2026-01-01 10:00,{cell},كاش دولار,1.00,89500,"),
+            format!("الفرع الأول,1001,2026-01-01 10:00,{cell},كاش دولار,1.00,89500,90000,"),
             "{name}"
         );
     }
@@ -84,5 +84,5 @@ async fn a_file_without_sales_has_a_head_and_a_zero(db: PgPool) {
     let owner = server.owner("03 000 001").await;
     let file: Value = owner.get("/reports/invoices.csv").await.body;
     let lines: Vec<&str> = file.as_str().unwrap().lines().collect();
-    assert_eq!((lines.len(), lines[1]), (2, "مجموع المبيعات,,,,,0.00,,"));
+    assert_eq!((lines.len(), lines[1]), (2, "مجموع المبيعات,,,,,0.00,,,"));
 }

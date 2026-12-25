@@ -60,6 +60,8 @@ pub struct Debt {
     pub id: String,
     pub name: String,
     pub balance: i64,
+    /// The branch's own, now.
+    pub rate: i64,
     pub since: OffsetDateTime,
 }
 
@@ -174,9 +176,9 @@ async fn debts(
     unpaid_since: OffsetDateTime,
 ) -> Result<Alert<Debt>> {
     let query = sqlx::query_as(
-        "select count(*) over () as total, b.id as branch_id, b.name as branch_name, c.id, c.name, c.balance,
+        "select count(*) over () as total, b.id as branch_id, b.name as branch_name, c.id, c.name, c.balance, s.rate,
            greatest(owes.paid_at, owes.at) as since
-         from branches b join customers c on c.branch_id = b.id
+         from branches b join shop_state s on s.branch_id = b.id join customers c on c.branch_id = b.id
            left join lateral (
              select at from customer_moves where branch_id = b.id and customer_id = c.id and amount < 0
              order by seq desc limit 1

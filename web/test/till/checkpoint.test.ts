@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import type { Body, ShopEvent } from '../../src/domain/events.ts';
+import { pay, spend } from '../../src/domain/payment.ts';
 import { fold, STATE_VERSION } from '../../src/domain/state.ts';
 import { Database } from '../../src/data/database.ts';
 import { TillStore } from '../../src/data/store.ts';
 import { FakeServer } from './fake-server.ts';
 import { OPENED, breadSaved, saleOf } from './shop.ts';
-import { closeTab, newDisk, newTill, openTab } from './tabs.ts';
+import { closeTab, newDisk, newTill, onDisk, openTab } from './tabs.ts';
 
 const limits = { keep: 5, max: 10 };
 const foreign = (id: string, body = saleOf()): ShopEvent => ({ ...body, no: 1, id, at: 5, by: 'u2' });
@@ -93,11 +94,14 @@ it('puts own unsent events after what others did meanwhile', async () => {
 
 it('goes on when a newer till sends a kind of event it does not know', async () => {
   const server = new FakeServer();
-  const till = await newTill(server);
+  const disk = newDisk();
+  const till = await newTill(server, { disk });
   server.add({ type: 'fromTheFuture', id: 'x', at: 1, by: 'u' } as unknown as ShopEvent);
   server.add(foreign('f1'));
   await till.syncNow();
   expect(till.view.state.sales).toHaveLength(1);
+  // it is kept as it came, so the till counts it from the day it is updated
+  expect((await onDisk(disk)).log.map((x) => x.event.type)).toEqual(['fromTheFuture', 'sold']);
 });
 
 /** One of every kind that changes the state. */
@@ -115,14 +119,19 @@ const EVERYTHING: Body[] = [
   { ...saleOf(2, 's2'), no: 2_001_002, pay: 'debt', customerId: 'c1', paidU: 0 },
   { type: 'refunded', saleId: 's1' },
   { type: 'debtPaid', customerId: 'c1', amount: 50 },
+  { type: 'debtBefore', customerId: 'c1', amount: 1117, owedU: 0, owedL: 1_000_000, rate: 89500 },
+  { type: 'debtPaid', customerId: 'c1', ...pay(1000, { u: 0, l: 1_000_000 }, 90000) },
   { type: 'spent', kind: 'كهربا', amount: 500 },
+  { type: 'spent', kind: 'مي', ...spend({ u: 100, l: 90_000 }, 90000) },
   { type: 'supplierBilled', name: 'الفرن', amount: 4000 },
   { type: 'supplierPaid', name: 'الفرن', amount: 1500 },
+  { type: 'supplierPaid', name: 'الفرن', ...pay(1000, { u: 0, l: 900_000 }, 90000) },
+  { type: 'cashTaken', tookU: 2000, tookL: 100_000, note: 'لصاحب المحل', rate: 90000 },
   { type: 'shiftClosed', countedU: 9000, countedL: 500_000 },
 ];
 it('has a new STATE_VERSION when the same events add up to something else', () => {
   const state = fold(EVERYTHING.map((body, i) => ({ ...body, id: `e${i}`, at: i, by: 'u' })));
   const print = createHash('sha256').update(JSON.stringify(state)).digest('hex').slice(0, 16);
   // It fails? Raise STATE_VERSION in domain/state.ts, or tills go on from sums of the old kind. Then change this.
-  expect([STATE_VERSION, print]).toEqual([2, '84ab7d60da2eed17']);
+  expect([STATE_VERSION, print]).toEqual([4, '3dff5e4195d8f719']);
 });

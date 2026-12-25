@@ -123,6 +123,27 @@ it('finds what a tab wrote that was killed before it could tell, also with the n
 });
 
 describe('refusals', () => {
+  it('waits with a kind of event that an older server does not know, and with taking it back', async () => {
+    const server = new FakeServer();
+    const till = await newTill(server);
+    server.unknown = ['cashTaken'];
+    const took = { type: 'cashTaken', tookU: 500, tookL: 0, note: '', rate: 89500 } as const;
+    const first = await till.record(took);
+    const mistake = await till.record(took);
+    expect(await till.undo()).toBe(true);
+    const sold = await till.record(saleOf());
+    await till.syncNow();
+    expect(ids(server.events())).toEqual([sold.id]);
+    expect(till.view.rejected).toEqual([]);
+    expect(till.view.connection.pending).toBe(3);
+    server.unknown = [];
+    await till.syncNow();
+    expect(ids(server.events()).slice(0, 3)).toEqual([sold.id, first.id, mistake.id]);
+    expect(till.view.connection.pending).toBe(0);
+    expect(till.view.state.taken).toHaveLength(1);
+    expect(till.view.state).toEqual(fold(server.events()));
+  });
+
   it('keeps rejected events aside and counted, and sends the rest', async () => {
     const server = new FakeServer();
     server.bad = (e) => e.type === 'spent';
@@ -208,18 +229,20 @@ describe('refusals', () => {
     const early = new Set([customer, ...sold].map((e) => e.id));
     await till.record({ type: 'refunded', saleId: 'early-0' });
     await till.record({ type: 'debtPaid', customerId: 'c', amount: 500 });
+    const owed = { amount: 800, owedU: 800, owedL: 0, rate: 89500 };
+    await till.record({ type: 'debtBefore', customerId: 'c', ...owed });
     const good = await till.record(saleOf());
     server.ahead = (e) => early.has(e.id);
     server.down = false;
     await till.syncNow();
     expect(ids(server.events())).toEqual([good.id]);
-    expect(till.view.connection).toMatchObject({ status: 'online', pending: 502 });
+    expect(till.view.connection).toMatchObject({ status: 'online', pending: 503 });
     server.ahead = () => false;
     await till.syncNow();
     expect(till.view.connection.pending).toBe(0);
     const { sales, customers } = fold(server.events());
     expect(sales.filter((s) => s.refunded).map((s) => s.saleId)).toEqual(['early-0']);
-    expect(customers[0]!.balance).toBe(-500);
+    expect(customers[0]!.balance).toBe(800 - 500);
     expect(till.view.state).toEqual(fold(server.events()));
   });
 

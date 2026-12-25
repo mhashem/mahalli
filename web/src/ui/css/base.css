@@ -53,6 +53,19 @@
 .mh-money {
   white-space: nowrap;
 }
+/* one price in both currencies: the second is smaller and under it */
+.mh-two {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  vertical-align: top;
+  line-height: 1.3;
+}
+.mh-two__other {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
 
 /* The type scale of design/tokens.json */
 .mh-amount-hero {
