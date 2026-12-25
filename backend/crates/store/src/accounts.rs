@@ -68,3 +68,17 @@ pub async fn profile(db: &PgPool, actor: &Actor) -> Result<Profile> {
     .await?;
     Ok(profile)
 }
+
+/// Whether this database holds any account. One that was never prepared holds none.
+pub async fn any(db: &PgPool) -> Result<bool> {
+    let prepared: bool = sqlx::query_scalar("select to_regclass('accounts') is not null")
+        .fetch_one(db)
+        .await?;
+    if !prepared {
+        return Ok(false);
+    }
+    let any = sqlx::query_scalar("select exists (select from accounts)")
+        .fetch_one(db)
+        .await?;
+    Ok(any)
+}

@@ -63,6 +63,16 @@ fn a_part_of_a_phone_is_found_in_the_stored_one() {
         let part = phone::part(typed).unwrap();
         assert!("+9613123456".contains(&part), "{typed}: {part}");
     }
+    // The zero that is only dialled inside the country, typed after the country code.
+    for typed in ["+961 03 123456", "00961 03 123", "961 03 123 456", "+961 03"] {
+        let part = phone::part(typed).unwrap();
+        assert!("+9613123456".contains(&part), "{typed}: {part}");
+    }
+    assert_eq!(
+        phone::part("9610").as_deref(),
+        Some("9610"),
+        "the middle of a number"
+    );
     for typed in ["", "0", "دكان 3", "3a"] {
         assert_eq!(phone::part(typed), None, "{typed}");
     }

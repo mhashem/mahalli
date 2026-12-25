@@ -17,12 +17,15 @@ anyhow = "1.0.105"
 axum = "0.8.9"
 ipnet = "2.12.3"
 mahalli-api = { version = "0.1.0", path = "../api" }
+mahalli-domain = { version = "0.1.0", path = "../domain" }
 mahalli-store = { version = "0.1.0", path = "../store" }
 mahalli-whatsapp = { version = "0.1.0", path = "../whatsapp" }
 metrics = "0.25.1"
 metrics-exporter-prometheus = { version = "0.19.0", default-features = false }
+rand = "0.10.5"
 rpassword = "8.0.0"
 serde_json = "1.0.157"
+time = "0.3.55"
 tokio = { version = "1.55.0", features = ["full"] }
 tokio-util = { version = "0.7.20", features = ["rt"] }
 tower = { version = "0.5.3", features = ["util"] }

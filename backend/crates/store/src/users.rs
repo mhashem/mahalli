@@ -240,3 +240,12 @@ async fn keep_an_owner(conn: &mut PgConnection, actor: &Actor) -> Result<()> {
 async fn one(conn: &mut PgConnection, actor: &Actor, id: Uuid) -> Result<User> {
     select(conn, actor, Some(id)).await?.pop().ok_or(Error::NotFound)
 }
+
+/// Whether anyone has this phone, on any account, also someone who is turned off.
+pub async fn has_phone(db: &PgPool, phone: &str) -> Result<bool> {
+    let has = sqlx::query_scalar("select exists (select from users where phone = $1)")
+        .bind(phone)
+        .fetch_one(db)
+        .await?;
+    Ok(has)
+}

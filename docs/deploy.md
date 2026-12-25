@@ -32,6 +32,8 @@ Make yourself a platform admin, who signs in at `/admin`. It asks for a password
 docker compose exec server /mahalli admin create --name "Your name" --phone "03 123 456"
 ```
 
+To look around first, fill a demo shop: `docker compose exec server /mahalli demo`. It asks for a password and prints the rest of the sign-in. Do this only on a machine that is for trying: an account cannot be deleted, and the command refuses a database with other accounts unless it gets `--beside-others`.
+
 **To build elsewhere** (same kind of processor), run there `export VERSION=...`, `DOMAIN=- DB_PASSWORD=- docker compose build` and then `docker save mahalli:$VERSION | gzip | ssh machine 'gunzip | docker load'`.
 
 ## Backup
@@ -56,9 +58,10 @@ git pull
 sed -i "s/^VERSION=.*/VERSION=$(git rev-parse --short HEAD)/" .env
 docker compose build
 docker compose up -d --wait
+git diff --quiet ORIG_HEAD -- deploy/Caddyfile || docker compose restart caddy
 ```
 
-The build runs while the old release still works. The change itself takes a few seconds: running requests finish, callers wait in Caddy, and tills go on selling and sync after.
+The last line is for `deploy/Caddyfile`: Caddy goes on with the old one until it is restarted, and `up` does not notice the change. The restart takes about a second. The build runs while the old release still works. The change itself takes a few seconds: running requests finish, callers wait in Caddy, and tills go on selling and sync after.
 
 ## Roll back
 
@@ -66,6 +69,7 @@ The build runs while the old release still works. The change itself takes a few 
 git checkout <the commit before>
 sed -i "s/^VERSION=.*/VERSION=$(git rev-parse --short HEAD)/" .env
 docker compose up -d --wait      # its image is still here, so nothing is built
+docker compose restart caddy     # only if deploy/Caddyfile is another one now
 ```
 
 The database stays as the newer release left it. That works for one release back, because a migration must leave the release before it working ([architecture](architecture.md#running)). `git checkout main` before the next update. `docker image prune -a` deletes the images you could go back to.

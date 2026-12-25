@@ -15,6 +15,7 @@ end() {
   code=$?
   if [ $code != 0 ]; then docker compose logs --tail=60 >&2; fi
   docker compose down --volumes --timeout=5 >/dev/null 2>&1
+  if [ -f "$work/Caddyfile" ]; then cp "$work/Caddyfile" deploy/Caddyfile; fi
   rm -rf "$work"
   exit $code
 }
@@ -99,6 +100,21 @@ replacing=$!
 while kill -0 $replacing 2>/dev/null; do same "during the change" "$(status /healthz)" 200; done
 wait $replacing
 wait_for 200 /readyz
+
+step "a Caddyfile that an update changed holds after a restart of caddy"
+cp deploy/Caddyfile "$work/Caddyfile"
+sed -i 's/^\treverse_proxy/\theader X-Changed yes\n&/' deploy/Caddyfile # a new file in its place, as git pull makes
+docker compose restart caddy
+wait_for 200 /readyz
+web --head https://localhost/ >"$work/headers"
+grep --quiet --ignore-case '^x-changed: yes' "$work/headers"
+
+step "the demo"
+if docker compose exec -T server /mahalli demo 2>"$work/demo"; then echo "the demo ran beside a real shop" >&2; exit 1; fi
+grep --quiet -- --beside-others "$work/demo"
+# A password of its own: further down the demo's phones are among those that are tried with ours.
+docker compose exec -T --env MAHALLI_DEMO_PASSWORD="$(openssl rand -hex 12)" server /mahalli demo --beside-others >"$work/demo"
+grep --quiet 'Phone: ' "$work/demo"
 
 step "the database stops and comes back"
 docker compose stop db
