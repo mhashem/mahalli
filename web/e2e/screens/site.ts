@@ -144,11 +144,27 @@ export const button = (page: Page, name: string | RegExp) =>
   page.getByRole('button', typeof name === 'string' ? { name, exact: true } : { name });
 export const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 0) < 820;
 
-/** Accessible, and in Arabic: the only Latin words are what people here call them. */
+/** Text whose dots or tail are cut off by a box that hides what is over its edge. The font says it needs less. */
+const cutText = () => {
+  const pen = document.createElement('canvas').getContext('2d');
+  const boxes = document.querySelectorAll('.mh-tile__name, .sell__name, .import__columns .mh-field__note');
+  return [...boxes].flatMap((box) => {
+    const text = document.createRange();
+    text.selectNodeContents(box);
+    const line = [...text.getClientRects()].at(0);
+    if (!pen || !line) return [];
+    pen.font = getComputedStyle(box).font;
+    const ink = pen.measureText(box.textContent);
+    const bottom = line.bottom - ink.fontBoundingBoxDescent + ink.actualBoundingBoxDescent;
+    return bottom > box.getBoundingClientRect().bottom + 0.5 ? [box.textContent] : [];
+  });
+};
+/** Nothing is cut, accessible, and in Arabic: the only Latin words are what people here call them. */
 export async function check(page: Page, allowed: RegExp = /barcode|Excel/g): Promise<void> {
   // the short animations change colours while they run
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  expect(await page.evaluate(cutText)).toEqual([]);
   const text = await page.evaluate(() => {
     const said = [...document.querySelectorAll('[aria-label],[title],[placeholder]')].flatMap((e) =>
       ['aria-label', 'title', 'placeholder'].map((a) => e.getAttribute(a) ?? ''),

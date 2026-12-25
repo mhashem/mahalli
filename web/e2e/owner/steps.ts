@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
+import jsqr from 'jsqr';
 import { PASSWORD, type Caller } from '../server/test.ts';
 
 export const OWNER = { account: 'ميني ماركت الضيعة', name: 'كريم', phone: '03 000 001' };
@@ -120,3 +121,28 @@ export async function busyShop(url: string, owner: Caller) {
   await sync(url, await addTill(owner, second.id), [sold({ by, no: 1, name: 'مي', qty: 4, price: 75 })]);
   return { by, first, second };
 }
+
+// the package is an old one: node and TypeScript do not agree on where its function is
+const readCode = (jsqr as unknown as { default?: typeof jsqr }).default ?? jsqr;
+
+/** What the camera of another device reads */
+export async function readQr(page: Page): Promise<string | undefined> {
+  const image = await page.getByRole('img', { name: 'كود الكاسة' }).evaluate(async (svg) => {
+    const picture = new Image();
+    picture.src = `data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`;
+    await picture.decode();
+    const canvas = Object.assign(document.createElement('canvas'), { width: 400, height: 400 });
+    const pen = canvas.getContext('2d')!;
+    pen.drawImage(picture, 0, 0, 400, 400);
+    return [...pen.getImageData(0, 0, 400, 400).data];
+  });
+  return readCode(Uint8ClampedArray.from(image), 400, 400)?.data;
+}
+
+/** Without the marks that keep an amount from left to right */
+export const plain = (text: string) => text.replace(/[\u2066-\u2069]/g, '');
+/** The numbers over a report, in their order */
+export const kpis = async (page: Page) =>
+  (await page.locator('dl.mh-kpis > div').allInnerTexts()).map(
+    (t) => plain(t).split('\n').filter(Boolean)[1],
+  );
