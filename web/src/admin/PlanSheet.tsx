@@ -62,7 +62,7 @@ export function PlanSheet({ plan, onClose, onChange }: PlanSheetProps) {
           inputMode="decimal"
           value={typed[id]}
           onChange={(text) => setTyped((now) => ({ ...now, [id]: text }))}
-          error={need(parseCents(typed[id]) === null, 'اكتب المبلغ، أو 0')}
+          error={need(parseCents(typed[id]) === null, 'اكتب المبلغ متل 16.50، أو 0')}
         />
       ))}
       {plan && (

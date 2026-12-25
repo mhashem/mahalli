@@ -140,5 +140,7 @@ function readDiscount({ discount: old }: Subscription, typed: string, until: str
   if (pct === 0) return { change: old ? { discountPct: 0 } : {} };
   if (!until) return { wrong: { until: 'اكتب لأي يوم الحسم' } };
   const same = old?.pct === pct && toBox(old.until) === until;
-  return { change: same ? {} : { discountPct: pct, discountUntil: endOf(until) } };
+  if (same) return { change: {} };
+  if (endOf(until) < Date.now()) return { wrong: { until: 'هاليوم مرق. اكتب يوم بعده' } };
+  return { change: { discountPct: pct, discountUntil: endOf(until) } };
 }

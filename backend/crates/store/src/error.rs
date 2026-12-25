@@ -32,11 +32,11 @@ pub enum Error {
     PlanRetired,
     #[error("a discount needs an end")]
     EndlessDiscount,
+    #[error("the offer has given more places than that")]
+    OfferTaken,
     /// Someone else holds what this needs for too long.
     #[error("busy")]
     Busy,
-    #[error("the offer has given more places than that")]
-    OfferTaken,
     #[error("too many attempts")]
     TooMany { wait: Duration },
     #[error(transparent)]

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Loaded, More } from '../src/app/Loaded.tsx';
 import { go, usePlace } from '../src/app/router.tsx';
@@ -185,6 +186,33 @@ describe('useFetch and Loaded', () => {
     await tap('put');
     await seen('changed');
     expect(calls.filter((c) => c === 'GET /things/1')).toHaveLength(1);
+  });
+
+  it('takes an answer that comes after it asked again, and none that is of another address', async () => {
+    const first: { put?: (data: { name: string }) => void } = {};
+    function Late({ id }: { id: number }) {
+      const thing = useFetch<{ name: string }>(`/things/${id}`);
+      // as a change does that was sent at the first drawing
+      useEffect(() => void (first.put ??= thing.put));
+      return (
+        <>
+          <p>{`${thing.data?.name} ${thing.busy ? 'busy' : 'free'}`}</p>
+          <button onClick={thing.reload}>again</button>
+        </>
+      );
+    }
+    will('GET /things/1', { body: { name: 'one' } }, undefined);
+    const { promise: answer, resolve: give } = Promise.withResolvers<Response>();
+    const { rerender } = render(gate(<Late id={1} />));
+    await seen('one free');
+    await tap('again');
+    act(() => first.put?.({ name: 'changed' }));
+    await seen('changed free');
+    vi.stubGlobal('fetch', () => answer);
+    rerender(gate(<Late id={2} />));
+    act(() => first.put?.({ name: 'old' }));
+    await act(async () => give(new Response(JSON.stringify({ name: 'two' }))));
+    await seen('two free');
   });
 });
 

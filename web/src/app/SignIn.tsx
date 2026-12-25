@@ -19,7 +19,7 @@ export function SignIn({
   const going = useSending(async () =>
     enter(await call('POST', `${door}/login`, { body: { phone, password } })),
   );
-  const wrong = going.error?.message ?? (ended ? 'خلصت الجلسة. فوت من جديد وبترجع لمحلّك.' : undefined);
+  const wrong = going.error?.message ?? (ended ? 'خلصت الجلسة. فوت من جديد وبترجع لنفس الصفحة.' : undefined);
   return (
     <main className="app-splash">
       <Logo size={96} />

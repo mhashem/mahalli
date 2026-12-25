@@ -29,10 +29,10 @@ export function useFetch<T>(path: string, { keep = false } = {}): Fetched<T> {
   const { send } = useSession();
   const [turn, setTurn] = useState(0);
   const [kept, setKept] = useState<Kept<T>>({ path, turn: -1, data: null, error: null });
-  const asking = useRef<AbortController>(null);
+  const asking = useRef<{ stop: AbortController; path: string; turn: number }>(null);
   useEffect(() => {
     const stop = new AbortController();
-    asking.current = stop;
+    asking.current = { stop, path, turn };
     const finish = (end: (k: Kept<T>) => Kept<T>) => !stop.signal.aborted && setKept(end);
     send<T>('GET', path, undefined, stop.signal).then(
       (data) => finish(() => ({ path, turn, data, error: null })),
@@ -43,10 +43,12 @@ export function useFetch<T>(path: string, { keep = false } = {}): Fetched<T> {
   const reload = useCallback(() => setTurn((n) => n + 1), []);
   const put = useCallback(
     (data: T) => {
-      asking.current?.abort(); // it may have been read before the change
-      setKept({ path, turn, data, error: null });
+      const now = asking.current;
+      if (now?.path !== path) return; // the change was sent from another path, and we have moved on
+      now.stop.abort(); // it may have been read before the change
+      setKept({ path, turn: now.turn, data, error: null });
     },
-    [path, turn],
+    [path],
   );
   const same = kept.path === path;
   const busy = !same || kept.turn !== turn;
