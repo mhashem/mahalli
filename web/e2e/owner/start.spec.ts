@@ -103,6 +103,32 @@ test('a code that no till used is not a till: the first page still asks for one,
   await expect(page.getByText('باقي خطوة')).toHaveCount(0);
 });
 
+test('«open here» makes a till of this device, and the code is not in its history', async ({
+  page,
+  signUp,
+}) => {
+  const owner = await signUp(OWNER);
+  const [first] = await branchesOf(owner);
+  await signIn(page, OWNER.phone, `/owner/branches/${first?.id}/till`);
+  await page.getByLabel('رقمك السرّي').fill('1234');
+  await tap(page, 'طلّع الكود');
+  const open = page.getByRole('link', { name: 'افتح الكاسة هون' });
+  const token = (await open.getAttribute('href'))?.split('=')[1] ?? '';
+  await open.click();
+  const person = page.getByRole('button', { name: OWNER.name });
+  const later = page.getByRole('button', { name: 'بعدين' }); // a phone is first asked to install it
+  await expect(person.or(later)).toBeVisible();
+  if (await later.isVisible()) await later.click();
+  await expect(person).toBeVisible();
+  expect(page.url()).not.toContain(token);
+  await page.goBack();
+  await expect(title(page, 'اربط الكاسة')).toBeVisible();
+  expect(JSON.stringify(await page.evaluate(kept))).not.toContain(token);
+  await page.goForward();
+  await expect(person.or(later)).toBeVisible();
+  expect(page.url()).not.toContain(token);
+});
+
 test('says at each question what is missing, and keeps what was typed on the way back', async ({
   page,
   signUp,
