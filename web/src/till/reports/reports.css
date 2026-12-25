@@ -1,0 +1,41 @@
+.reports {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 20px 24px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.reports > * {
+  flex: none;
+}
+.reports__top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+.reports__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.reports__row > * {
+  flex: 1 1 260px;
+}
+.reports__row .mh-section {
+  font-size: 18px;
+}
+.reports__row--chart > :first-child {
+  flex: 2 1 330px;
+}
+@media (max-width: 819.98px) {
+  .reports {
+    padding-inline: 14px;
+  }
+  .reports__top .mh-chip {
+    padding: 0 14px;
+  }
+}

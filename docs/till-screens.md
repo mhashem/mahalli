@@ -7,12 +7,12 @@ For who adds or changes a screen in `web/src/till`. The data comes from `useTill
 `screens.ts` lists every screen: address, name, icon and who may see it. Give its line a `show`, and it is in the navigation:
 
 ```ts
-{ id: 'stock', name: 'بضاعة', icon: 'stock', who: BOSS, show: lazy(() => import('./stock/Stock.tsx')) },
+{ id: 'stock', name: 'بضاعة', icon: 'stock', who: BOSS, show: later(() => import('./stock/Stock.tsx')) },
 ```
 
 - It takes no props. The frame (`shell/`) gives it the title, the navigation, the connection sign, the lock and an `ErrorBoundary`, and a person: `user` is never null inside.
 - It fills `.shell__screen`, which does not scroll: scroll inside it.
-- `lazy` is safe offline: the service worker brings all of `assets/till` with the first visit.
+- `later` is `lazy` that also works offline on the very first visit: the code of every screen is loaded while the PIN is typed, because a service worker does not serve the page that installed it.
 - With more than five screens a phone keeps four at the bottom and puts the rest behind «المزيد».
 
 ## Rules
@@ -23,6 +23,19 @@ For who adds or changes a screen in `web/src/till`. The data comes from `useTill
 - A scanner is heard with `useScanner` (`scan/`), wherever the focus is, but not while a sheet is open. `invoiceOf(code)` (`receipt/barcode.ts`) gives the number of the invoice when the code is from a receipt.
 - A sheet where people type calls `useNoScan(remember)`: a scanner there would write its code as a price or a name. `remember` gives back a function that puts the sheet as it was and says `SCANNED`.
 - To print a receipt again, put `<Receipt sale shop customer />` on the page and call `window.print()`.
+
+## What the screens share: `kit/`
+
+- `Panes`: a list and what is chosen in it, next to each other or one after the other on a phone. `.cards` in `kit.css`: cards next to each other as long as they fit.
+- `useWrite()`: `write(body, said)` records one thing, says it and offers to take that very thing back. `writeAll(bodies, said, back)` does it for things that belong together; the log takes back only its last event, so `back` gives the events that put things as they were. A second tap while the first is being written does nothing.
+- `typedCents`, `typedLira`, `typedCount`, `typedRate`: what a box holds, or what to do about it, within the limits of the server.
+- `AmountSheet` asks for one number, `useMore` shows a long list 100 at a time, `useNames` gives the name of a person.
+
+Things that are not in the code of a screen:
+
+- **An item form keeps only what was typed.** The other boxes show what is true now, and a count is written only when someone typed one, so saving a price never undoes a sale of another till (`stock/form.ts`).
+- **The import** (`stock/import/`) is four steps without a screen: `decode` (bytes to text), `readTable` (text to cells), `guess` (what each column is), `plan` (what would be written, and every row that would not, with its number and why). Name and price are needed; anything else that cannot be read is left out with a note. Goods that are in the shop are found by barcode, then by name, and changed, so the same sheet twice changes nothing. To teach it a word for a column, add it to `WORDS` in `columns.ts` with a line in `test/screens/import.test.ts`.
+- **A cashier who counts blind** gets no number of the drawer at all, not even the sales, because they add up to what must be there (`drawer/count.ts`).
 
 ## From a new device to a sale
 

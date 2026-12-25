@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useTill } from '../../src/app/useTill.ts';
 import { Till } from '../../src/data/till.ts';
 import { FakeServer } from './fake-server.ts';
-import { RANA, saleOf } from './shop.ts';
+import { breadSaved, RANA, saleOf } from './shop.ts';
 import { newDisk, newTill } from './tabs.ts';
 
 afterEach(cleanup);
@@ -20,6 +20,18 @@ describe('useTill', () => {
     await waitFor(() => expect(result.current.connection.pending).toBe(0));
     await act(() => result.current.undo());
     expect(result.current.state.sales).toEqual([]);
+  });
+
+  it('takes back only what it is asked to, and writes nothing of a list that has one wrong thing', async () => {
+    const till = await newTill(new FakeServer());
+    const { result } = renderHook(() => useTill(till));
+    const first = await act(() => result.current.record(saleOf(1)));
+    await act(() => result.current.record(saleOf(2)));
+    expect(await act(() => result.current.undo(first.id))).toBe(false);
+    expect(result.current.state.sales).toHaveLength(2);
+    const bad = { type: 'spent', kind: 'x', amount: -1 } as const;
+    await expect(result.current.recordAll([breadSaved, bad])).rejects.toThrow('أكبر من اللازم');
+    expect(result.current.state.items).toEqual([]);
   });
 
   it('syncs at once when the network is back and when the page is shown', async () => {

@@ -1,0 +1,89 @@
+.import__problem {
+  min-height: 24px;
+  color: var(--danger);
+  font-weight: 500;
+}
+.import {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.import__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 20px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.import__body > * {
+  flex: none;
+}
+.import__save {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  padding: 10px 20px;
+  background: var(--surface);
+}
+.import__save .mh-btn {
+  min-height: 58px;
+}
+.import__save .save {
+  flex: 1;
+}
+.import__summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 20px;
+  font-weight: 600;
+}
+.import__columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+}
+.import__columns .mh-field__note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.import__unread {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.import__unread b {
+  display: block;
+  font-weight: 600;
+  color: var(--danger);
+}
+.import__unread span {
+  overflow-wrap: anywhere;
+}
+.import__note {
+  display: block;
+  color: var(--danger);
+}
+.import__goods .mh-row {
+  padding-inline: 0;
+}
+@media (max-width: 819.98px) {
+  .import__body,
+  .import__save {
+    padding-inline: 14px;
+  }
+  .import__columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
