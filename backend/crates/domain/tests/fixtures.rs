@@ -5,7 +5,7 @@
 use mahalli_domain::check;
 use mahalli_domain::event::ShopEvent;
 use mahalli_domain::invoice::invoice_label;
-use mahalli_domain::money::{Cash, change, covers, to_lira};
+use mahalli_domain::money::{Cash, change, covers, pay_off, to_lira};
 use mahalli_domain::state::fold;
 use mahalli_domain::subscription::{Discount, Plan, Status, monthly, status};
 use serde::Deserialize;
@@ -123,6 +123,30 @@ fn money_follows_the_till() {
             change(c.due, c.paid, c.rate),
             c.back,
             "{:?} for {}",
+            c.paid,
+            c.due
+        );
+    }
+}
+
+#[test]
+fn notes_for_a_debt_follow_the_till() {
+    #[derive(Deserialize)]
+    struct PayOff {
+        due: i64,
+        rate: i64,
+        paid: Cash,
+        amount: i64,
+        back: Cash,
+    }
+    let cases = fixture::<Value>("money")["payOff"].take();
+    let cases: Vec<PayOff> = serde_json::from_value(cases).unwrap();
+    assert!(cases.len() >= 10);
+    for c in cases {
+        assert_eq!(
+            pay_off(c.due, c.paid, c.rate),
+            (c.amount, c.back),
+            "{:?} off a debt of {}",
             c.paid,
             c.due
         );

@@ -123,6 +123,27 @@ it('finds what a tab wrote that was killed before it could tell, also with the n
 });
 
 describe('refusals', () => {
+  it('waits with a kind of event that an older server does not know, and with taking it back', async () => {
+    const server = new FakeServer();
+    const till = await newTill(server);
+    server.unknown = ['cashTaken'];
+    const took = { type: 'cashTaken', tookU: 500, tookL: 0, note: '', rate: 89500 } as const;
+    const first = await till.record(took);
+    const mistake = await till.record(took);
+    expect(await till.undo()).toBe(true);
+    const sold = await till.record(saleOf());
+    await till.syncNow();
+    expect(ids(server.events())).toEqual([sold.id]);
+    expect(till.view.rejected).toEqual([]);
+    expect(till.view.connection.pending).toBe(3);
+    server.unknown = [];
+    await till.syncNow();
+    expect(ids(server.events()).slice(0, 3)).toEqual([sold.id, first.id, mistake.id]);
+    expect(till.view.connection.pending).toBe(0);
+    expect(till.view.state.taken).toHaveLength(1);
+    expect(till.view.state).toEqual(fold(server.events()));
+  });
+
   it('keeps rejected events aside and counted, and sends the rest', async () => {
     const server = new FakeServer();
     server.bad = (e) => e.type === 'spent';

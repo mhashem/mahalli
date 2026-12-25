@@ -57,6 +57,22 @@ fn refuses_an_unknown_type() {
         panic!("not a shape")
     };
     assert!(why.contains("flew"), "{why}");
+    // tills know by these words that the server is older than they are, and keep the event (web/src/data/exchange.ts)
+    let text = refused(&event(json!({"type": "flew"}))).to_string();
+    assert!(text.starts_with("shape: unknown variant `flew`"), "{text}");
+}
+
+#[test]
+fn refuses_notes_that_are_not_whole_instead_of_forgetting_them() {
+    let paid =
+        |notes: Value| event(json!({"type": "debtPaid", "customerId": "c", "amount": 100, "notes": notes}));
+    assert_taken(&paid(
+        json!({"paidU": 100, "paidL": 0, "backU": 0, "backL": 0, "rate": 89500}),
+    ));
+    assert_bad_shape(&paid(json!({"paidU": 100})));
+    assert_bad_shape(&paid(
+        json!({"paidU": 100, "paidL": 0.5, "backU": 0, "backL": 0, "rate": 89500}),
+    ));
 }
 
 #[test]

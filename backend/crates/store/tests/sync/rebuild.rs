@@ -22,6 +22,7 @@ async fn a_shop(db: PgPool) -> World {
         json!({ "type": "debtPaid", "customerId": "c", "amount": 40 }),
         json!({ "type": "spent", "kind": "k", "amount": 7 }),
         json!({ "type": "supplierBilled", "name": "f", "amount": 70 }),
+        json!({ "type": "cashTaken", "tookU": 3, "tookL": 4000, "note": "n", "rate": 89_500 }),
         json!({ "type": "shiftClosed", "countedU": 1, "countedL": 2 }),
     ] {
         world.taken(till, body).await;

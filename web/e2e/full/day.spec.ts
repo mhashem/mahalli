@@ -132,6 +132,12 @@ async function afterwards({ counter, pocket }: Day) {
     const debtor = pocket.getByRole('main').getByRole('button', { name: /^أبو حسن/ });
     await expect(debtor).toContainText('$1.80', { timeout: 15_000 });
   });
+  await step('the rest of it in lira, and nothing is left over from rounding', async () => {
+    await button(counter, /^كلّن بالليرة: .*161,000/).click();
+    const debtor = pocket.getByRole('main').getByRole('button', { name: /^أبو حسن/ });
+    await expect(debtor).toContainText('$0.00', { timeout: 15_000 });
+    await expect(debtor).toContainText('ما عليه شي');
+  });
   await step('an expense, and bread that arrived', async () => {
     await goTo(pocket, 'مصاريف');
     await pocket.getByLabel('المبلغ بالدولار').fill('1.25');
@@ -148,25 +154,38 @@ async function afterwards({ counter, pocket }: Day) {
   });
 }
 
-/** Must be there: $100 + 3.40 + 0.75 - 4 of change + 2 of the debt - 1.25, and 3,000,000 + 492,000 lira. */
+/**
+ * Must be there: $100 + 3.40 + 0.75 - 4 of change + 2 of the debt - 1.25 - 50 taken home, and
+ * 3,000,000 + 492,000 + 161,000 of the debt - 1,000,000 taken home, in lira.
+ */
 async function close({ counter, pocket }: Day) {
+  await step('the owner takes some of it home', async () => {
+    await goTo(pocket, 'الصندوق');
+    await button(pocket, 'سحب من الصندوق').click();
+    const sheet = pocket.getByRole('dialog');
+    await sheet.getByLabel('دولار').fill('50');
+    await sheet.getByLabel('ليرة').fill('1,000,000');
+    await sheet.getByRole('button', { name: 'سجّل السحب' }).click();
+    await expect(pocket.getByRole('region', { name: 'سحبنا اليوم' })).toContainText('$50');
+    await expect(online(pocket)).toBeVisible();
+  });
   await step('رنا counts a dollar less than there must be, and is not told', async () => {
     await goTo(counter, 'الصندوق');
     await button(counter, /إنترنت/).click();
-    await button(counter, 'جرّب هلّق').click(); // so that the expense of the other till is in
+    await button(counter, 'جرّب هلّق').click(); // so that the expense of the other till is in, and the cash that was taken
     await expect(button(counter, 'جرّب هلّق')).toBeEnabled();
     await counter.keyboard.press('Escape');
-    await counter.getByLabel('دولار', { exact: true }).fill('99.90');
-    await counter.getByLabel('ليرة', { exact: true }).fill('3,492,000');
+    await counter.getByLabel('دولار', { exact: true }).fill('49.90');
+    await counter.getByLabel('ليرة', { exact: true }).fill('2,653,000');
     await button(counter, 'سكّر الوردية').click();
     await expect(counter.getByText('انحفظ العدّ')).toBeVisible();
     await expect(counter.getByRole('main')).not.toContainText(/ناقص|\$/);
   });
   await step('the owner is', async () => {
-    await goTo(pocket, 'الصندوق');
     const shifts = pocket.getByRole('region', { name: 'آخر الورديات' });
     await expect(shifts).toContainText(/رنا.*ناقص .*\$1\.00/, { timeout: 15_000 });
-    await expect(shifts).not.toContainText('ل.ل');
+    await expect(shifts.locator('.drawer__gap')).not.toContainText('ل.ل');
+    await expect(shifts).toContainText(/سحب من الصندوق: .*\$50.*1,000,000/);
   });
 }
 
@@ -185,6 +204,7 @@ async function agree({ owner, pocket }: Day) {
   const [till, tillFile] = await step('the report of the till', async () => {
     await goTo(pocket, 'تقارير');
     await expect.poll(() => numbersOf(pocket)).toEqual(kpis(HAMRA, 'الربح قبل المصاريف'));
+    await expect(pocket.getByRole('region', { name: 'الصندوق' })).toContainText(/\$50.*1,000,000/);
     const rows = await fileOf(pocket, () => button(pocket, 'نزّل Excel').click());
     return [rows.slice(1, -2), rows.at(-1)];
   });
@@ -198,6 +218,7 @@ async function agree({ owner, pocket }: Day) {
     await expect.poll(() => numbersOf(owner)).toEqual(kpis(BOTH, 'الربح'));
     const main = owner.getByRole('main');
     for (const sum of ['$4.15', '$1.50', '$2.00', '$3.80']) await expect(main).toContainText(sum); // by pay
+    await expect(main.getByRole('region', { name: 'الصندوق' })).toContainText(/\$50.*1,000,000/);
     const save = () => owner.getByRole('link', { name: /نزّل/ }).click();
     const all = await fileOf(owner, save);
     expect(all).toHaveLength(1 + 6 + 1);

@@ -1,6 +1,6 @@
 //! Random days of three tills. After every call the read tables must say what `domain::fold` says of the events.
 use mahalli_domain::event::{Body, ShopEvent};
-use mahalli_domain::money::{Cash, change, to_lira};
+use mahalli_domain::money::{Cash, change, pay_off, to_lira, worth};
 use mahalli_store::devices::Till;
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
@@ -76,8 +76,33 @@ impl Dice {
                 "paidU": paid.u, "paidL": paid.l, "backU": back.u, "backL": back.l })
     }
 
+    /// The same with notes in either currency or both, and now and then without, as older tills send it.
+    fn paid(&mut self, mut body: Value) -> Value {
+        let (due, rate) = (self.int(1, 900), self.int(1, 100_000));
+        body["amount"] = json!(due);
+        if self.chance(30) {
+            return body;
+        }
+        let paid = Cash {
+            u: self.int(0, 2) * 300,
+            l: self.int(0, 3) * 20_000,
+        };
+        let (amount, back) = pay_off(due, paid, rate);
+        body["amount"] = json!(amount);
+        body["notes"] =
+            json!({ "paidU": paid.u, "paidL": paid.l, "backU": back.u, "backL": back.l, "rate": rate });
+        body
+    }
+
+    fn debt_before(&mut self) -> Value {
+        let (u, l, rate) = (self.int(0, 900), self.int(0, 9) * 1000, self.int(1, 100_000));
+        let amount = worth(Cash { u, l }, rate);
+        json!({ "type": "debtBefore", "customerId": self.one_of('c', 3), "amount": amount, "owedU": u, "owedL": l,
+                "rate": rate })
+    }
+
     fn body(&mut self) -> Value {
-        match self.int(1, 45) {
+        match self.int(1, 58) {
             1..=4 => {
                 let id = self.one_of('i', 4);
                 item(&id, self.int(1, 900))
@@ -91,13 +116,20 @@ impl Dice {
                 json!({ "type": "customerSaved", "customerId": self.one_of('c', 3), "name": self.one_of('n', 9) })
             }
             13 | 14 => {
-                json!({ "type": "debtPaid", "customerId": self.one_of('c', 3), "amount": self.int(0, 900) })
+                let id = self.one_of('c', 3);
+                self.paid(json!({ "type": "debtPaid", "customerId": id }))
             }
-            15 => json!({ "type": "spent", "kind": self.one_of('k', 3), "amount": self.int(0, 900) }),
+            15 => {
+                let kind = self.one_of('k', 3);
+                self.paid(json!({ "type": "spent", "kind": kind }))
+            }
             16 => {
                 json!({ "type": "supplierBilled", "name": self.one_of('f', 2), "amount": self.int(0, 900) })
             }
-            17 => json!({ "type": "supplierPaid", "name": self.one_of('f', 2), "amount": self.int(0, 900) }),
+            17 => {
+                let name = self.one_of('f', 2);
+                self.paid(json!({ "type": "supplierPaid", "name": name }))
+            }
             18 => {
                 json!({ "type": "shiftClosed", "countedU": self.int(0, 900), "countedL": self.int(0, 900) })
             }
@@ -106,7 +138,12 @@ impl Dice {
                 json!({ "type": "optionsSet", "options": { "print": self.chance(50), "cashierDiscount": self.chance(50),
                     "blindCount": self.chance(50) } })
             }
-            21..=30 => json!({ "type": "refunded", "saleId": self.one_of('s', 15) }),
+            46 | 47 => self.debt_before(),
+            48 | 49 => {
+                json!({ "type": "cashTaken", "tookU": self.int(0, 900), "tookL": self.int(0, 900), "note": "n",
+                        "rate": self.int(1, 100_000) })
+            }
+            21..=30 | 50..=54 => json!({ "type": "refunded", "saleId": self.one_of('s', 15) }),
             _ => self.sale(),
         }
     }

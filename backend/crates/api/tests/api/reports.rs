@@ -55,6 +55,28 @@ async fn a_summary_and_its_invoices_look_as_the_contract_says(db: PgPool) {
             &server,
             json!({ "type": "spent", "kind": "كهربا", "amount": 200 }),
         ),
+        // 500,000 lira at that rate: 559 cents, whatever the rate is later
+        event(
+            &server,
+            json!({ "type": "spent", "kind": "مي", "amount": 559,
+                    "notes": { "paidU": 0, "paidL": 500_000, "backU": 0, "backL": 0, "rate": 89_500 } }),
+        ),
+        event(&server, json!({ "type": "rateSet", "rate": 100_000 })),
+        event(
+            &server,
+            json!({ "type": "cashTaken", "tookU": 5000, "tookL": 2_000_000, "note": "", "rate": 100_000 }),
+        ),
+        // neither of these is a sale, an expense or a profit
+        event(
+            &server,
+            json!({ "type": "debtBefore", "customerId": "c1", "amount": 1000, "owedU": 1000, "owedL": 0,
+                    "rate": 100_000 }),
+        ),
+        event(
+            &server,
+            json!({ "type": "debtPaid", "customerId": "c1", "amount": 1251,
+                    "notes": { "paidU": 0, "paidL": 1_251_000, "backU": 0, "backL": 0, "rate": 100_000 } }),
+        ),
     ];
     sync(&mut till, &[&[undone], &day[..]].concat()).await;
 
@@ -65,7 +87,7 @@ async fn a_summary_and_its_invoices_look_as_the_contract_says(db: PgPool) {
         .collect();
     let expected = json!({
         "from": "2025-12-31", "to": "2026-01-01",
-        "sales": 1251, "profit": 1131, "spent": 200, "count": 2, "average": 626,
+        "sales": 1251, "profit": 1131, "spent": 759, "taken": { "u": 5000, "l": 2_000_000 }, "count": 2, "average": 626,
         "days": [{ "day": "2025-12-31", "sales": 0 }, { "day": "2026-01-01", "sales": 1251 }],
         "hours": hours,
         "pay": [{ "pay": "usd", "sales": 1000 }, { "pay": "lbp", "sales": 0 }, { "pay": "card", "sales": 0 },

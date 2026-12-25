@@ -10,7 +10,7 @@ select jsonb_build_object(
   'shop', s.shop, 'rate', s.rate, 'lastNo', s.last_no,
   'options', jsonb_build_object('print', s.print, 'cashierDiscount', s.cashier_discount, 'blindCount', s.blind_count),
   'drawer', jsonb_build_object('openU', s.open_u, 'openL', s.open_l, 'salesU', s.sales_u, 'salesL', s.sales_l,
-    'debts', s.debts, 'out', s.out),
+    'debtsU', s.debts, 'debtsL', s.debts_l, 'outU', s.out, 'outL', s.out_l, 'takenU', s.taken_u, 'takenL', s.taken_l),
   'items', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'cat', cat, 'price', price,
       'cost', cost, 'min', min, 'barcode', barcode, 'stock', stock) order by seq), '[]')
     from items where branch_id = $1),
@@ -24,8 +24,12 @@ select jsonb_build_object(
   'spent', (select coalesce(jsonb_agg(jsonb_build_object('kind', kind, 'amount', amount,
       'at', (extract(epoch from at) * 1000)::bigint) order by seq), '[]')
     from expenses where branch_id = $1),
+  'taken', (select coalesce(jsonb_agg(jsonb_build_object('u', u, 'l', l, 'note', note, 'rate', rate,
+      'at', (extract(epoch from at) * 1000)::bigint) order by seq), '[]')
+    from cash_taken where branch_id = $1),
   'shifts', (select coalesce(jsonb_agg(jsonb_build_object('at', (extract(epoch from at) * 1000)::bigint, 'by', by_user,
-      'expectedU', expected_u, 'expectedL', expected_l, 'countedU', counted_u, 'countedL', counted_l) order by seq), '[]')
+      'expectedU', expected_u, 'expectedL', expected_l, 'countedU', counted_u, 'countedL', counted_l,
+      'takenU', taken_u, 'takenL', taken_l) order by seq), '[]')
     from shifts where branch_id = $1),
   'sales', (select coalesce(jsonb_agg(jsonb_build_object('type', 'sold',
       'id', (select e.id from events e where e.branch_id = $1 and e.seq = v.seq),
@@ -79,7 +83,16 @@ pub async fn events(db: &PgPool, branch: Uuid) -> Vec<ShopEvent> {
 }
 
 pub async fn assert_add_up(db: &PgPool, branch: Uuid, about: &str) {
-    let expected = serde_json::to_value(fold(&events(db, branch).await)).unwrap();
+    let mut expected = serde_json::to_value(fold(&events(db, branch).await)).unwrap();
+    // no report reads the rate of these, so the tables leave it in the events
+    let moves = expected["customers"].as_array_mut().unwrap().iter_mut();
+    let moves = moves.flat_map(|c| c["moves"].as_array_mut().unwrap());
+    let moves: Vec<&mut Value> = moves.collect();
+    moves
+        .into_iter()
+        .for_each(|m| drop(m.as_object_mut().unwrap().remove("rate")));
+    let spent = expected["spent"].as_array_mut().unwrap().iter_mut();
+    spent.for_each(|x| drop(x.as_object_mut().unwrap().remove("rate")));
     let kept: Value = sqlx::query_scalar(STATE)
         .bind(branch)
         .fetch_one(db)
@@ -107,6 +120,7 @@ pub async fn dump(db: &PgPool) -> Vec<Value> {
         "customer_moves",
         "suppliers",
         "expenses",
+        "cash_taken",
         "shifts",
         "sales",
         "sale_lines",

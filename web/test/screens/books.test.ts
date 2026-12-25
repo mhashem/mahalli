@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { usd } from '../../src/domain/money.ts';
 import { report } from '../../src/domain/report.ts';
 import { fold } from '../../src/domain/state.ts';
-import { debtors, outside, payments } from '../../src/till/debts/debts.ts';
-import { drawerRows, gap, gapText, seesNumbers } from '../../src/till/drawer/count.ts';
+import { pay, inDollars } from '../../src/domain/payment.ts';
+import { debtors, KEYS, outside } from '../../src/till/debts/debts.ts';
+import { drawerRows, gap, gapText, seesNumbers, takenText } from '../../src/till/drawer/count.ts';
 import { suppliersFirst, today } from '../../src/till/expenses/expenses.ts';
 import { giveBack, invoices } from '../../src/till/invoices/list.ts';
 import { kpis, lists } from '../../src/till/reports/view.ts';
@@ -57,19 +58,23 @@ describe('debts', () => {
       outside(shop.customers),
     ));
   it('a key never takes more than the debt', () => {
-    expect(payments(1200).map((p) => p.amount)).toEqual([500, 1000, 1200, 1200]);
-    expect(payments(0).every((p) => p.amount === 0)).toBe(true);
-    expect(payments(-100).every((p) => p.amount === 0)).toBe(true);
+    const paid = [...KEYS, 1200].map((u) => pay(1200, inDollars(u), 89500));
+    expect(paid.map((p) => p.amount)).toEqual([500, 1000, 1200, 1200]);
+    expect(paid.map((p) => p.notes.backU)).toEqual([0, 0, 800, 0]);
   });
 });
 
 describe('expenses', () => {
   it('of today are not those of yesterday', () => {
-    const old = { kind: 'إيجار', amount: 9900, at: midnight(now) - 1 };
+    const old = { kind: 'إيجار', amount: 9900, at: midnight(now) - 1, rate: 89500 };
     expect(today([old, ...shop.spent], now)).toMatchObject({
       sum: 1700,
       rows: [{ kind: 'توصيل' }, { kind: 'كهربا' }],
     });
+  });
+  it('are in lira what they were on their day, not what the rate of today makes of them', () => {
+    const spent = [1000, 2000].map((rate) => ({ kind: 'مي', amount: 100, at: now, rate: rate * 100 }));
+    expect(today(spent, now)).toMatchObject({ sum: 200, lira: 300_000 });
   });
   it('suppliers who wait for money come first', () =>
     expect(suppliersFirst([{ name: 'الفرن', owed: 0 }, ...shop.suppliers]).at(-1)?.name).toBe('الفرن'));
@@ -90,9 +95,17 @@ describe('the drawer', () => {
     expect(seesNumbers('owner', options)).toBe(true);
   });
   it('has rows that add up to what must be in it', () => {
-    expect(
-      drawerRows({ openU: 100, openL: 1000, salesU: 50, salesL: 500, debts: 20, out: 30 }).at(-1)?.value,
-    ).toBe(`${usd(140)} و\u20661,500\u2069 ل.ل`);
+    const none = { debtsL: 0, outL: 0, takenU: 0, takenL: 0 };
+    const drawer = { openU: 100, openL: 1000, salesU: 50, salesL: 500, debtsU: 20, outU: 30 };
+    expect(drawerRows({ ...drawer, ...none }).at(-1)?.value).toBe(`${usd(140)} و\u20661,500\u2069 ل.ل`);
+    const moved = { debtsL: 5000, outL: 2000, takenU: 40, takenL: 1000 };
+    const rows = drawerRows({ ...drawer, ...moved });
+    expect(rows.at(-1)?.value).toBe(`${usd(100)} و\u20663,500\u2069 ل.ل`);
+    expect(rows.find((r) => r.label === 'سحب من الصندوق')?.value).toBe(`${usd(-40)} و\u2066-1,000\u2069 ل.ل`);
+  });
+  it('a closed shift says what was taken out of it', () => {
+    expect(takenText({ takenU: 5000, takenL: 2_000_000 })).toBe('\u2066$50\u2069 و\u20662,000,000\u2069 ل.ل');
+    expect(takenText({ takenU: 0, takenL: 0 })).toBe('');
   });
 });
 

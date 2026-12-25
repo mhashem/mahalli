@@ -34,6 +34,8 @@ export class FakeServer {
   /** Answer the next calls with these instead. */
   readonly replies: Reply[] = [];
   bad: (e: ShopEvent) => boolean = () => false;
+  /** Kinds of event that came after this server's release. */
+  unknown: string[] = [];
   /** Its time is too far ahead for now. */
   ahead: (e: ShopEvent) => boolean = () => false;
 
@@ -102,6 +104,13 @@ export class FakeServer {
       if (this.ahead(event) || waiting.holds(event)) {
         retry.push(event.id);
         waiting.add(event);
+        continue;
+      }
+      if (this.unknown.includes(event.type)) {
+        rejected.push({
+          id: event.id,
+          reason: `shape: unknown variant \`${event.type}\`, expected one of ...`,
+        });
         continue;
       }
       const foreign = event.type === 'undone' && !this.mayTakeBack(token, event.eventId);
