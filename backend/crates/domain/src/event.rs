@@ -116,6 +116,18 @@ pub struct Notes {
 }
 
 impl Notes {
+    /// An amount that was all dollars.
+    #[must_use]
+    pub const fn dollars(amount: i64, rate: i64) -> Self {
+        Self {
+            paid_u: amount,
+            paid_l: 0,
+            back_u: 0,
+            back_l: 0,
+            rate,
+        }
+    }
+
     #[must_use]
     pub const fn paid(&self) -> Cash {
         Cash {

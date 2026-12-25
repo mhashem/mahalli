@@ -62,14 +62,19 @@ pub const fn worth(cash: Cash, rate: i64) -> i64 {
     round_div(cash.u * rate + cash.l * 100, rate)
 }
 
-/// Notes given for something due: how much of it they pay, and what goes back. The rounded lira price pays all of it.
+/// Notes given for something due: how much of it they pay, and what goes back. After the dollars the lira price of the
+/// rest, rounded as people are shown it, pays all of it, and so does the rounded price of the whole.
 #[must_use]
 pub fn pay_off(due: i64, paid: Cash, rate: i64) -> (i64, Cash) {
-    let value = worth(paid, rate);
-    if value >= due || covers(due, paid, rate) {
+    let rest = due - paid.u;
+    if rest <= 0 {
         (due, change(due, paid, rate))
+    } else if paid.l >= to_lira(rest, rate) {
+        (due, change(rest, Cash { u: 0, l: paid.l }, rate))
+    } else if covers(due, paid, rate) {
+        (due, Cash::default())
     } else {
-        (value, Cash::default())
+        (worth(paid, rate).min(due), Cash::default())
     }
 }
 

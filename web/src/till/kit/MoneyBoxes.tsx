@@ -1,6 +1,6 @@
 import { lbp, usd, worth, type Cash } from '../../domain/money.ts';
 import { liraOf } from '../../domain/payment.ts';
-import { Field } from '../../ui/index.ts';
+import { Field, TwoPrices } from '../../ui/index.ts';
 import { typedCents, typedLira } from './typed.ts';
 
 export interface Boxes {
@@ -28,9 +28,13 @@ export interface MoneyBoxesProps {
   error?: string;
   focusHere?: boolean;
 }
-/** An amount in dollars, in lira or in some of each. Under each box stands what it is in the other currency. */
+/**
+ * An amount in dollars, in lira or in some of each. Under each box stands what it is in the other currency, and under
+ * both what they are together, so that nobody takes the second box for the same amount again.
+ */
 export function MoneyBoxes({ labels, value, onChange, rate, error, focusHere }: MoneyBoxesProps) {
-  const { u, l } = readBoxes(value, rate);
+  const { u, l, cash } = readBoxes(value, rate);
+  const total = u.value && l.value && cash ? worth(cash, rate) : 0;
   return (
     <div className="money-boxes">
       <Field
@@ -52,6 +56,11 @@ export function MoneyBoxes({ labels, value, onChange, rate, error, focusHere }: 
         hint={l.value ? `= ${usd(worth({ u: 0, l: l.value }, rate))}` : undefined}
         error={l.problem}
       />
+      {total > 0 && (
+        <output className="money-boxes__total">
+          <span>المجموع</span> <TwoPrices other={lbp(liraOf(total, rate))}>{usd(total)}</TwoPrices>
+        </output>
+      )}
     </div>
   );
 }

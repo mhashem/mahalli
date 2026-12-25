@@ -133,5 +133,5 @@ it('has a new STATE_VERSION when the same events add up to something else', () =
   const state = fold(EVERYTHING.map((body, i) => ({ ...body, id: `e${i}`, at: i, by: 'u' })));
   const print = createHash('sha256').update(JSON.stringify(state)).digest('hex').slice(0, 16);
   // It fails? Raise STATE_VERSION in domain/state.ts, or tills go on from sums of the old kind. Then change this.
-  expect([STATE_VERSION, print]).toEqual([3, '73249cbc6ccc5b3c']);
+  expect([STATE_VERSION, print]).toEqual([4, '3dff5e4195d8f719']);
 });

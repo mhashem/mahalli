@@ -2,6 +2,7 @@ import { invoiceLabel } from './invoice.ts';
 import type { Cash, Cents, Lira } from './money.ts';
 import type { Item, Notes, Options, ShopEvent } from './events.ts';
 import { Keyed } from './keyed.ts';
+import { dollarNotes } from './payment.ts';
 
 export type Sale = Extract<ShopEvent, { type: 'sold' }> & { refunded: boolean };
 export interface Move {
@@ -10,6 +11,8 @@ export interface Move {
   at: number;
   /** Of that moment, here and below. An event from a till that did not write it has the one that held then. */
   rate: number;
+  /** What was handed over. Only a payment has them */
+  notes?: Notes;
 }
 /** Cash that went out of the drawer without being an expense. */
 export interface Taken extends Cash {
@@ -22,6 +25,11 @@ export interface Customer {
   name: string;
   moves: Move[];
   balance: Cents;
+}
+export interface Supplier {
+  name: string;
+  owed: Cents;
+  moves: Move[];
 }
 export interface Shift {
   at: number;
@@ -53,7 +61,7 @@ export interface State {
   customers: Customer[];
   sales: Sale[];
   spent: { kind: string; amount: Cents; at: number; rate: number }[];
-  suppliers: { name: string; owed: Cents }[];
+  suppliers: Supplier[];
   taken: Taken[];
   drawer: Drawer;
   shifts: Shift[];
@@ -98,7 +106,7 @@ type Draft = Omit<State, 'items' | 'customers' | 'sales' | 'suppliers'> & {
   items: Keyed<Item>;
   customers: Keyed<Customer>;
   sales: Keyed<Sale>;
-  suppliers: Keyed<State['suppliers'][number]>;
+  suppliers: Keyed<Supplier>;
 };
 const thaw = (s: State): Draft => ({
   ...s,
@@ -128,15 +136,23 @@ const shelf = (d: Draft, lines: { itemId: string; qty: number }[], sign: 1 | -1)
   lines.forEach((l) =>
     edit(d.items, l.itemId, (i) => (i.stock === null ? i : { ...i, stock: i.stock + sign * l.qty })),
   );
-const owe = (d: Draft, name: string, amount: Cents) =>
-  d.suppliers.set({ name, owed: (d.suppliers.get(name)?.owed ?? 0) + amount });
+function owe(d: Draft, name: string, m: Move): void {
+  const old = d.suppliers.get(name);
+  d.suppliers.set({ name, owed: (old?.owed ?? 0) + m.amount, moves: [...(old?.moves ?? []), m] });
+}
 /** The notes of an amount and their rate. An event without them is from when it was all dollars. */
-const moved = (d: Draft, { amount, notes: n }: { amount: Cents; notes?: Notes }): Cash & { rate: number } =>
-  n ? { u: n.paidU - n.backU, l: n.paidL - n.backL, rate: n.rate } : { u: amount, l: 0, rate: d.rate };
-const payOut = (d: Draft, e: { amount: Cents; notes?: Notes }): number => {
-  const { u, l, rate } = moved(d, e);
-  d.drawer = { ...d.drawer, outU: d.drawer.outU + u, outL: d.drawer.outL + l };
-  return rate;
+const notesOf = (d: Draft, e: { amount: Cents; notes?: Notes }): Notes =>
+  e.notes ?? dollarNotes(e.amount, d.rate);
+const paid = (e: { amount: Cents; at: number }, notes: Notes): Move => ({
+  text: 'دفعة',
+  amount: -e.amount,
+  at: e.at,
+  rate: notes.rate,
+  notes,
+});
+const payOut = (d: Draft, n: Notes): void => {
+  const { outU, outL } = d.drawer;
+  d.drawer = { ...d.drawer, outU: outU + n.paidU - n.backU, outL: outL + n.paidL - n.backL };
 };
 /** Adds the money and the debt of a sale, or takes them away again for a refund. */
 function settle(d: Draft, v: Sale, sign: 1 | -1, text: string, at: number): void {
@@ -193,20 +209,23 @@ const on: On = {
     settle(d, sale, -1, `رجّع ${invoiceLabel(sale.no)}`, e.at);
   },
   debtPaid: (d, e) => {
-    const { u, l, rate } = moved(d, e);
-    move(d, e.customerId, { text: 'دفعة', amount: -e.amount, at: e.at, rate });
-    d.drawer = { ...d.drawer, debtsU: d.drawer.debtsU + u, debtsL: d.drawer.debtsL + l };
+    const n = notesOf(d, e);
+    move(d, e.customerId, paid(e, n));
+    const { debtsU, debtsL } = d.drawer;
+    d.drawer = { ...d.drawer, debtsU: debtsU + n.paidU - n.backU, debtsL: debtsL + n.paidL - n.backL };
   },
   debtBefore: (d, e) => move(d, e.customerId, { text: 'من قبل', amount: e.amount, at: e.at, rate: e.rate }),
   spent: (d, e) => {
-    d.spent.push({ kind: e.kind, amount: e.amount, at: e.at, rate: payOut(d, e) });
+    const n = notesOf(d, e);
+    d.spent.push({ kind: e.kind, amount: e.amount, at: e.at, rate: n.rate });
+    payOut(d, n);
   },
-  supplierBilled: (d, e) => {
-    owe(d, e.name, e.amount);
-  },
+  supplierBilled: (d, e) =>
+    owe(d, e.name, { text: 'فاتورة', amount: e.amount, at: e.at, rate: e.rate ?? d.rate }),
   supplierPaid: (d, e) => {
-    owe(d, e.name, -e.amount);
-    payOut(d, e);
+    const n = notesOf(d, e);
+    owe(d, e.name, paid(e, n));
+    payOut(d, n);
   },
   cashTaken: (d, e) => {
     d.taken.push({ u: e.tookU, l: e.tookL, note: e.note, at: e.at, rate: e.rate });
@@ -244,7 +263,7 @@ export const undoneIds = (events: readonly ShopEvent[]): string[] =>
   events.flatMap((e) => (e.type === 'undone' ? [e.eventId] : []));
 
 /** Raise it whenever the same events would add up to something else, so tills drop the sums they kept. */
-export const STATE_VERSION = 3;
+export const STATE_VERSION = 4;
 
 /** Adds more events to a finished state. What `undone` names does not count; none of it may be in `s` already. */
 export function extend(s: State, events: readonly ShopEvent[], undone: ReadonlySet<string>): State {

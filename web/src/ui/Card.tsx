@@ -61,6 +61,8 @@ export interface Fact {
   /** Needed when two rows have the same label */
   id?: string | number;
   label: string;
+  /** Smaller, under the name */
+  note?: ReactNode;
   value: ReactNode;
 }
 /** Names and values, one under the other. */
@@ -69,7 +71,10 @@ export function Facts({ rows }: { rows: readonly Fact[] }) {
     <dl className="mh-facts">
       {rows.map((r) => (
         <div key={r.id ?? r.label}>
-          <dt>{r.label}</dt>
+          <dt>
+            {r.label}
+            {r.note && <span className="mh-meta">{r.note}</span>}
+          </dt>
           <dd>{r.value}</dd>
         </div>
       ))}

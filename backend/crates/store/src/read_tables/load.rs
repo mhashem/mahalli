@@ -212,6 +212,7 @@ async fn suppliers(
         let supplier = Supplier {
             name: name.clone(),
             owed,
+            moves: Vec::new(),
         };
         tally.state.suppliers.insert(name, supplier);
     }

@@ -8,7 +8,7 @@ use indexmap::IndexMap;
 use serde::{Serialize, Serializer};
 use uuid::Uuid;
 
-use crate::event::{Body, ItemInfo, Options, Pay, ShopEvent, Sold};
+use crate::event::{Body, ItemInfo, Notes, Options, Pay, ShopEvent, Sold};
 use crate::invoice::invoice_label;
 use crate::keyed::Keyed;
 use crate::money::Cash;
@@ -61,6 +61,9 @@ pub struct Move {
     pub at: i64,
     /// Of that moment, here and below. An event from a till that did not write it has the one that held then.
     pub rate: i64,
+    /// What was handed over. Only a payment has them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<Notes>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -96,6 +99,7 @@ pub struct Taken {
 pub struct Supplier {
     pub name: String,
     pub owed: i64,
+    pub moves: Vec<Move>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
@@ -311,21 +315,27 @@ impl State {
             self.set_stock(&line.item_id, |old| old.map(|n| n - sign * line.qty));
         }
         if let (Pay::Debt, Some(customer_id)) = (sold.pay, &sold.customer_id) {
-            self.move_debt(customer_id, text, sign * sold.total, at, sold.rate);
+            let amount = sign * sold.total;
+            let rate = sold.rate;
+            self.move_debt(
+                customer_id,
+                Move {
+                    text,
+                    amount,
+                    at,
+                    rate,
+                    notes: None,
+                },
+            );
         }
         self.drawer.sales_u += sign * (sold.paid_u - sold.back_u);
         self.drawer.sales_l += sign * (sold.paid_l - sold.back_l);
     }
 
-    fn move_debt(&mut self, customer_id: &str, text: String, amount: i64, at: i64, rate: i64) {
+    fn move_debt(&mut self, customer_id: &str, one: Move) {
         if let Some(customer) = self.customers.get_mut(customer_id) {
-            customer.moves.push(Move {
-                text,
-                amount,
-                at,
-                rate,
-            });
-            customer.balance += amount;
+            customer.balance += one.amount;
+            customer.moves.push(one);
         }
     }
 

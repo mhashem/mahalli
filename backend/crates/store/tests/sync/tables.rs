@@ -84,13 +84,17 @@ pub async fn events(db: &PgPool, branch: Uuid) -> Vec<ShopEvent> {
 
 pub async fn assert_add_up(db: &PgPool, branch: Uuid, about: &str) {
     let mut expected = serde_json::to_value(fold(&events(db, branch).await)).unwrap();
-    // no report reads the rate of these, so the tables leave it in the events
+    // no report reads the rate and the notes of these, nor the moves of a supplier: the tables leave them in the events
     let moves = expected["customers"].as_array_mut().unwrap().iter_mut();
     let moves = moves.flat_map(|c| c["moves"].as_array_mut().unwrap());
     let moves: Vec<&mut Value> = moves.collect();
-    moves
-        .into_iter()
-        .for_each(|m| drop(m.as_object_mut().unwrap().remove("rate")));
+    for one in moves {
+        let one = one.as_object_mut().unwrap();
+        one.remove("rate");
+        one.remove("notes");
+    }
+    let suppliers = expected["suppliers"].as_array_mut().unwrap().iter_mut();
+    suppliers.for_each(|x| drop(x.as_object_mut().unwrap().remove("moves")));
     let spent = expected["spent"].as_array_mut().unwrap().iter_mut();
     spent.for_each(|x| drop(x.as_object_mut().unwrap().remove("rate")));
     let kept: Value = sqlx::query_scalar(STATE)

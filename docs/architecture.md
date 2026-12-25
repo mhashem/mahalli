@@ -35,9 +35,9 @@ Stock may go below zero when two offline tills sell the last piece. That is true
 Prices and debts are in dollars. Money that moves is written in the notes that moved, with the rate of that moment, so a later change of rate changes nothing that happened:
 
 - `sold` has always had them. `debtPaid`, `spent` and `supplierPaid` keep `amount` in cents and hold `notes` (`paidU`, `paidL`, `backU`, `backL`, `rate`). An event without `notes` is from an older till: it means what it meant, that `amount` moved in dollars, and counts at the rate that held at its place in the list.
-- `amount` is what the notes pay. The rounded lira price pays the whole of what is due (`payOff` and `pay_off`), so nothing is left over; what is given beyond that goes back, as with a sale.
+- `amount` is what the notes pay. The rounded lira price pays the whole of what is due (`payOff` and `pay_off`). When a part is given in dollars, the lira that the till shows for the rest (`left`) pay the rest too, for any debt and rate, so nothing is left over; what is given beyond that goes back.
 - `debtBefore` is a debt from the shop's paper book: no sale, nothing in the drawer. `cashTaken` is money the owner takes home: the drawer goes down, the profit does not.
-- The drawer goes up and down by notes, dollars and lira apart. Screens show what happened with its lira at its own rate, and what is still owed at the rate of today.
+- The drawer goes up and down by notes, dollars and lira apart. Screens show what happened with its lira at its own rate, and what is still owed at the rate of today. The `moves` of a customer and of a supplier keep the notes of each payment; the server's tables do not, no report reads them.
 
 ### A new kind of event
 

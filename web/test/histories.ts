@@ -194,7 +194,7 @@ function history(seed: number): History {
   };
   for (const type of ['branchOpened', 'itemSaved', 'itemSaved', 'stockCounted', 'customerSaved'] as const)
     add(type);
-  for (let left = r.int(10, 30); left > 0; left--) {
+  for (let more = r.int(10, 30); more > 0; more--) {
     if (r.chance(6)) events.push(r.pick(events));
     else add(r.pick(OFTEN));
   }

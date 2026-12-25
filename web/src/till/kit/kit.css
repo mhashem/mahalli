@@ -99,6 +99,45 @@
   align-items: start;
   gap: 12px;
 }
+.money-boxes__total {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 18px;
+  font-weight: 700;
+}
+/* what comes of the notes that are typed */
+.after {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-height: 60px;
+  padding: 10px 16px;
+  border-radius: var(--radius-button);
+  background: var(--surface-sunken);
+  font-size: 18px;
+  font-weight: 600;
+}
+.after--back {
+  background: var(--sun);
+  color: var(--on-sun);
+}
+/* a word before saving; it does not stop anyone */
+.short {
+  display: block;
+  padding: 10px 16px;
+  border-radius: var(--radius-button);
+  background: var(--danger-soft);
+  color: var(--on-danger-soft);
+  font-weight: 600;
+}
+.moves__paid {
+  color: var(--ok);
+}
 /* the design's middle size: as wide as a card, and lower than the one button of a sale */
 .mh-btn.save {
   min-height: 58px;

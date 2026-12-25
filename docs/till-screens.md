@@ -31,6 +31,8 @@ For who adds or changes a screen in `web/src/till`. The data comes from `useTill
 - `useWrite()`: `write(body, said)` records one thing, says it and offers to take that very thing back. `writeAll(bodies, said, back)` does it for things that belong together; the log takes back only its last event, so `back` gives the events that put things as they were. A second tap while the first is being written does nothing.
 - `typedCents`, `typedLira`, `typedCount`, `typedRate`: what a box holds, or what to do about it, within the limits of the server.
 - `MoneyBoxes` is an amount in dollars, lira or both, with the other currency under each; `readBoxes` gives the notes, `MoneySheet` asks for them. `pay` and `spend` (`domain/payment.ts`) make the `amount` and `notes` of an event from them.
+- `After` says what is left after the notes that are typed, or what goes back; the lira it shows pay all of the rest. `Shortage` (`drawer/`) is the word before saving when the drawer does not have the notes that go out: every sheet that takes money out of the drawer shows it, and nothing is blocked.
+- `Moves` is what made a debt bigger and smaller, with the notes of each payment, for customers and suppliers.
 - `Both` shows dollars with their lira: give it the rate of the event, or today's for what is still owed.
 - `AmountSheet` asks for one number, `useMore` shows a long list 100 at a time, `useNames` gives the name of a person.
 

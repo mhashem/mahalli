@@ -2,14 +2,27 @@ import { useState } from 'react';
 import { useNow } from '../../app/useNow.ts';
 import { useTill } from '../../app/useTill.ts';
 import { MAX_NAME } from '../../domain/limits.ts';
-import { cash as cashText } from '../../domain/money.ts';
+import { cash as cashText, type Cash } from '../../domain/money.ts';
 import { expected } from '../../domain/state.ts';
 import { Button, Card, Facts, Field, Money } from '../../ui/index.ts';
 import { NotesWorth } from '../kit/Both.tsx';
 import { MoneySheet } from '../kit/MoneySheet.tsx';
 import { useWrite } from '../kit/useWrite.ts';
 import { clock } from '../receipt/text.ts';
-import { both } from './count.ts';
+import { both, shortage } from './count.ts';
+import { Shortage } from './Shortage.tsx';
+
+/** What stays in the drawer, or a clear word instead of a number below zero. */
+function Rest({ took }: { took: Cash }) {
+  const there = expected(useTill().state.drawer);
+  const lacks = shortage(there, took);
+  if (lacks.u || lacks.l) return <Shortage out={took} />;
+  return (
+    <p>
+      بيبقى بالصندوق <Money>{both({ u: there.u - took.u, l: there.l - took.l })}</Money>
+    </p>
+  );
+}
 
 /** The owner takes money home. It is not an expense, so it does not lower the profit. */
 export function TakeCash() {
@@ -22,7 +35,6 @@ export function TakeCash() {
     setOpen(false);
     setNote('');
   };
-  const there = expected(state.drawer);
   return (
     <>
       <Button wide className="save" onClick={() => setOpen(true)}>
@@ -34,12 +46,7 @@ export function TakeCash() {
           labels={['دولار', 'ليرة']}
           rate={rate}
           action="سجّل السحب"
-          renderOutcome={(took) => (
-            <p>
-              بيبقى بالصندوق{' '}
-              <Money>{both({ u: there.u - (took?.u ?? 0), l: there.l - (took?.l ?? 0) })}</Money>
-            </p>
-          )}
+          renderOutcome={(took) => <Rest took={took ?? { u: 0, l: 0 }} />}
           onDone={(took) => {
             close();
             void write(

@@ -32,3 +32,11 @@
 .supplier .mh-meta {
   display: block;
 }
+.supplier__all {
+  display: grid;
+  gap: 8px;
+}
+.supplier__owed {
+  font-size: 22px;
+  font-weight: 700;
+}

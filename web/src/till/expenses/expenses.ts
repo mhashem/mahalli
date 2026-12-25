@@ -1,8 +1,7 @@
 import { liraOf } from '../../domain/payment.ts';
-import type { State } from '../../domain/state.ts';
+import type { State, Supplier } from '../../domain/state.ts';
 
 type Spent = State['spent'];
-export type Supplier = State['suppliers'][number];
 
 export const OTHER = 'غيرو';
 export const KINDS = ['كهربا', 'إيجار', 'معاش', 'توصيل', OTHER].map((id) => ({ id, label: id }));

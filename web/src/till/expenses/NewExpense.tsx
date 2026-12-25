@@ -3,6 +3,7 @@ import { useTill } from '../../app/useTill.ts';
 import { MAX_NAME } from '../../domain/limits.ts';
 import { spend } from '../../domain/payment.ts';
 import { Button, Card, Chips, Field } from '../../ui/index.ts';
+import { Shortage } from '../drawer/Shortage.tsx';
 import { EMPTY, MoneyBoxes, readBoxes } from '../kit/MoneyBoxes.tsx';
 import { useWrite } from '../kit/useWrite.ts';
 import { KINDS, OTHER } from './expenses.ts';
@@ -49,6 +50,7 @@ export function NewExpense() {
           onChange={(boxes) => setTyped({ ...typed, boxes })}
           error={asked && !cash ? 'اكتب المبلغ' : undefined}
         />
+        {cash && <Shortage out={cash} />}
         <Button kind="action" type="submit" className="save" wide>
           سجّل المصروف
         </Button>

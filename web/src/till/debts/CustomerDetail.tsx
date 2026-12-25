@@ -3,13 +3,11 @@ import { useTill } from '../../app/useTill.ts';
 import { lbp, toLira, type Cash } from '../../domain/money.ts';
 import { inDollars, pay as payWith } from '../../domain/payment.ts';
 import type { Customer } from '../../domain/state.ts';
-import { Button, Facts, Key } from '../../ui/index.ts';
+import { Button, Key } from '../../ui/index.ts';
 import { Balance } from '../kit/Balance.tsx';
-import { Both } from '../kit/Both.tsx';
 import { MoneySheet } from '../kit/MoneySheet.tsx';
-import { useMore } from '../kit/More.tsx';
+import { Moves } from '../kit/Moves.tsx';
 import { useWrite } from '../kit/useWrite.ts';
-import { day } from '../receipt/text.ts';
 import { debtBefore, KEYS } from './debts.ts';
 import { NameSheet } from './NameSheet.tsx';
 import { paidText, PaySheet } from './PaySheet.tsx';
@@ -67,27 +65,6 @@ function Paying({ customer }: { customer: Customer }) {
   );
 }
 
-function Moves({ customer }: { customer: Customer }) {
-  const { shown, more } = useMore(customer.moves.map((m, i) => ({ ...m, id: i })).toReversed(), 30);
-  if (shown.length === 0) return <p className="mh-meta">ما في حركة بعد</p>;
-  return (
-    <>
-      <Facts
-        rows={shown.map((m) => ({
-          id: m.id,
-          label: `${m.text} · \u2066${day(m.at)}\u2069`,
-          value: (
-            <span className={m.amount < 0 ? 'debts__in' : undefined}>
-              <Both cents={m.amount} rate={m.rate} />
-            </span>
-          ),
-        }))}
-      />
-      {more}
-    </>
-  );
-}
-
 /** What they owed on paper before, or for something that was not sold here. */
 function Before({ customer, onClose }: { customer: Customer; onClose: () => void }) {
   const { rate } = useTill().state;
@@ -120,7 +97,7 @@ export function CustomerDetail({ customer }: { customer: Customer }) {
       </p>
       {customer.balance < 0 ? <p>منحسمها لما يشتري عالدفتر المرة الجاي.</p> : <Paying customer={customer} />}
       <h3 className="side__ask">الحركة</h3>
-      <Moves customer={customer} />
+      <Moves of={customer.moves} paid="دفع" />
       <div className="debts__more">
         <Button small onClick={() => setOpen('before')}>
           عليه من قبل
