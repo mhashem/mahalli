@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useTill } from '../../app/useTill.ts';
+import { useIsScan } from '../scan/useScanner.ts';
 import { setLastUser } from '../settings.ts';
 import { rightPin, waitLeft, wrongPin } from './pin-guard.ts';
+
+const WRONG = 'الرقم غلط، جرّب مرة تانية';
+const NOT_A_PIN = 'هيدا barcode. اكتب رقمك السرّي.';
 
 export interface PinState {
   try: (userId: string, pin: string) => void;
@@ -13,7 +17,8 @@ export interface PinState {
 export function usePin(): PinState {
   const { signIn } = useTill();
   const [checking, setChecking] = useState(false);
-  const [wrong, setWrong] = useState(false);
+  const isScan = useIsScan();
+  const [problem, setProblem] = useState<string>();
   const [left, setLeft] = useState(waitLeft);
   const waiting = left > 0;
   useEffect(() => {
@@ -27,13 +32,14 @@ export function usePin(): PinState {
     if (wait > 0) return setLeft(wait);
     setChecking(true);
     try {
+      if (await isScan()) return setProblem(NOT_A_PIN);
       if (await signIn(userId, pin)) {
         rightPin();
         setLastUser(userId);
         return;
       }
       wrongPin();
-      setWrong(true);
+      setProblem(WRONG);
       setLeft(waitLeft());
     } finally {
       setChecking(false);
@@ -43,6 +49,6 @@ export function usePin(): PinState {
   return {
     try: (userId, pin) => void attempt(userId, pin),
     disabled: checking || waiting,
-    message: waiting ? wait : wrong ? 'الرقم غلط، جرّب مرة تانية' : undefined,
+    message: waiting ? wait : problem,
   };
 }

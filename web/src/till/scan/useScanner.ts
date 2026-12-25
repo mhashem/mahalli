@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef } from 'react';
 import { MAX_ID } from '../../domain/limits.ts';
 
 /**
@@ -90,5 +90,30 @@ export function useNoScan(remember: () => () => void): void {
     };
     addEventListener('keydown', listen, true);
     return () => removeEventListener('keydown', listen, true);
+  }, []);
+}
+
+/**
+ * For a place that acts on its last key by itself, as the PIN does, when a scanner's Enter has not come yet. Answers
+ * whether that key was a scanner's: more keys follow it at once. Only after a key as fast as a scanner's does it wait.
+ */
+export function useIsScan(): () => Promise<boolean> {
+  const last = useRef({ at: -Infinity, fast: false });
+  useEffect(() => {
+    const listen = () => {
+      const at = performance.now();
+      last.current = { at, fast: at - last.current.at <= FAST };
+    };
+    addEventListener('keydown', listen, true);
+    return () => removeEventListener('keydown', listen, true);
+  }, []);
+  return useCallback(async () => {
+    const { at, fast } = last.current;
+    if (!fast || performance.now() - at > FAST) return false;
+    for (let seen = NaN; seen !== last.current.at;) {
+      seen = last.current.at;
+      await new Promise((later) => setTimeout(later, STUMBLE));
+    }
+    return last.current.at !== at;
   }, []);
 }

@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useToast } from '../../app/ToastHost.tsx';
 import { useTill } from '../../app/useTill.ts';
+import { useWide } from '../../app/useWide.ts';
 import { cartLines, saleLira } from '../../domain/sale.ts';
 import type { State } from '../../domain/state.ts';
 import { talkToCustomer, type ForCustomer } from '../customer/channel.ts';
 import { CameraDialog } from '../scan/CameraDialog.tsx';
 import { canScan, GOODS } from '../scan/camera.ts';
 import { sameCode, useScanner } from '../scan/useScanner.ts';
+import { useBack } from '../../ui/useBack.ts';
 import { Done } from './Done.tsx';
 import { due, type Flow } from './flow.ts';
 import { Invoice } from './Invoice.tsx';
@@ -50,6 +52,13 @@ function useCustomerDisplay(shown: ForCustomer): void {
     latest.current = shown;
     channel.current?.show(shown);
   }, [shown]);
+}
+
+/** Back goes from the money to the invoice, and on a phone from the invoice to the shelf. A finished sale is left. */
+function useWayBack({ flow, close, backToCart, next }: Sale): void {
+  const wide = useWide();
+  useBack(flow.open && !wide, close);
+  useBack(flow.step !== 'cart', flow.step === 'pay' ? backToCart : next);
 }
 
 function Overlay({
@@ -120,6 +129,7 @@ function Side({ sale, onOver }: { sale: Sale; onOver: (over: Over) => void }) {
 export function Sell() {
   const { state } = useTill();
   const sale = useSale();
+  useWayBack(sale);
   const say = useToast();
   const [query, setQuery] = useState('');
   const [over, setOver] = useState<Over | null>(null);
