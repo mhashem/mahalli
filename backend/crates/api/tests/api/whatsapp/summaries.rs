@@ -13,7 +13,7 @@ const HOUR: Duration = Duration::from_secs(3600);
 async fn choose(who: &Client<'_>, hour: Value) {
     let reply = who.patch("/me/summary", json!({ "hour": hour })).await;
     assert_eq!((reply.status, &reply.body["hour"]), (200, &hour));
-    assert_eq!(who.get("/me/summary").await.body, json!({ "hour": hour }));
+    assert_eq!(who.get("/me/summary").await.body, reply.body);
 }
 
 impl World {
@@ -43,7 +43,10 @@ async fn it_goes_out_once_a_day_at_the_hour_that_each_chose(db: PgPool) {
     sell(&world.server, &owner, &second, 70_000, 0).await;
     owner.create("/users", manager("03 000 002", &[&first])).await;
     let manager = world.server.sign_in("03 000 002", &PASSWORD).await;
-    assert_eq!(owner.get("/me/summary").await.body, json!({ "hour": null }));
+    let none = json!({ "hour": null, "waitingForMessage": false });
+    assert_eq!(owner.get("/me/summary").await.body, none);
+    world.greet("9613000001").await;
+    world.greet("9613000002").await;
     choose(&owner, json!(21)).await;
     choose(&manager, json!(22)).await;
 
@@ -79,6 +82,7 @@ async fn two_servers_at_once_send_one(db: PgPool) {
     for n in 1..=5 {
         let owner = world.server.owner(&format!("03 000 00{n}")).await;
         choose(&owner, json!(21)).await;
+        world.greet(&format!("961300000{n}")).await;
     }
     world.server.pass(11 * HOUR);
     let (a, b) = (world.whatsapp.clone(), world.whatsapp.clone());
@@ -92,6 +96,7 @@ async fn two_servers_at_once_send_one(db: PgPool) {
 async fn a_server_that_was_down_at_the_hour_sends_it_the_same_day(db: PgPool) {
     let world = World::new(db);
     let owner = world.server.owner("03 000 001").await;
+    world.greet("9613000001").await;
     choose(&owner, json!(19)).await;
     // Down from before 19:00 until 23:30.
     world.server.pass(13 * HOUR + HOUR / 2);
@@ -108,6 +113,7 @@ async fn in_the_morning_it_tells_of_yesterday(db: PgPool) {
     let world = World::new(db);
     let owner = world.server.owner("03 000 001").await;
     sell(&world.server, &owner, &owner.first_branch().await, 1_234, 4).await;
+    world.greet("9613000001").await;
     choose(&owner, json!(8)).await;
     assert_eq!(
         world.round().await[0].1[1..3],
@@ -127,6 +133,8 @@ async fn it_stops_when_they_say_so_or_are_turned_off(db: PgPool) {
     let first = owner.first_branch().await;
     let user = owner.create("/users", manager("03 000 002", &[&first])).await;
     let manager = world.server.sign_in("03 000 002", &PASSWORD).await;
+    world.greet("9613000001").await;
+    world.greet("9613000002").await;
     choose(&manager, json!(12)).await;
     choose(&owner, json!(12)).await;
     choose(&owner, Value::Null).await;
@@ -151,6 +159,8 @@ async fn a_night_that_changes_the_clock_has_one_summary(db: PgPool) {
     let world = World::new(db);
     let at_midnight = world.server.owner("03 000 001").await;
     world.server.owner("03 000 002").await;
+    world.greet("9613000001").await;
+    world.greet("9613000002").await;
     choose(&at_midnight, json!(0)).await;
     let round = async || {
         let sent = world.round().await.into_iter();
@@ -185,4 +195,39 @@ async fn a_night_that_changes_the_clock_has_one_summary(db: PgPool) {
     assert_eq!(round().await, []);
     world.server.pass(HOUR);
     assert_eq!(round().await, of(midnight, "2026-10-24"));
+}
+
+/// Nobody checks at sign-up whose phone it is, so an hour alone must not make us write to it.
+#[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
+async fn only_a_phone_that_wrote_to_us_gets_it(db: PgPool) {
+    let world = World::new(db);
+    let waiting = json!({ "hour": 8, "waitingForMessage": true });
+    let ready = json!({ "hour": 8, "waitingForMessage": false });
+    // Before anyone had this phone here, so it says nothing about who signs up with it.
+    world.greet("9613000001").await;
+    let owner = world.server.owner("03 000 001").await;
+    let state = async || owner.get("/me/summary").await.body;
+    let chosen = owner.patch("/me/summary", json!({ "hour": 8 })).await;
+    assert_eq!((chosen.status, &chosen.body), (200, &waiting));
+    assert_eq!(world.round().await, []);
+    world.greet("9613000001").await;
+    assert_eq!(state().await, ready);
+    assert_eq!(world.round().await.len(), 1);
+
+    let id = owner.get("/me").await.id_at("/user/id");
+    let move_to = async |phone: &str| {
+        let reply = owner.patch(&format!("/users/{id}"), json!({ "phone": phone })).await;
+        assert_eq!(reply.status, 200, "{}", reply.body);
+    };
+    move_to("03 000 001").await;
+    assert_eq!(state().await, ready, "it is the same phone");
+    // Away and back: whoever has it now is asked again.
+    for phone in ["03 000 002", "03 000 001"] {
+        move_to(phone).await;
+        world.server.pass(24 * HOUR);
+        assert_eq!(state().await, waiting, "{phone}");
+        assert_eq!(world.round().await, [], "{phone}");
+    }
+    world.greet("9613000001").await;
+    assert_eq!(world.round().await.len(), 1);
 }

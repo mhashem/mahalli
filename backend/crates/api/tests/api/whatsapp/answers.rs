@@ -252,3 +252,28 @@ async fn an_answer_that_waited_is_not_sent_to_someone_stopped_since(db: PgPool) 
             .await;
     }
 }
+
+#[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
+async fn after_20_answers_in_an_hour_comes_one_line_and_then_silence(db: PgPool) {
+    let world = World::with_assistant(db, Some(Arc::new(Says(Ok("today")))));
+    let owner = world.server.owner("03 000 001").await;
+    let first = owner.first_branch().await;
+    owner.create("/users", manager("03 000 002", &[&first])).await;
+    for n in 0..20 {
+        let text = world.ask(OWNER, if n % 2 == 0 { "1" } else { "كيف الشغل" }).await;
+        assert!(text.contains("2026-01-01"), "{n}: {text}");
+    }
+    let enough = world.ask(OWNER, "1").await;
+    assert!(!enough.contains('$') && !enough.contains('\n'), "{enough}");
+    let silent = async |id: &str| {
+        world.receive(id, OWNER, "1").await;
+        world.work().await;
+        assert_eq!(world.sent.take(), [], "{id}");
+    };
+    silent("a").await;
+    world.server.pass(Duration::from_secs(3599));
+    silent("b").await;
+    assert!(world.ask(MANAGER, "1").await.contains('$'), "each has their own");
+    world.server.pass(Duration::from_secs(1));
+    assert!(world.ask(OWNER, "1").await.contains('$'));
+}

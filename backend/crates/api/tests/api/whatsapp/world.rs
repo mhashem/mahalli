@@ -82,6 +82,11 @@ impl World {
         self.whatsapp.send_messages().await;
     }
 
+    /// Writes to us for the first time, without which nobody gets a summary.
+    pub async fn greet(&self, from: &str) {
+        self.ask(from, "مرحبا").await;
+    }
+
     /// Asks, and gives back the one text that came.
     pub async fn ask(&self, from: &str, text: &str) -> String {
         let id = uuid::Uuid::new_v4().to_string();

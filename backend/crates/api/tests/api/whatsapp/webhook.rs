@@ -150,5 +150,6 @@ async fn many_messages_at_once_are_each_kept_once(db: PgPool) {
     let (one, two) = (world.whatsapp.clone(), world.whatsapp.clone());
     tokio::join!(one.answer_questions(), two.answer_questions());
     tokio::join!(one.send_messages(), two.send_messages());
-    assert_eq!(world.sent.take().len(), 50);
+    assert_eq!(world.server.count(STORED).await, 50);
+    assert_eq!(world.sent.take().len(), 21, "20 answers in an hour, and that it is enough");
 }
