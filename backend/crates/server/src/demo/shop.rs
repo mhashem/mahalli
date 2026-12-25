@@ -29,17 +29,24 @@ impl Person {
 pub async fn open(state: AppState, password: &str, now: OffsetDateTime) -> anyhow::Result<Vec<Person>> {
     let people = ["كريم", "رنا", "علي", "مايا"].map(Person::new);
     let [owner, manager, first_cashier, second_cashier] = &people;
-    let (portal, me) = sign_up(state, owner, password).await?;
+    let (portal, me) = sign_up(state, owner, password)
+        .await
+        .context("no demo was made")?;
     let shop = Shop {
         portal,
         month: Month::new(now, RATE),
         owner: text(&me, "/user/id")?.parse()?,
         square: text(&me, "/branches/0/id")?.to_owned(),
     };
-    let pin = json!({ "pin": owner.pin });
-    shop.portal.patch(&format!("/users/{}", shop.owner), &pin).await?;
-    shop.fill_square(manager, first_cashier, password).await?;
-    shop.fill_harbour(second_cashier).await?;
+    let filled = async {
+        let pin = json!({ "pin": owner.pin });
+        shop.portal.patch(&format!("/users/{}", shop.owner), &pin).await?;
+        shop.fill_square(manager, first_cashier, password).await?;
+        shop.fill_harbour(second_cashier).await
+    };
+    filled
+        .await
+        .context("the demo stopped halfway: its account is there, but not all of its month")?;
     Ok(people.into())
 }
 

@@ -178,10 +178,37 @@ async fn the_demo_keeps_away_from_other_accounts_unless_told(db: PgPool) {
 
     let short = demo(&db, &["--beside-others"], "short");
     assert!(!short.status.success(), "the password rules hold here too");
+    assert!(text(&short.stderr).contains("no demo was made"), "{short:?}");
     let wrong = demo(&db, &["--force"], PASSWORD);
     assert!(text(&wrong.stderr).contains("usage"), "{wrong:?}");
     assert_eq!(count(&db, "select count(*) from accounts").await, 1);
 
     assert!(demo(&db, &["--beside-others"], PASSWORD).status.success());
     assert_eq!(count(&db, "select count(*) from accounts").await, 2);
+}
+
+/// Someone may run it with the address of a real database at hand, which an older release still works on.
+#[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
+async fn a_database_that_is_refused_is_not_even_migrated(db: PgPool) {
+    let older = "insert into accounts (name) values ('a real shop');
+                 alter table subscriptions drop paid_day;
+                 drop index accounts_newest;
+                 delete from _sqlx_migrations where version = 1401";
+    sqlx::raw_sql(older).execute(&db).await.unwrap();
+    let refused = demo(&db, &[], PASSWORD);
+    assert!(text(&refused.stderr).contains("--beside-others"), "{refused:?}");
+    let newer = "select count(*) from _sqlx_migrations where version = 1401";
+    assert_eq!(count(&db, newer).await, 0);
+}
+
+/// An account cannot be deleted, so half a demo would stay beside the real ones for good.
+#[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
+async fn a_phone_that_is_taken_stops_the_demo_before_it_begins(db: PgPool) {
+    let shop = "with a as (insert into accounts (name) values ('a real shop') returning id)
+                insert into users (account_id, name, role, phone, password_hash, active)
+                select id, 'someone', 'manager', '+9613000101', 'x', false from a";
+    sqlx::query(shop).execute(&db).await.unwrap();
+    let refused = demo(&db, &["--beside-others"], PASSWORD);
+    assert!(text(&refused.stderr).contains("+9613000101"), "{refused:?}");
+    assert_eq!(count(&db, "select count(*) from accounts").await, 1);
 }

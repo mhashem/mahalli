@@ -16,7 +16,7 @@ The server against the [OWASP API Security Top 10 (2023)](https://owasp.org/API-
 
 **Risk.** Guessing passwords, stealing a session or a token, learning which phones are customers.
 
-**What stops it.** Argon2id for passwords. Sessions and till tokens are 256 random bits, and only their SHA-256 is stored. The cookie is `HttpOnly; Secure; SameSite=Strict`, and every change needs the header `X-Mahalli: 1`. Five failures for a phone and 30 for an address in 15 minutes, counted before the password is looked at. An unknown phone costs the same work as a wrong password. A new password ends the other sessions.
+**What stops it.** Argon2id for passwords. Sessions and till tokens are 256 random bits, and only their SHA-256 is stored. The cookie is `HttpOnly; Secure; SameSite=Strict`, and every change except a till's needs the header `X-Mahalli: 1` (a till sends no cookie, so another site cannot speak for it). Five failures for a phone and 30 for an address in 15 minutes, counted before the password is looked at. An unknown phone costs the same work as a wrong password. A new password ends the other sessions.
 
 **Tests.** All of `login_limit`; `admin_sign_in::admin_guesses_are_limited_and_do_not_lock_the_portal`; `secrets::a_stolen_database_holds_no_password_pin_or_token`; `secrets::an_unknown_phone_costs_as_much_work_as_a_wrong_password`; `accounts::the_session_cookie_is_out_of_reach_of_scripts_and_other_sites`; `accounts::a_session_ends_after_thirty_days`; `accounts::a_new_password_ends_the_other_sessions`; `address::a_forged_address_does_not_get_past_the_limit`.
 
@@ -24,7 +24,9 @@ The server against the [OWASP API Security Top 10 (2023)](https://owasp.org/API-
 - No second factor, for platform admins either.
 - Nobody checks that a phone belongs to who signs up with it, and a forgotten password has no way back by itself.
 - Someone can keep an owner from signing in to the portal by failing 5 times every 15 minutes. Tills go on.
-- Sign-up says when a phone is in use; the limit of 30 for an address makes that slow, not impossible.
+- Sign-up says when a phone is in use; the limit of 30 for an address makes that slow, not impossible. An owner who adds a person is told the same, and nothing limits that.
+- People behind one address of a phone network share its 30 failed sign-ins and its 30 sign-ups, so one of them can use these up for all.
+- A till's token has no end. It holds until someone revokes the till.
 - A 4-digit pin on a stolen till can be tried out from its stored hash. It says who sells and opens nothing on the server.
 
 ## 3. Broken object property level authorization
@@ -33,7 +35,7 @@ The server against the [OWASP API Security Top 10 (2023)](https://owasp.org/API-
 
 **What stops it.** Requests and answers are types of their own, never a row of the database, so a field that is not written there is neither read nor sent. An owner cannot set their own password without the present one.
 
-**Tests.** `admin_privacy::no_admin_answer_holds_what_a_shop_sells` walks every admin answer; `users::an_owner_adds_people_and_no_answer_shows_a_secret`; `users::ones_own_password_changes_only_with_the_current_one`.
+**Tests.** `accounts::a_field_that_is_not_the_callers_to_set_changes_nothing`; `admin_privacy::no_admin_answer_holds_what_a_shop_sells` walks every admin answer; `users::an_owner_adds_people_and_no_answer_shows_a_secret`; `users::ones_own_password_changes_only_with_the_current_one`.
 
 **Remains.** Unknown fields in a request are ignored and not refused. A till gets the pin hashes of its own branch, because it checks pins without a network.
 
@@ -79,11 +81,13 @@ The server against the [OWASP API Security Top 10 (2023)](https://owasp.org/API-
 
 **Risk.** An open metrics page, missing headers, details in errors, personal data in logs, a container that runs as root.
 
-**What stops it.** Strict content security policy and the other headers on every answer, HSTS with https, no CORS, `no-store` on the API. Metrics only on the internal port. Errors have a code and a text for people; the cause goes to the log. Logs hold the route and never the path, query, address or body. The image has no shell, runs without rights and is read-only. A wrong setting stops the start and is named without its value.
+**What stops it.** Strict content security policy and the other headers on every answer, HSTS with https, no CORS, `no-store` on the API. Metrics only on the internal port. Errors have a code and a text for people; the cause goes to the log. The server's logs hold the route and never the path, query, address or body. The image has no shell, runs without rights and is read-only. A wrong setting stops the start and is named without its value.
 
 **Tests.** `headers::every_answer_has_the_security_headers`, `headers::hsts_is_only_for_https`, `headers::answers_of_the_api_are_never_kept`, `metrics::metrics_are_only_on_the_internal_port`, `logs::logs_are_json_and_hold_nothing_personal`, `web::no_path_leads_out_of_the_folder`, `requests::mistakes_of_the_client_have_the_shape_of_every_error`, `requests::a_change_needs_our_header_so_another_site_cannot_send_it`. `scripts/test-compose.sh` checks the image, the user, the network and the logs of the real thing.
 
-**Remains.** Backups are not encrypted by our script; [deploy](deploy.md#backup) says to do it when they leave the machine.
+**Remains.**
+- Backups are not encrypted by our script; [deploy](deploy.md#backup) says to do it when they leave the machine.
+- Caddy keeps no log of requests, but when it cannot reach the server it writes an error with the caller's address and the path.
 
 ## 9. Improper inventory management
 
@@ -105,4 +109,11 @@ The server against the [OWASP API Security Top 10 (2023)](https://owasp.org/API-
 
 ## Dependencies and secrets
 
-On every pull request CI runs `cargo audit`, `npm audit`, gitleaks over the whole history, CodeQL, and a scan of the finished image for known faults that have a fix.
+On every pull request CI runs `cargo audit`, `npm audit`, gitleaks over the whole history, CodeQL, and a scan of the finished image for known faults that have a fix. Those of the dependencies and CodeQL also run every Monday.
+
+What we build from is fixed: the lock files of Rust (`--locked`) and npm (`npm ci`), every image in the `Dockerfile` and `compose.yaml` by its digest, and every action in CI by its commit.
+
+**Remains.** Nothing tests that this stays so; a reviewer does.
+- In CI itself PostgreSQL and gitleaks are fixed by tag only, and `cargo-audit` by its minor version.
+- Only our own image is scanned, and only when code changes. Those of Caddy and PostgreSQL are not.
+- Nothing proposes updates by itself, so a fixed version stays until someone changes it.
