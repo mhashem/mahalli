@@ -97,7 +97,11 @@ Aggregate  (cost=28.98..28.99 rows=1 width=8) (actual rows=1 loops=1)
 
 The goal (#14): 200 tills that sync at once for 5 minutes, no error, and p95 under 50 ms on 2 cores. `scripts/load/run.sh` makes a database of its own, starts the release build, opens 100 shops with 2 tills each, and lets every till make a sale of 3 lines and sync it once a second. A real till syncs every 10 seconds, so this is 10 times what 200 tills do. At the end it checks that every sale is in the database once.
 
-**It ran for 60 seconds, not for the 5 minutes of the goal**, on 25 December 2026, on a machine that was also building and testing other branches (load 5.3 before, 4.4 after, on 2 cores: Intel Xeon at 2.10 GHz, PostgreSQL 16.16). The script that plays the tills ran on the same 2 cores, so its share is in the times.
+**The goal of 5 minutes with safe database settings is not measured yet.** The longest run with `fsync` on, as PostgreSQL is installed, was 3 minutes, on 25 December 2026, on a less busy machine than the first runs (load 1.7 before, 1.7 after, on 2 cores, which also played the 200 tills): 180 seconds, 36,000 syncs, p50 7.0 ms, p95 13.4 ms, p99 21.4 ms, slowest 83.0 ms, no error, 36,000 sales sent and 36,000 in the database; the server took 30% of a core and at most 43 MB, PostgreSQL 77% of a core. A run of the full 300 seconds had `fsync` off, so it does not count for the goal: 60,000 syncs, p50 6.8 ms, p95 12.3 ms, p99 19.5 ms, slowest 69.2 ms, no error, 60,000 sales sent and kept.
+
+**The first runs** were for 60 seconds, on a machine that was also building and testing other branches, and with `fsync`, `synchronous_commit` and `full_page_writes` off, so they say little about a real disk:
+
+The same day, at load 5.3 before, 4.4 after, on 2 cores (Intel Xeon at 2.10 GHz, PostgreSQL 16.16). The script that plays the tills ran on the same 2 cores, so its share is in the times.
 
 | Each till syncs | For | Syncs a second | p50 ms | p95 ms | p99 ms | Slowest ms | Errors | Server | PostgreSQL | Server memory, at most |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -107,7 +111,7 @@ The goal (#14): 200 tills that sync at once for 5 minutes, no error, and p95 und
 
 What this says:
 
-- With a sync a second from each of 200 tills, p95 is under 50 ms, with no error and no sale lost or doubled. 5 minutes, and a quiet machine, are still to be measured.
+- With a sync a second from each of 200 tills, p95 is under 50 ms, with no error and no sale lost or doubled. 5 minutes with `fsync` on are still to be measured.
 - With no pause between syncs p95 is 630 ms, far over 50 ms: 200 calls then always wait for 10 connections. It shows the limit, about 380 syncs a second on this busy machine, or the real pace of some 3,800 tills. Nothing failed there either.
 - The work is PostgreSQL's more than the server's.
 - The most memory that the server used counts from its start, so the 100 sign-ups are in it. A password hash takes 19 MB while it is made, and at most 4 are made at once.
