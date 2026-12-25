@@ -104,7 +104,8 @@ pub async fn add(
     Ok(())
 }
 
-/// The new months begin where the paid ones or the trial end, or now if both are over.
+/// The new months begin where the paid ones or the trial end, or now if both are over. They end on the day of the
+/// month that the account began to pay from, or on the last of a shorter month: 31 January, 28 February, 31 March.
 async fn write(
     conn: &mut PgConnection,
     admin: &Admin,
@@ -113,10 +114,21 @@ async fn write(
     now: OffsetDateTime,
 ) -> Result<()> {
     sqlx::query(
-        "with paid as (
+        "with starts as (
+           select greatest($6, trial_ends, paid_until) as start,
+             case when paid_until >= greatest($6, trial_ends) then paid_day end as kept_day
+           from subscriptions where account_id = $2
+         ), ends as (
+           select coalesce(kept_day, extract(day from start)::smallint) as day,
+             start + make_interval(months => $4) as day_or_before,
+             extract(day from date_trunc('month', start) + make_interval(months => $4 + 1, days => -1)) as last_day
+           from starts
+         ), paid as (
            update subscriptions
-           set paid_until = greatest($6, trial_ends, paid_until) + make_interval(months => $4)
-           where account_id = $2 returning paid_until
+           set paid_day = day,
+             paid_until = day_or_before
+               + make_interval(days => (least(day, last_day) - extract(day from day_or_before))::int)
+           from ends where account_id = $2 returning paid_until
          )
          insert into payments (id, account_id, amount_cents, months, note, at, by_admin, paid_until)
          select $1, $2, $3, $4, $5, $6, $7, paid_until from paid",

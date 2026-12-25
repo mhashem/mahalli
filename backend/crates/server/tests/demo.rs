@@ -173,10 +173,9 @@ async fn the_demo_is_made_once_and_with_the_password_that_was_given(db: PgPool) 
 
 #[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
 async fn the_demo_keeps_away_from_other_accounts_unless_told(db: PgPool) {
-    sqlx::query("insert into accounts (name) values ('a real shop')")
-        .execute(&db)
-        .await
-        .unwrap();
+    let shop = "with a as (insert into accounts (name) values ('a real shop') returning id)
+                insert into subscriptions (account_id, trial_ends) select id, now() from a";
+    sqlx::query(shop).execute(&db).await.unwrap();
     let refused = demo(&db, &[], Some(PASSWORD));
     assert!(!refused.status.success());
     assert!(text(&refused.stderr).contains("--beside-others"), "{refused:?}");

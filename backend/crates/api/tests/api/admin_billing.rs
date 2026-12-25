@@ -435,8 +435,7 @@ async fn an_admin_sets_the_launch_offer(db: PgPool) {
 }
 
 /// Pays for `months`, one after the other, and gives the end of the last of them.
-async fn paid_until(admin: &Client<'_>, owner: &Client<'_>, months: &[i64]) -> i64 {
-    let account = Account::of(admin, owner).await;
+async fn paid_until(account: &Account<'_>, months: &[i64]) -> i64 {
     for &n in months {
         account.pay(payment(n)).await;
     }
@@ -460,7 +459,8 @@ async fn month_by_month_ends_on_the_day_of_all_at_once(db: PgPool) {
         (5, vec![1; 12], days(365)),
     ] {
         let owner = server.owner(&format!("03 000 00{n}")).await;
-        assert_eq!(paid_until(&admin, &owner, &months).await, expected, "{months:?}");
+        let account = Account::of(&admin, &owner).await;
+        assert_eq!(paid_until(&account, &months).await, expected, "{months:?}");
     }
 }
 
@@ -472,9 +472,10 @@ async fn a_late_account_starts_on_a_new_day_of_the_month(db: PgPool) {
     let admin = server.admin().await;
     server.admins_stay().await;
     let owner = server.owner("03 000 001").await;
-    paid_until(&admin, &owner, &[1]).await;
+    let account = Account::of(&admin, &owner).await;
+    paid_until(&account, &[1]).await;
     // From 17 January to 10 March; what was paid ended on 28 February.
     server.pass(DAY * 52);
-    let until = paid_until(&admin, &owner, &[1, 1]).await;
+    let until = paid_until(&account, &[1, 1]).await;
     assert_eq!(until, server.now_ms() + (31 + 30) * 24 * 60 * 60 * 1_000);
 }
