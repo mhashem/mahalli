@@ -29,6 +29,7 @@ What this says:
 - The summary reads the sums of each day (`day_sales`, `day_items`), never the sales or their lines, whatever the range.
 - The time grows with days × branches × different items a day. 400 days read most of `day_items`, so PostgreSQL sometimes reads it from end to end, which is then the shorter way. It is over 50 ms; the goal is the month.
 - The file is sent in parts of 1,000 invoices, so its length costs no memory.
+- The goal is met with room only while the machine has some. The reviewer ran the script twice more that day while other work kept the 2 cores busier: a month in 3 branches had a median of 25.9 ms and a p95 of 51.8 ms (load 7 to 10), then 35.1 and 60.5 ms (load 9 to 11). One branch stayed under 50 ms (p95 13.4 and 26.0). It was not measured on a quiet machine. The plans were the same: no table read from end to end.
 
 ### The plan of a month
 
@@ -37,7 +38,7 @@ The three queries that read a shop's numbers, with `auto_explain`:
 ```
 duration: 2.988 ms  plan:
 Query Text: select day, hour, pay, by_user, branch_id, coalesce(sum(count), 0)::bigint as count,
-               coalesce(sum(sales), 0)::bigint as sales, coalesce(sum(cost), 0)::bigint as cost
+               coalesce(sum(sales), 0)::bigint as sales, least(coalesce(sum(cost), 0), 9223372036854775807)::bigint as cost
              from day_sales where branch_id = any($1) and day between $2 and $3
              group by grouping sets ((), (day), (hour), (pay), (by_user), (branch_id))
 MixedAggregate  (cost=256.72..1338.18 rows=387 width=66) (actual rows=53 loops=1)
