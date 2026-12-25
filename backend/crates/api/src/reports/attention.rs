@@ -108,8 +108,7 @@ impl About {
                 let short: Vec<String> = short_u.into_iter().chain(short_l).collect();
                 format!("الدرج طلع ناقص {}", short.join(" و"))
             }
-            Self::LowStock { name, stock, .. } if *stock <= 0 => format!("{} خلص", apart(name)),
-            Self::LowStock { name, stock, .. } => format!("{} قرّب يخلص، باقي {stock}", apart(name)),
+            Self::LowStock { name, stock, .. } => low_stock_text(name, *stock),
             Self::Debt { name, balance, .. } => {
                 let (name, owes) = (apart(name), usd_text(*balance));
                 format!("{name} عليه {owes}، وما دفع من أكتر من 3 أسابيع")
@@ -118,8 +117,16 @@ impl About {
     }
 }
 
+pub(crate) fn low_stock_text(name: &str, stock: i64) -> String {
+    if stock <= 0 {
+        format!("{} خلص", apart(name))
+    } else {
+        format!("{} قرّب يخلص، باقي {stock}", apart(name))
+    }
+}
+
 /// A name in its own direction, so an English one does not turn the words around it.
-fn apart(name: &str) -> String {
+pub(crate) fn apart(name: &str) -> String {
     format!("\u{2068}{name}\u{2069}")
 }
 

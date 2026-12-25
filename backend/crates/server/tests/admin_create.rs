@@ -43,6 +43,7 @@ async fn admins(db: &PgPool) -> i64 {
 
 async fn login_status(db: PgPool) -> u16 {
     let app = mahalli_api::app(AppState {
+        whatsapp: None,
         db,
         clock: Clock::system(),
         behind_proxy: false,

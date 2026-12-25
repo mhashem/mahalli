@@ -3,6 +3,8 @@ use std::sync::Arc;
 use mahalli_store::PgPool;
 use time::OffsetDateTime;
 
+use crate::whatsapp::WhatsApp;
+
 /// What every handler can reach.
 #[derive(Clone)]
 pub struct AppState {
@@ -10,6 +12,8 @@ pub struct AppState {
     pub clock: Clock,
     /// Whether requests come through our own proxy, whose `X-Forwarded-For` can then be believed.
     pub behind_proxy: bool,
+    /// `None` without keys: then there is no webhook.
+    pub whatsapp: Option<WhatsApp>,
 }
 
 /// Where "now" comes from, so tests can move time instead of waiting.

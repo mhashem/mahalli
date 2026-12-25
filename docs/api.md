@@ -157,9 +157,16 @@ A launch offer (how many accounts, what percent, how many months) lives in the o
 
 ## WhatsApp
 
-| Method and path | What |
-| --- | --- |
-| GET /webhook/whatsapp | Meta's verification handshake |
-| POST /webhook/whatsapp | Signed with `X-Hub-Signature-256`; wrong or missing signature 401. Answers 200 at once and works from a queue; a message id seen before is ignored |
+| Method and path | Auth | What |
+| --- | --- | --- |
+| GET /webhook/whatsapp | Meta | Its handshake: the right `hub.verify_token` gets `hub.challenge` back as plain text, anything else `forbidden` |
+| POST /webhook/whatsapp | Meta | Signed with `X-Hub-Signature-256`; a wrong or missing signature is `unauthorized` and nothing is stored. Answers 200 at once and works from a queue; a message id seen before is ignored |
+| GET /me/summary | user | -> `{hour, waitingForMessage}`: when this user gets the daily summary, 0 to 23 by the clock of their first branch, or null for never, which is how everyone starts. `waitingForMessage` is true when an hour is chosen but nothing goes out yet, because they have not written to our number from the phone they have now |
+| PATCH /me/summary | user | `{hour}` -> the same |
 
-A sender is matched to an owner or manager by phone; anyone else gets one polite line and no information. `1` today, `2` yesterday, `3` low stock; other text goes to the `Assistant` trait, which picks one of these reports and never writes a number itself. With several branches the answer lists each and the total. The daily summary goes out once per branch group per day at the owner's hour through the approved template. Everything sent passes through an outbox with retries and a dedupe key.
+Both webhook routes answer `not_found` while the server has no keys for WhatsApp. How to go live, the settings and the template: `docs/whatsapp.md`.
+
+- **Who.** A sender is matched to an owner or manager by phone, and gets what the portal would show them: a manager only the branches given. Anyone else, also someone turned off, a cashier or a stopped account, gets the same polite line once a day (UTC) and no information.
+- **What.** `1` today, `2` yesterday, `3` low stock, in either script, or common words for them. Other text goes to the `Assistant`, if there is one, which picks one of these reports and never writes a number itself; anything else it says, or a failure, gives the menu. A person gets at most 20 answers in an hour, which begins with their first message; then one line that says so, then nothing until it is over. The numbers are those of `/reports/summary` and `/reports/attention`. With several branches the answer lists each and the total, up to 25 lines.
+- **Daily summary.** Once a day for each person who chose an hour and has written to us, over the branches they reach. Sign-up does not check whose a phone is, so without a message from it we would write to strangers; when the phone of a user changes, the new one has to write first. An hour before 12 tells of the day before, a later one of the day so far. When the server was down at the hour, or the hour chosen has passed, it goes out late on the same day; after midnight it is left out.
+- **Sending.** Everything passes through an outbox with a dedupe key. What Meta cannot take now is tried again after 10 seconds, then twice as long each time up to an hour, or as long as Meta asks, for 24 hours. What it refuses is not tried again. One that Meta may have taken without our hearing of it (no answer after we reached it, or a server that died) is sent once more and then given up, so nobody gets it more than twice. What waited is not sent to someone who was stopped, changed their phone or lost one of its branches since.

@@ -30,6 +30,7 @@ tracing = "0.1.45"
 uuid = "1.30.0"
 
 [dev-dependencies]
+async-trait = "0.1.92"
 futures = "0.3.34"
 sqlx = { version = "0.9.1", default-features = false, features = ["json", "macros", "migrate", "postgres", "runtime-tokio", "time", "uuid"] }
 time = { version = "0.3.55", features = ["macros"] }
