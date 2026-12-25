@@ -36,7 +36,9 @@ async fn it_goes_out_once_a_day_at_the_hour_that_each_chose(db: PgPool) {
     let world = World::new(db);
     let owner = world.server.owner("03 000 001").await;
     let first = owner.first_branch().await;
-    let second = owner.create("/branches", branch("فرع\nتاني")).await;
+    let second = owner.create("/branches", branch("فرع تاني")).await;
+    let broken = "update branches set name = E'فرع\\nتاني' where name = 'فرع تاني'";
+    world.server.run(broken).await;
     sell(&world.server, &owner, &first, 1_234, 4).await;
     sell(&world.server, &owner, &second, 70_000, 0).await;
     owner.create("/users", manager("03 000 002", &[&first])).await;

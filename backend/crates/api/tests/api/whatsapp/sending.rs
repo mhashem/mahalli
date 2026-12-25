@@ -121,6 +121,22 @@ async fn after_a_day_it_gives_up(db: PgPool) {
     assert_eq!(meta.seen().len(), tries);
 }
 
+/// It had taken a question and a message when it died.
+#[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
+async fn what_a_server_that_died_had_taken_is_done_by_the_next(db: PgPool) {
+    use mahalli_store::whatsapp::{inbox, outbox};
+    let (world, meta) = asked(db.clone(), &[]).await;
+    world.receive("wamid.2", OWNER, "مرحبا").await;
+    let now = time::OffsetDateTime::from_unix_timestamp(world.server.now_ms() / 1000).unwrap();
+    assert!(inbox::take(&db, now).await.unwrap().is_some());
+    assert!(outbox::take(&db, now).await.unwrap().is_some());
+    world.work().await;
+    assert_eq!(meta.seen().len(), 0, "they may still be at work");
+    world.server.pass(61 * SECOND);
+    world.work().await;
+    assert_eq!(meta.taken(), 2);
+}
+
 #[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
 async fn two_servers_send_a_message_once(db: PgPool) {
     let (world, meta) = asked(db, &[]).await;
