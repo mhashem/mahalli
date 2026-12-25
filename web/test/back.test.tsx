@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen } from '@testing-library/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { go } from '../src/app/router.tsx';
-import { useBack } from '../src/ui/index.ts';
+import { useBack } from '../src/ui/useBack.ts';
 
 /** Three things that can lie over each other, as a payment lies over an invoice. */
-let set: (open: string[]) => void;
+const screenOf = { set: (_open: string[]) => {} };
 const closed = vi.fn();
 function Level({ name, open, onClose }: { name: string; open: boolean; onClose: () => void }) {
   useBack(open, onClose);
@@ -14,7 +14,7 @@ function Level({ name, open, onClose }: { name: string; open: boolean; onClose: 
 }
 function Screen() {
   const [open, setOpen] = useState<string[]>([]);
-  set = setOpen;
+  useEffect(() => void (screenOf.set = setOpen), []);
   const close = (name: string) => {
     closed(name);
     setOpen((now) => now.filter((n) => n !== name));
@@ -26,7 +26,7 @@ function Screen() {
 /** jsdom goes through the history a moment later, as a browser does. */
 const quiet = () => act(() => new Promise((done) => setTimeout(done, 30)));
 const show = async (...open: string[]) => {
-  act(() => set(open));
+  act(() => screenOf.set(open));
   await quiet();
 };
 const move = async (by: number) => {
@@ -81,9 +81,9 @@ it('a thing that takes the place of another costs no second Back', async () => {
 
 it('something opened right after another was closed can still be closed', async () => {
   await show('sheet');
-  act(() => set([]));
+  act(() => screenOf.set([]));
   await act(() => Promise.resolve()); // the way back has begun and has not arrived
-  act(() => set(['invoice']));
+  act(() => screenOf.set(['invoice']));
   await quiet();
   expect(shown()).toEqual(['invoice']);
   await move(-1);

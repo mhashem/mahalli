@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, useState, type KeyboardEvent } from 'react';
+import { memo, startTransition, useCallback, useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { useToast } from '../../app/ToastHost.tsx';
 import type { Item } from '../../domain/events.ts';
 import { usd } from '../../domain/money.ts';
@@ -120,12 +120,22 @@ function Bar({ sale }: { sale: Sale }) {
   );
 }
 
+/** More than any screen shows. */
+const FIRST = 60;
+/** The shelf of a big shop starts with what one sees; the rest follows without holding up a tap. */
+function useFirstFew(items: readonly Item[]): readonly Item[] {
+  const [all, setAll] = useState(false);
+  useEffect(() => startTransition(() => setAll(true)), []);
+  return all ? items : items.slice(0, FIRST);
+}
+
 export function Shelf({ items, sale, query, onQuery, onScan, onNew }: ShelfProps) {
   const [shelf, setShelf] = useState<ShelfId>('all');
   const { add, flow } = sale;
   // someone who types a name looks for it on every shelf
   const shown = useMemo(() => find(items, query ? 'all' : shelf, query), [items, shelf, query]);
   const options = useMemo(() => shelves(items), [items]);
+  const drawn = useFirstFew(shown);
   const addOne = useCallback((id: string) => add(id), [add]);
   const enter = () => {
     const [only, another] = shown;
@@ -152,7 +162,7 @@ export function Shelf({ items, sale, query, onQuery, onScan, onNew }: ShelfProps
       <div className="shelf__items">
         {shown.length > 0 ? (
           <div className="mh-tiles">
-            {shown.map((i) => (
+            {drawn.map((i) => (
               <Tile key={i.id} item={i} qty={flow.cart.qty[i.id] ?? 0} onAdd={addOne} />
             ))}
           </div>
