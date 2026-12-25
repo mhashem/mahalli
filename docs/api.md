@@ -161,10 +161,10 @@ A launch offer (how many accounts, what percent, how many months) lives in the o
 | --- | --- | --- |
 | GET /webhook/whatsapp | Meta | Its handshake: the right `hub.verify_token` gets `hub.challenge` back as plain text, anything else `forbidden` |
 | POST /webhook/whatsapp | Meta | Signed with `X-Hub-Signature-256`; a wrong or missing signature is `unauthorized` and nothing is stored. Answers 200 at once and works from a queue; a message id seen before is ignored |
-| GET /me/summary | user | -> `{hour, waitingForMessage}`: when this user gets the daily summary, 0 to 23 by the clock of their first branch, or null for never, which is how everyone starts. `waitingForMessage` is true when an hour is chosen but nothing goes out yet, because they have not written to our number from the phone they have now |
+| GET /me/summary | user | -> `{hour, waitingForMessage, ourPhone}`: when this user gets the daily summary, 0 to 23 by the clock of their first branch, or null for never, which is how everyone starts. `waitingForMessage` is true when an hour is chosen but nothing goes out yet, because they have not written to our number, `ourPhone` (E.164), from the phone they have now |
 | PATCH /me/summary | user | `{hour}` -> the same |
 
-Both webhook routes answer `not_found` while the server has no keys for WhatsApp. How to go live, the settings and the template: `docs/whatsapp.md`.
+All four answer `not_found` while the server has no keys for WhatsApp. How to go live, the settings and the template: `docs/whatsapp.md`.
 
 - **Who.** A sender is matched to an owner or manager by phone, and gets what the portal would show them: a manager only the branches given. Anyone else, also someone turned off, a cashier or a stopped account, gets the same polite line once a day (UTC) and no information.
 - **What.** `1` today, `2` yesterday, `3` low stock, in either script, or common words for them. Other text goes to the `Assistant`, if there is one, which picks one of these reports and never writes a number itself; anything else it says, or a failure, gives the menu. A person gets at most 20 answers in an hour, which begins with their first message; then one line that says so, then nothing until it is over. The numbers are those of `/reports/summary` and `/reports/attention`. With several branches the answer lists each and the total, up to 25 lines.

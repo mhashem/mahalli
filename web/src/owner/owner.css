@@ -47,7 +47,7 @@
 a.mh-btn {
   text-decoration: none;
 }
-.mh .own-page a.mh-btn--main {
+.mh .own-page a:is(.mh-btn--main, .mh-btn--action) {
   color: var(--on-ink);
 }
 .own-page > .own-narrow {

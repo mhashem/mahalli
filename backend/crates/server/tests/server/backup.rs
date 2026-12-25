@@ -11,6 +11,7 @@ use sqlx::PgPool;
 use sqlx::types::Uuid;
 
 use crate::support::{Mahalli, Settings, url};
+use crate::whatsapp::with_keys;
 
 fn script(name: &str, argument: &Path, database_url: &str) -> Output {
     let scripts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../scripts");
@@ -79,6 +80,11 @@ async fn tables(db: &PgPool) -> Vec<(String, i64, Option<String>)> {
     all
 }
 
+/// On, so that its pages are there too, and with nobody at the address of Meta.
+fn with_whatsapp(settings: Settings) -> Settings {
+    with_keys(settings).set("WHATSAPP_API_URL", "http://127.0.0.1:9")
+}
+
 /// What the owner reads on every page that needs no id. New routes, the reports too, join by themselves.
 async fn everything_the_owner_reads(server: &Mahalli, cookie: &str) -> Vec<(String, Value)> {
     let mut answers = Vec::new();
@@ -126,7 +132,7 @@ async fn a_shop_at_work(server: &Mahalli, db: &PgPool) -> String {
 #[sqlx::test(migrations = false)]
 async fn a_restored_backup_has_the_same_rows_and_gives_the_same_answers(db: PgPool) {
     let folder = tempfile::tempdir().unwrap();
-    let server = Settings::of(&db).start_ready().await;
+    let server = with_whatsapp(Settings::of(&db)).start_ready().await;
     let cookie = a_shop_at_work(&server, &db).await;
     let before = everything_the_owner_reads(&server, &cookie).await;
 
@@ -142,7 +148,7 @@ async fn a_restored_backup_has_the_same_rows_and_gives_the_same_answers(db: PgPo
     assert_eq!(rows, tables(&db).await);
     assert!(rows.iter().any(|(name, n, _)| name == "events" && *n >= 600));
 
-    let server = Settings::new(&empty.url).start_ready().await;
+    let server = with_whatsapp(Settings::new(&empty.url)).start_ready().await;
     assert_eq!(everything_the_owner_reads(&server, &cookie).await, before);
     drop(server);
     restored.close().await;
