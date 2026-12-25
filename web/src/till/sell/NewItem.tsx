@@ -3,6 +3,7 @@ import { useTill } from '../../app/useTill.ts';
 import { MAX_CENTS, MAX_NAME } from '../../domain/limits.ts';
 import { parseCents } from '../../domain/money.ts';
 import { Button, Field, Sheet } from '../../ui/index.ts';
+import { SCANNED, useNoScan } from '../scan/useScanner.ts';
 
 /** What is wrong with an amount, said while it is typed. */
 function amountProblem(text: string): string | undefined {
@@ -19,6 +20,10 @@ function useNewItem(found: string, barcode: string, onSaved: (itemId: string) =>
   const [problem, setProblem] = useState<string>();
   const wrong = { price: amountProblem(typed.price), cost: amountProblem(typed.cost) };
   const type = (field: keyof typeof typed) => (text: string) => setTyped((t) => ({ ...t, [field]: text }));
+  useNoScan(() => () => {
+    setTyped(typed);
+    setProblem(SCANNED);
+  });
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (wrong.price || wrong.cost) return;

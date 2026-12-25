@@ -67,6 +67,14 @@ function tooMany(s: State, old: Cart, cart: Cart, item: Item): string | undefine
   return fits(s, cart) ? undefined : TOO_MUCH;
 }
 
+/** Without the items that another till took out of the shop since. */
+export function stillSold(s: State, f: Flow): Step {
+  const left = Object.entries(f.cart.qty).filter(([id]) => s.items.some((i) => i.id === id));
+  if (left.length === Object.keys(f.cart.qty).length) return { flow: f };
+  const cart = { ...f.cart, qty: Object.fromEntries(left) };
+  return { flow: withCart(f, cart), message: 'في غرض انشال من البضاعة، فانشال من الفاتورة كمان' };
+}
+
 export function add(s: State, f: Flow, itemId: string, by = 1): Step {
   const old = f.step === 'done' ? newCart() : f.cart;
   const item = s.items.find((i) => i.id === itemId);
@@ -158,6 +166,11 @@ export function toSell(s: State, f: Flow, how: 'cash' | 'card' | { customerId: s
 export const finished = (f: Flow, done: SoldEvent): Step => ({
   flow: { ...newFlow(f.held), step: 'done', open: true, done },
 });
+/** The page closed after the sale was written and before that was shown: it is sold, and must not be sold again. */
+export function settled(s: State, f: Flow): Flow {
+  const sale = f.saleId === null ? undefined : s.sales.find((v) => v.saleId === f.saleId);
+  return sale ? finished(f, sale).flow : f;
+}
 /** The invoice as it was before a sale that was taken back, to put it right. */
 export function reopened(f: Flow, sale: SoldEvent): Step {
   const qty = Object.fromEntries(sale.lines.map((l) => [l.itemId, l.qty]));

@@ -27,9 +27,9 @@ interface Kept {
   put: (next: Flow) => void;
   tap: Tap;
 }
-function useFlow(branchId: string): Kept {
+function useFlow(branchId: string, state: () => State): Kept {
   const say = useToast();
-  const [now, setNow] = useState(() => kept(branchId));
+  const [now, setNow] = useState(() => flow.settled(state(), kept(branchId)));
   const latest = useRef(now);
   useEffect(() => sessionStorage.setItem(key(branchId), JSON.stringify(now)), [branchId, now]);
   const put = useCallback((next: Flow) => {
@@ -89,7 +89,8 @@ function useBooks({ now, latest, put }: Kept) {
   const writing = useRef(false);
   const finish = useCallback(
     async (how: How) => {
-      if (writing.current) return;
+      // the second of two quick taps finds nothing left to pay
+      if (writing.current || latest.current.step !== 'pay') return;
       const body = flow.toSell(newest(), latest.current, how);
       if (typeof body === 'string') return say(body);
       writing.current = true;
@@ -123,9 +124,13 @@ function useBooks({ now, latest, put }: Kept) {
 /** The sale on this till, with everything one can do to it. */
 export function useSale() {
   const { state, newest, device } = useTill();
-  const keptFlow = useFlow(device?.branchId ?? '');
+  const keptFlow = useFlow(device?.branchId ?? '', newest);
   const taps = useTaps(keptFlow, newest);
   const books = useBooks(keptFlow);
+  const { tap, now } = keptFlow;
+  useEffect(() => {
+    if (flow.stillSold(state, now).flow !== now) tap((f) => flow.stillSold(state, f));
+  }, [tap, state, now]);
   return { flow: keptFlow.now, due: flow.due(state, keptFlow.now), ...taps, ...books };
 }
 export type Sale = ReturnType<typeof useSale>;

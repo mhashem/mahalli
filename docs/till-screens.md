@@ -21,6 +21,7 @@ For who adds or changes a screen in `web/src/till`. The data comes from `useTill
 - **Nothing the server refuses is written.** `domain/limits.ts` says what that is (`fixtures/limits.json` keeps it equal to `domain::check`). Say it while the person types; `record` of `useTill` refuses what is left.
 - After `record`, `say('انحفظ', undo)`.
 - A scanner is heard with `useScanner` (`scan/`), wherever the focus is, but not while a sheet is open. `invoiceOf(code)` (`receipt/barcode.ts`) gives the number of the invoice when the code is from a receipt.
+- A sheet where people type calls `useNoScan(remember)`: a scanner there would write its code as a price or a name. `remember` gives back a function that puts the sheet as it was and says `SCANNED`.
 - To print a receipt again, put `<Receipt sale shop customer />` on the page and call `window.print()`.
 
 ## From a new device to a sale

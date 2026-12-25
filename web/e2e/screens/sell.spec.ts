@@ -58,6 +58,108 @@ test('a scanner adds an item from the search box, from a button and while paying
   await expect(page.getByRole('region', { name: 'الفاتورة' })).toContainText('كولا');
 });
 
+test('a scanner in an open sheet writes nothing into it', async ({ page, site }) => {
+  await openShop(page, site);
+  await scan(page, '5289999999999');
+  const sheet = page.getByRole('dialog');
+  await sheet.getByLabel('الاسم').fill('علكة');
+  await sheet.getByLabel('سعر البيع بالدولار').fill('1.5');
+  await scan(page, barcodeOf(8));
+  await expect(sheet.getByText('هيدا barcode')).toBeVisible();
+  await expect(sheet.getByLabel('سعر البيع بالدولار')).toHaveValue('1.5');
+  await sheet.getByRole('button', { name: 'رجوع' }).click();
+  await pay(page);
+  await button(page, '$10').click();
+  await button(page, 'اكتب المبلغ أو صحّحه').click();
+  await scan(page, barcodeOf(8));
+  await expect(sheet.getByText('هيدا barcode')).toBeVisible();
+  await check(page);
+  await sheet.getByRole('button', { name: 'تمام' }).click();
+  await expect(page.locator('.pay__change')).toContainText('$10.00');
+  await button(page, 'عالدفتر').click();
+  await scan(page, barcodeOf(8));
+  await expect(sheet.getByText('هيدا barcode')).toBeVisible();
+  await expect(sheet.getByRole('searchbox')).toHaveValue('');
+});
+
+test('more taps on the last button make one sale and no complaint', async ({ page, site }) => {
+  await openShop(page, site);
+  await pay(page);
+  const box = (await button(page, 'تمّت البيعة').boundingBox())!;
+  for (let i = 0; i < 4; i++) await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.getByRole('heading', { name: 'تمّت البيعة' })).toBeVisible();
+  await expect(page.getByText('الفاتورة فاضية')).toBeHidden();
+  await expect.poll(() => site.events().filter((e) => e.type === 'sold')).toHaveLength(1);
+});
+
+test('a page that closed right after the sale was written does not sell it again', async ({ page, site }) => {
+  await openShop(page, site);
+  await pay(page);
+  const invoice = await page.evaluate(() => sessionStorage.getItem('mahalli-invoice-b1') ?? '');
+  await button(page, 'تمّت البيعة').click();
+  await expect(page.getByRole('heading', { name: 'تمّت البيعة' })).toBeVisible();
+  await page.evaluate((text) => sessionStorage.setItem('mahalli-invoice-b1', text), invoice);
+  await page.reload();
+  await signIn(page);
+  await expect(page.getByRole('heading', { name: 'تمّت البيعة' })).toBeVisible();
+});
+
+test('an item that another till takes out of the shop leaves the invoice, with a word', async ({
+  page,
+  site,
+}) => {
+  await openShop(page, site);
+  await pay(page);
+  site.server.add({ type: 'itemRemoved', itemId: 'milk', id: 'gone', at: Date.now(), by: 'u-owner' });
+  await button(page, /إنترنت/).click();
+  await button(page, 'جرّب هلّق').click();
+  await expect(page.getByText('في غرض انشال من البضاعة')).toBeAttached();
+  await page.getByRole('dialog').getByRole('button', { name: 'رجوع' }).click();
+  await expect(page.getByRole('region', { name: 'الفاتورة' })).toContainText('$4.75');
+});
+
+test('long names and big amounts are cut nowhere', async ({ page, site, context }) => {
+  const name = 'شوكولا بالحليب مع البندق والكراميل المملّح من المعمل القديم بالضيعة كيس كبير للعيلة عرض خاص';
+  const item = { id: 'long', name, cat: 'food' as const, price: 12_345_678, cost: 0, min: 0, barcode: '' };
+  site.server.add({ type: 'itemSaved', item, id: 'l1', at: 1, by: 'u-owner' });
+  const customer = 'أبو محمد حسن علي عبد الرحمن الحاج موسى من آخر الضيعة حد الجامع';
+  site.server.add({
+    type: 'customerSaved',
+    customerId: 'cl',
+    name: customer,
+    id: 'l2',
+    at: 1,
+    by: 'u-owner',
+  });
+  await openShop(page, site);
+  expect((await size(tile(page, name)))[1]).toBeLessThan(150);
+  for (let i = 0; i < 16; i++) await page.locator('.mh-tile').nth(i).click();
+  await openInvoice(page);
+  if (isPhone(page)) await button(page, 'رجوع').click();
+  await tile(page, name).click();
+  await openInvoice(page);
+  if (!isPhone(page)) await expect(page.locator('.mh-line').last()).toBeInViewport();
+  const second = await context.newPage();
+  await second.setViewportSize({ width: 1024, height: 600 });
+  await second.goto(`${site.url}customer`);
+  await expect(second.locator('.customer__usd')).toContainText('$123,4');
+  const total = (await second.locator('.customer__usd bdi').boundingBox())!;
+  expect(total.x).toBeGreaterThanOrEqual(0);
+  expect(total.x + total.width).toBeLessThanOrEqual(1024 * 0.48);
+  await page.bringToFront();
+  await button(page, 'زبون عادي').click();
+  await button(page, /أبو محمد/).click();
+  await button(page, 'قبض').click();
+  const debt = button(page, `عدفتر ${customer}`);
+  expect((await size(debt))[1]).toBe(52);
+  await debt.click();
+  await expect(page.getByRole('heading', { name: 'تسجّلت عالدفتر' })).toBeVisible();
+  await page.emulateMedia({ media: 'print' });
+  await page.setViewportSize({ width: 302, height: 1000 }); // 80 mm
+  const paper = await page.getByRole('article').evaluate((e) => [e.scrollWidth, e.clientWidth]);
+  expect(paper[0]).toBeLessThanOrEqual(paper[1]!);
+});
+
 test('an unknown code offers to add the item, which is then in the invoice and in the shop', async ({
   page,
   site,

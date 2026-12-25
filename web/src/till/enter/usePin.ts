@@ -23,6 +23,8 @@ export function usePin(): PinState {
   }, [waiting]);
 
   const attempt = async (userId: string, pin: string) => {
+    const wait = waitLeft(); // another tab may have used up the tries
+    if (wait > 0) return setLeft(wait);
     setChecking(true);
     try {
       if (await signIn(userId, pin)) {

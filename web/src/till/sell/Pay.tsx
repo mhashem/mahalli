@@ -62,7 +62,7 @@ export function Pay({ state, sale, onDebtor }: PayProps) {
       <div className="sell__pair">
         <Button onClick={() => void sale.finish('card')}>بطاقة</Button>
         <Button kind="debt" onClick={debt}>
-          {customer ? `عدفتر ${customer.name}` : 'عالدفتر'}
+          <span className="sell__name">{customer ? `عدفتر ${customer.name}` : 'عالدفتر'}</span>
         </Button>
       </div>
       <Button kind="link" small onClick={() => setTyping(true)}>

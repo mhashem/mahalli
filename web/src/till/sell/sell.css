@@ -94,6 +94,13 @@
   overflow: hidden;
   text-align: start;
 }
+/* a long name takes one line on a button */
+.sell__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .sell__side > .invoice__lines {
   flex: 1;
   display: flex;

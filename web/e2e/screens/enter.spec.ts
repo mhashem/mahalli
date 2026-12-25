@@ -104,6 +104,20 @@ test('5 wrong PINs wait 30 seconds, also after a reload', async ({ page, site })
   await signIn(page);
 });
 
+test('a second tab does not give more tries', async ({ page, site, context }) => {
+  await enroll(page, site);
+  const second = await context.newPage();
+  await second.goto(site.url);
+  await expect(button(second, '1')).toBeVisible();
+  for (let i = 0; i < 5; i++) {
+    await pin(page, '9999');
+    if (i < 4) await expect(button(page, '1')).not.toHaveAttribute('aria-disabled');
+  }
+  await expect(page.getByText(/استنّى \d+ ثانية/)).toBeVisible();
+  await pin(second, '1234'); // the right one, too early
+  await expect(second.getByText(/استنّى \d+ ثانية/)).toBeVisible();
+});
+
 test('the screen locks after the time set and keeps the invoice', async ({ page, site }) => {
   await enroll(page, site);
   await page.evaluate(() => localStorage.setItem('mahalli-lock-minutes', '2'));

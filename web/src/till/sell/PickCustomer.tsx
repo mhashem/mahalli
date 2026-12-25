@@ -4,6 +4,7 @@ import { useTill } from '../../app/useTill.ts';
 import { MAX_NAME } from '../../domain/limits.ts';
 import { usd } from '../../domain/money.ts';
 import { Button, Card, ListRow, Money, SearchField, Sheet } from '../../ui/index.ts';
+import { SCANNED, useNoScan } from '../scan/useScanner.ts';
 import { plain } from './find.ts';
 
 export interface PickCustomerProps {
@@ -19,6 +20,11 @@ export function PickCustomer({ title, chosen, orNobody, onPick, onClose }: PickC
   const { state, record } = useTill();
   const say = useToast();
   const [text, setText] = useState('');
+  const [problem, setProblem] = useState<string>();
+  useNoScan(() => () => {
+    setText(text);
+    setProblem(SCANNED);
+  });
   const name = text.trim();
   const found = state.customers.filter((c) => plain(c.name).includes(plain(name)));
   const isNew = name !== '' && !found.some((c) => plain(c.name) === plain(name));
@@ -35,6 +41,11 @@ export function PickCustomer({ title, chosen, orNobody, onPick, onClose }: PickC
   return (
     <Sheet title={title} onClose={onClose}>
       <SearchField label="اسم الزبون" value={text} onChange={setText} maxLength={MAX_NAME} />
+      {problem && (
+        <p role="alert" className="given__problem">
+          {problem}
+        </p>
+      )}
       {isNew && (
         <Button kind="action" wide onClick={() => void create()}>
           {`زيد «${name}»`}

@@ -1,7 +1,8 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useToast } from '../../app/ToastHost.tsx';
 import { lbp, usd } from '../../domain/money.ts';
 import { cartLines } from '../../domain/sale.ts';
+import type { Line } from '../../domain/events.ts';
 import type { State } from '../../domain/state.ts';
 import { Button, CartLine, Chips, Money } from '../../ui/index.ts';
 import type { Sale } from './useSale.ts';
@@ -11,6 +12,19 @@ const DISCOUNTS = [
   { id: 5, label: '5%' },
   { id: 10, label: '10%' },
 ];
+
+/** In a long invoice the line that was just added comes into sight. Lines stand in the order of the shelf. */
+function useGrownLine(lines: readonly Line[]) {
+  const list = useRef<HTMLDivElement>(null);
+  const before = useRef(lines);
+  useEffect(() => {
+    const had = new Map(before.current.map((l) => [l.itemId, l.qty]));
+    before.current = lines;
+    const grown = lines.findIndex((l) => l.qty > (had.get(l.itemId) ?? 0));
+    if (grown >= 0) list.current?.children[grown]?.scrollIntoView({ block: 'nearest' });
+  }, [lines]);
+  return list;
+}
 
 export interface InvoiceProps {
   state: State;
@@ -23,6 +37,7 @@ export function Invoice({ state, sale, mayDiscount, onCustomer }: InvoiceProps) 
   const say = useToast();
   const { cart, held } = sale.flow;
   const lines = useMemo(() => cartLines(state, cart), [state, cart]);
+  const list = useGrownLine(lines);
   const empty = lines.length === 0;
   const customer = state.customers.find((c) => c.id === cart.customerId);
   const discount = (percent: number) =>
@@ -34,13 +49,13 @@ export function Invoice({ state, sale, mayDiscount, onCustomer }: InvoiceProps) 
           رجوع
         </Button>
         <Button small className="invoice__customer" onClick={onCustomer}>
-          {customer?.name ?? 'زبون عادي'}
+          <span className="sell__name">{customer?.name ?? 'زبون عادي'}</span>
         </Button>
         <Button small kind="debt" onClick={sale.hold}>
           {held && empty ? 'رجّع المعلّقة' : 'علّقها'}
         </Button>
       </div>
-      <div className="invoice__lines">
+      <div ref={list} className="invoice__lines">
         {empty && <p className="invoice__empty">بلّش بأول غرض</p>}
         {lines.map((l) => (
           <CartLine

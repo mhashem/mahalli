@@ -269,6 +269,7 @@
   justify-content: center;
   gap: 6px;
   width: 48%;
+  container-type: inline-size;
   padding: 48px;
   background: var(--action);
   color: var(--on-ink);
@@ -277,7 +278,8 @@
   line-height: 1.4;
 }
 .customer__usd {
-  font-size: clamp(56px, 10.9vw, 112px);
+  /* a long total gets smaller letters: the first digit must never be cut off */
+  font-size: min(clamp(56px, 10.9vw, 112px), calc(100cqi / (var(--chars, 6) * 0.64)));
   font-weight: 700;
   line-height: 1.05;
 }
