@@ -202,3 +202,33 @@ async fn five_hundred_events_are_stored_quickly(db: PgPool) {
     let limit = if cfg!(debug_assertions) { 2000 } else { 150 };
     assert!(took[3] < limit, "{took:?}");
 }
+
+/// Sales as large as the rules allow come down in answers of a few megabytes, whatever their number.
+#[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
+async fn large_events_come_down_in_smaller_parts(db: PgPool) {
+    let server = Server::new(db);
+    let owner = server.owner("03 000 001").await;
+    let branch = owner.first_branch().await;
+    let mut till = Till::enrol(&server, &owner, &branch).await;
+    let largest = |n: u32| {
+        let mut sold = sale(&server, n);
+        let line = json!({ "itemId": "i", "name": "\u{1}".repeat(200), "qty": 1, "price": 0, "cost": 0 });
+        sold["lines"] = json!(vec![line; 500]);
+        for amount in ["total", "paidU", "backU"] {
+            sold[amount] = json!(0);
+        }
+        sold
+    };
+    for n in 0..6 {
+        till.sync(&[largest(n * 2), largest(n * 2 + 1)]).await;
+    }
+    let mut new = Till::enrol(&server, &owner, &branch).await;
+    let first = new.sync(&[]).await;
+    assert_eq!(first["more"], true);
+    let size = first.to_string().len();
+    assert!(
+        (1_000_000..5_000_000).contains(&size),
+        "{size} bytes in one answer"
+    );
+    assert_eq!((new.log.len(), new.log == till.log), (13, true));
+}

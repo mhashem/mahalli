@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Database } from '../../src/data/database.ts';
 import { TillStore } from '../../src/data/store.ts';
+import { fold } from '../../src/domain/state.ts';
 import { FakeServer } from './fake-server.ts';
 import { OPENED, breadSaved, saleOf } from './shop.ts';
 import { closeTab, newDisk, newTill, onDisk, openTab } from './tabs.ts';
@@ -195,6 +196,31 @@ describe('refusals', () => {
     expect(server.events()).toHaveLength(502);
     expect(till.view.connection.pending).toBe(0);
     expect(till.view.state.sales).toHaveLength(500);
+  });
+
+  it('keeps back what belongs to something that waits, also when it would go with the next call', async () => {
+    const server = new FakeServer();
+    const till = await newTill(server);
+    server.down = true;
+    const customer = await till.record({ type: 'customerSaved', customerId: 'c', name: 'أبو حسن' });
+    const sold = [];
+    for (let i = 0; i < 499; i++) sold.push(await till.record(saleOf(1, `early-${i}`))); // a full call
+    const early = new Set([customer, ...sold].map((e) => e.id));
+    await till.record({ type: 'refunded', saleId: 'early-0' });
+    await till.record({ type: 'debtPaid', customerId: 'c', amount: 500 });
+    const good = await till.record(saleOf());
+    server.ahead = (e) => early.has(e.id);
+    server.down = false;
+    await till.syncNow();
+    expect(ids(server.events())).toEqual([good.id]);
+    expect(till.view.connection).toMatchObject({ status: 'online', pending: 502 });
+    server.ahead = () => false;
+    await till.syncNow();
+    expect(till.view.connection.pending).toBe(0);
+    const { sales, customers } = fold(server.events());
+    expect(sales.filter((s) => s.refunded).map((s) => s.saleId)).toEqual(['early-0']);
+    expect(customers[0]!.balance).toBe(-500);
+    expect(till.view.state).toEqual(fold(server.events()));
   });
 
   it('goes on trying after a 401 that is not from our server', async () => {

@@ -214,3 +214,136 @@ async fn an_id_that_another_branch_used_is_new_here(db: PgPool) {
     b.sync(std::slice::from_ref(&sold)).await;
     assert_eq!((b.log.len(), a.log.len()), (2, 2));
 }
+
+#[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
+async fn what_belongs_to_something_that_waits_waits_too(db: PgPool) {
+    let server = Server::new(db);
+    let owner = server.owner("03 000 001").await;
+    let mut till = Till::enrol(&server, &owner, &owner.first_branch().await).await;
+    let saved = |id: &str| {
+        json!({ "type": "itemSaved", "item": { "id": id, "name": id, "cat": "food", "price": 100, "cost": 60,
+                "min": 0, "barcode": "" } })
+    };
+    let mut early = [
+        event(&server, saved("new")),
+        event(
+            &server,
+            json!({ "type": "customerSaved", "customerId": "c", "name": "c" }),
+        ),
+        sale(&server, 1),
+    ];
+    for e in &mut early {
+        e["at"] = json!(server.now_ms() + MAX_AHEAD_MS + 1000);
+    }
+    let mut on_credit = sale(&server, 2);
+    for (key, value) in [
+        ("pay", json!("debt")),
+        ("customerId", json!("c")),
+        ("paidU", json!(0)),
+        ("backU", json!(0)),
+    ] {
+        on_credit[key] = value;
+    }
+    let mut of_the_new = sale(&server, 3);
+    of_the_new["lines"][1]["itemId"] = json!("new");
+    let waiting = [
+        event(
+            &server,
+            json!({ "type": "refunded", "saleId": early[2]["saleId"] }),
+        ),
+        event(
+            &server,
+            json!({ "type": "debtPaid", "customerId": "c", "amount": 500 }),
+        ),
+        event(
+            &server,
+            json!({ "type": "stockCounted", "itemId": "new", "qty": 9 }),
+        ),
+        event(
+            &server,
+            json!({ "type": "stockReceived", "itemId": "new", "qty": 3 }),
+        ),
+        event(&server, saved("new")),
+        event(
+            &server,
+            json!({ "type": "customerSaved", "customerId": "c", "name": "other" }),
+        ),
+        event(
+            &server,
+            json!({ "type": "refunded", "saleId": on_credit["saleId"] }),
+        ),
+        event(&server, json!({ "type": "itemRemoved", "itemId": "new" })),
+    ];
+    let free = [
+        sale(&server, 4),
+        event(
+            &server,
+            json!({ "type": "debtPaid", "customerId": "d", "amount": 1 }),
+        ),
+    ];
+    let mut call = early.to_vec();
+    call.extend([on_credit, of_the_new]);
+    call.extend(waiting);
+    let ids: Vec<_> = call.iter().map(|e| id(e).clone()).collect();
+    call.extend(free.clone());
+    let answer = till.sync(&call).await;
+    assert_eq!(answer["retry"], json!(ids));
+    assert_eq!(answer["accepted"], json!(free.each_ref().map(id)));
+
+    server.pass(Duration::from_secs(2));
+    let answer = till.sync(&call).await;
+    assert_eq!((&answer["retry"], &answer["rejected"]), (&json!([]), &json!([])));
+    assert_eq!(
+        server.count("select balance from customers where id = 'c'").await,
+        -500
+    );
+    assert_eq!(server.count("select count(*) from sales where refunded").await, 2);
+}
+
+#[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
+async fn a_busy_branch_is_told_to_come_back_and_does_not_hold_up_the_others(db: PgPool) {
+    let server = Server::new(db.clone());
+    let owner = server.owner("03 000 001").await;
+    let busy = owner.first_branch().await;
+    let till = Till::enrol(&server, &owner, &busy).await;
+    let mut lock = db.begin().await.unwrap();
+    sqlx::query("select from branches where id = $1::uuid for update")
+        .bind(&busy)
+        .execute(&mut *lock)
+        .await
+        .unwrap();
+    let batch = [sale(&server, 1)];
+    let start = std::time::Instant::now();
+    let path = format!("/branches/{busy}/devices");
+    let (reply, enrolled) = tokio::join!(
+        till.post(till.body(&batch)),
+        owner.post(&path, json!({ "name": "x" }))
+    );
+    assert!(start.elapsed() < Duration::from_secs(5), "{:?}", start.elapsed());
+    for reply in [reply, enrolled] {
+        reply.refused(429, "too_many");
+        assert!(reply.headers.contains_key("retry-after"));
+    }
+    lock.rollback().await.unwrap();
+    assert_eq!(
+        till.post(till.body(&batch)).await.body["accepted"],
+        json!([id(&batch[0])])
+    );
+}
+
+#[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
+async fn an_event_that_says_its_id_twice_is_known_by_the_last(db: PgPool) {
+    let server = Server::new(db);
+    let owner = server.owner("03 000 001").await;
+    let till = Till::enrol(&server, &owner, &owner.first_branch().await).await;
+    let sold = sale(&server, 1);
+    let text = till.body(std::slice::from_ref(&sold)).to_string();
+    let twice = text.replace("\"id\":", "\"id\":\"x\",\"id\":");
+    for _ in 0..2 {
+        let reply = till.post_text(twice.clone()).await;
+        assert_eq!(
+            (reply.status, &reply.body["accepted"]),
+            (200, &json!([id(&sold)]))
+        );
+    }
+}
