@@ -43,7 +43,13 @@ server() { docker compose ps --all --quiet server; }
 
 step "start"
 touch "$work/jar"
-docker compose up --detach --wait --wait-timeout 120
+# On CI's machines Docker now and then finds port 443 "in use" by its own first try; a second try gets it.
+for try in 1 2 3; do
+  if docker compose up --detach --wait --wait-timeout 120; then break; fi
+  [ "$try" != 3 ] || exit 1
+  docker compose down --timeout=5
+  sleep 5
+done
 for _ in $(seq 30); do
   docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt "$work/ca.crt" >/dev/null 2>&1 && break
   sleep 1
