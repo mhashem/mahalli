@@ -53,8 +53,9 @@ Items belong to a branch, because prices and stock differ. A new branch can star
 
 Handlers are thin: check who asks, call store, map to a response. SQL lives only in `store`.
 
-- A handler's first arguments say who may call it: `SignedIn`, `Owner`, `Device`. Routes are added through `Routes`, which keeps a list; `tests/api/route_table.rs` fails until a new route is in its table, with another account's ids.
+- A handler's first arguments say who may call it: `SignedIn`, `Owner`, `Platform` (an admin), `Device`. Routes are added through `Routes`, which keeps a list; `tests/api/route_table.rs` fails until a new route is in its table, with another account's ids.
 - A store function that touches an account's data takes an `Actor`, made only from a session, and gets the account from it. A branch id from a request goes through `branches::check_access`.
+- Only `store::platform` reads across accounts, for platform admins. It never reads `events` or a table made from them.
 - A change and its audit row are one transaction. Rules live in the schema where they can; `store::Error` turns a broken constraint into its meaning.
 - "Now" comes from `AppState.clock`, so tests move time by hand.
 - Migrations are named `<issue><nn>_<what>.sql` (`0201_accounts.sql` is the first of #2), so branches written side by side do not take the same number.
@@ -68,7 +69,7 @@ Handlers are thin: check who asks, call store, map to a response. SQL lives only
 - Owners and managers sign in with phone and password (argon2id). The session is a random 256-bit token in an `HttpOnly; Secure; SameSite=Strict` cookie; only its SHA-256 is stored. It lasts 30 days. State-changing requests also need the header `X-Mahalli: 1`.
 - A device has its own random token, sent as `Authorization: Bearer`, stored as SHA-256, scoped to one branch and revocable.
 - At the till people pick their name and type a 4-digit PIN. It is checked on the device (PBKDF2-SHA256, 210,000 rounds, per-user salt) so it works offline. It says who is selling; it does not protect data from someone who owns the device, and the server never trusts it for access.
-- Platform admins are in their own table with their own cookie.
+- Platform admins and their sessions are in their own tables, with their own cookie (`mahalli_admin`).
 
 ## Time and money
 
@@ -76,4 +77,15 @@ Times are UTC in the database; days are cut in the branch's time zone (`Asia/Bei
 
 ## Running
 
-`docker compose up` starts Postgres and the server. Configuration is environment variables listed in `.env.example`. `/healthz` says the process is up, `/readyz` that the database answers, `/metrics` is Prometheus text and is only served on the internal port.
+`mahalli admin create --name <name> --phone <phone>` makes a platform admin. It asks for the password, or takes it from `MAHALLI_ADMIN_PASSWORD`.
+
+`docker compose up` starts Caddy (https), the server and PostgreSQL; [deploy](deploy.md) tells the rest. Configuration is environment variables listed in `.env.example`; a wrong one stops the server with its name. `/healthz` says the process is up, `/readyz` that the database answers. `/metrics` is Prometheus text and is only served on the internal port; any crate adds a number with the `metrics` macros.
+
+- **Start.** The server listens at once, waits for the database as long as it takes, runs the migrations and is then ready.
+- **Migrations and going back.** The release before must still work on the changed database, because a roll back does not undo migrations. So add in one release and remove in a later one.
+- **Database away.** The API answers 503 `unavailable` at once, and works again by itself.
+- **Limits.** A body has at most 2 MB, a call 20 seconds; PostgreSQL ends a statement after 20 seconds too. An answer that is streamed may take longer to send, but each statement may not.
+- **Stop.** SIGTERM: no new requests, running ones finish, then jobs, for at most 25 seconds.
+- **Background jobs.** `api` has a function that does one short round; `server` runs it with one `jobs.every(...)` line in `run.rs`. Rounds never overlap, and a stop waits for the one that runs.
+- **Whose request.** Only the proxies in `TRUSTED_PROXIES` are believed about `X-Forwarded-For`. `server` (`caller.rs`) settles it before `api` sees the request.
+- **Logs** hold the route, never the path, query, address or body.

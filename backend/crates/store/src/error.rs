@@ -25,6 +25,10 @@ pub enum Error {
     /// What a till says it had last is not there: the database was put back from a backup.
     #[error("the branch's list of events is not the one the till pulled")]
     LogChanged,
+    #[error("the plan is not given any more")]
+    PlanRetired,
+    #[error("a discount needs an end")]
+    EndlessDiscount,
     #[error("too many attempts")]
     TooMany { wait: Duration },
     #[error(transparent)]
@@ -35,8 +39,11 @@ pub enum Error {
 impl From<sqlx::Error> for Error {
     fn from(error: sqlx::Error) -> Self {
         match error.as_database_error().and_then(|e| e.constraint()) {
-            Some("users_phone_key") => Self::PhoneTaken,
+            Some("users_phone_key" | "platform_admins_phone_key") => Self::PhoneTaken,
             Some("users_portal_needs_password" | "users_cashier_has_pin_only") => Self::IncompleteUser,
+            Some("subscriptions_discount_has_an_end") => Self::EndlessDiscount,
+            // The id is a payment of another account, or it would have been seen before.
+            Some("payments_pkey") => Self::NotFound,
             _ => Self::Database(error),
         }
     }

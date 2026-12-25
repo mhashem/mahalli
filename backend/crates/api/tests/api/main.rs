@@ -3,6 +3,10 @@
 #![allow(clippy::unwrap_used)]
 
 mod accounts;
+mod admin_accounts;
+mod admin_billing;
+mod admin_privacy;
+mod admin_sign_in;
 mod branches;
 mod devices;
 mod login_limit;
