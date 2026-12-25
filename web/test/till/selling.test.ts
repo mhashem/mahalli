@@ -120,6 +120,19 @@ describe('people', () => {
     expect(await till.record(saleOf())).toMatchObject({ by: RANA.id });
   });
 
+  it('gives the person who works the role that the owner gave them meanwhile, and lets them go on', async () => {
+    const server = new FakeServer();
+    server.people = [{ ...RANA, role: 'manager' }];
+    const till = await newTill(server);
+    expect(till.view.user?.role).toBe('manager');
+    server.people = [RANA];
+    await till.syncNow();
+    expect(till.view.user?.role).toBe('cashier');
+    server.people = [];
+    await till.syncNow();
+    expect(await till.record(saleOf())).toMatchObject({ by: RANA.id });
+  });
+
   it('knows people, branch and subscription after a start without network, and never shows the token', async () => {
     const server = new FakeServer();
     server.subscription = 'late';

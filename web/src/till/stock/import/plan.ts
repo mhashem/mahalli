@@ -1,6 +1,7 @@
 import type { Item, ItemInfo } from '../../../domain/events.ts';
 import { MAX_CENTS, MAX_ID, MAX_NAME, MAX_QTY } from '../../../domain/limits.ts';
 import type { Cents } from '../../../domain/money.ts';
+import { typedCode } from '../../kit/typed.ts';
 import { changes, type ItemBody } from '../form.ts';
 import { plain } from '../../sell/find.ts';
 import { coinOf, readNumber } from './cells.ts';
@@ -54,11 +55,13 @@ const countOf = (cell: string | undefined, what: string): Got<number> => {
   const good = n !== null && Number.isInteger(n) && n <= MAX_QTY;
   return good ? { value: n } : { note: `${what} ${said(cell)} مش رقم كامل` };
 };
+/** What other programs write for goods without a barcode. As a code, all of them would be the same goods. */
+const NO_CODE = /^(?:[^\p{L}\p{N}]|0)*$|^(?:n\/?a|none|null|لايوجد|بلا|بدون)$/iu;
 /** Excel shows a long number as 5.28E+12, and copies it like that: the last digits are gone. */
 const codeOf = (cell = ''): Got<string> => {
-  const code = plain(cell).replace(/^'|\s|\.0+$/g, '');
-  if (!code) return {};
-  const lost = /^\d+([.,]\d+)?e\+?\d+$/.test(code) || code.length > MAX_ID;
+  const code = typedCode(cell).replace(/^'|\s|\.0+$/g, '');
+  if (NO_CODE.test(code)) return {};
+  const lost = /^\d+([.,]\d+)?e\+?\d+$/i.test(code) || code.length > MAX_ID;
   return lost
     ? { note: `الـ barcode ${said(cell)} ناقص. وسّع العمود بـ Excel وانسخه من جديد.` }
     : { value: code };
@@ -133,13 +136,26 @@ function readRow(row: number, c: Cells, shop: Goods<Item>, rate: number): Ready 
 }
 
 type Seen = Goods<{ name: string; barcode: string; row: number }>;
-/** The same goods twice in one sheet: the first one counts. */
-function once(got: Ready | string, seen: Seen): Ready | string {
+/**
+ * The same goods twice in one sheet: the first one counts. Two barcodes under one name are two goods, and only
+ * the first can be the one that the shop has under that name.
+ */
+function once(
+  read: (shop: Goods<Item>) => Ready | string,
+  shop: Goods<Item>,
+  seen: Seen,
+  taken: Set<string>,
+) {
+  const got = read(shop);
   if (typeof got === 'string') return got;
   const twin = seen.find(got.item);
   if (twin) return `مكرّر، متل السطر ${twin.row}`;
   seen.add({ ...got.item, row: got.row });
-  return got;
+  if (!taken.has(got.item.id)) {
+    if (got.item.id) taken.add(got.item.id);
+    return got;
+  }
+  return read(new Goods<Item>());
 }
 
 /** A row that does not stand under the names of the columns, so its cells may be something else than they seem. */
@@ -154,12 +170,14 @@ export function plan(rows: string[][], { head, columns }: Guess, items: readonly
   const shop = new Goods<Item>();
   items.forEach((i) => shop.add(i));
   const seen: Seen = new Goods();
+  const taken = new Set<string>();
   const result: Plan = { ready: [], unread: [] };
   for (const [i, cells] of rows.entries()) {
     if (i === head || cells.every((c) => !c)) continue;
     const row = i + 1;
     const named = Object.fromEntries(columns.map((c, at) => [c, cells[at] ?? ''])) as Cells;
-    const got = misplaced(rows, head, i) ?? once(readRow(row, named, shop, rate), seen);
+    const got =
+      misplaced(rows, head, i) ?? once((from) => readRow(row, named, from, rate), shop, seen, taken);
     if (typeof got === 'string')
       result.unread.push({
         row,

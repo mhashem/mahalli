@@ -77,6 +77,7 @@ export default function Debts() {
           )
         }
         sideName="الزبون"
+        onUse={() => chosen && setPicked(chosen.id)}
         side={chosen && <CustomerDetail key={chosen.id} customer={chosen} />}
         open={picked !== null}
         onBack={() => setPicked(null)}

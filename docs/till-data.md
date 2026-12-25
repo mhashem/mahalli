@@ -16,7 +16,7 @@ const till = useTill(); // src/app/useTill.ts. One till per page, however many c
 | `branch` | `{name}` or null before the first sync |
 | `subscription` | `{status: 'trial' or 'active' or 'late'}` or null. Never a reason to stop a sale |
 | `people` | `User[]`: the active people of the branch. Names for `event.by` come from here |
-| `user` | Who signed in here, or null. A reload asks for the PIN again, and so does a move to another branch, in every tab. Someone turned off in the portal stays until they sign out |
+| `user` | Who signed in here, or null. A reload asks for the PIN again, and so does a move to another branch, in every tab. A new role or name from the portal counts at once; someone turned off there stays until they sign out |
 | `state` | The domain's `State`. The same object as long as nothing happened |
 | `newest()` | `state` as it is this moment. For what a tap does: the screen may not have been drawn since the last event |
 | `undoable` | The event that `undo()` would take back now, or null: hide the button |

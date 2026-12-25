@@ -28,6 +28,8 @@ describe('the list of goods', () => {
   it('finds by name and by barcode', () => {
     expect(stockRows(shop.items, 'قهوه', false).map((i) => i.id)).toEqual(['coffee']);
     expect(stockRows(shop.items, bread.barcode, false).map((i) => i.id)).toEqual(['bread']);
+    const lettered = [{ ...bread, barcode: 'ABC-12' }];
+    expect(stockRows(lettered, 'ABC-12', false)).toEqual(lettered);
   });
 });
 
@@ -39,6 +41,11 @@ describe('saving an item', () => {
       { type: 'itemSaved', item: expect.objectContaining({ id: 'bread', price: 80 }) },
     ]);
     expect(bodies[0]).not.toHaveProperty('item.stock');
+  });
+  it('writes a barcode as a scanner gives it, and finds that it is taken in any digits', () => {
+    expect(saved({ barcode: ' ٥٢٨٩ ' })).toMatchObject({ bodies: [{ item: { barcode: '5289' } }] });
+    const taken = item('cola').barcode.replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]!);
+    expect(saved({ barcode: taken })).toMatchObject({ wrong: { barcode: expect.stringContaining('كولا') } });
   });
   it('writes a count alone', () =>
     expect(saved({ stock: '40' })).toEqual({ bodies: [{ type: 'stockCounted', itemId: 'bread', qty: 40 }] }));

@@ -93,6 +93,7 @@ function Goods({ onImport }: { onImport: () => void }) {
         )
       }
       sideName={item?.name ?? 'غرض جديد'}
+      onUse={() => item && pick(item.id)}
       side={
         <ItemForm
           key={item?.id ?? `new ${start?.barcode ?? ''}`}

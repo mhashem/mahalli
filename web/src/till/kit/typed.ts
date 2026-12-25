@@ -36,3 +36,7 @@ export const typedRate: Read = (text) =>
   read(text, parseLira, (n) =>
     n < 1 || whole(n, MAX_RATE, '') !== null ? `السعر من 1 لـ ${MAX_RATE.toLocaleString('en-US')}` : null,
   );
+
+/** A barcode as a scanner gives it: with Latin digits. Its letters stay, because to a scanner "A" is not "a". */
+export const typedCode = (text: string): string =>
+  text.trim().replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));

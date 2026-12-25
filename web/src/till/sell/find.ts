@@ -29,6 +29,8 @@ export function shelves(items: readonly Item[]): { id: Shelf; label: string }[] 
 export function find(items: readonly Item[], shelf: Shelf, query: string): Item[] {
   const q = plain(query);
   return items.filter(
-    (i) => (shelf === 'all' || i.cat === shelf) && (!q || plain(i.name).includes(q) || i.barcode === q),
+    (i) =>
+      (shelf === 'all' || i.cat === shelf) &&
+      (!q || plain(i.name).includes(q) || i.barcode.toLowerCase() === q),
   );
 }

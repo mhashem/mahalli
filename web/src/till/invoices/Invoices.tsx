@@ -64,6 +64,7 @@ export default function Invoices() {
         )
       }
       sideName="الفاتورة"
+      onUse={() => chosen && setPicked(chosen.saleId)}
       side={chosen && <InvoiceDetail sale={chosen} />}
       open={picked !== null}
       onBack={() => setPicked(null)}

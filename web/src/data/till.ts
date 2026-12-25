@@ -254,8 +254,16 @@ export class Till {
   private publish(): void {
     // a person belongs to a branch: a till that moved asks again who is there
     if (this.signedIn?.branchId !== this.book.device?.branchId) this.signedIn = null;
+    this.followPerson();
     this.view = this.look();
     for (const listener of this.listeners) listener();
+  }
+
+  /** The owner made a manager a cashier in the portal: what is hidden from a cashier goes away now, not tomorrow. */
+  private followPerson(): void {
+    const { signedIn } = this;
+    const now = this.book.directory.people.find((p) => p.id === signedIn?.person.id);
+    if (signedIn && now) this.signedIn = { ...signedIn, person: now };
   }
 
   private look(): TillView {

@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { usd } from '../../src/domain/money.ts';
 import { expected, type State } from '../../src/domain/state.ts';
-import { backToList, button, changePerson, check, goTo, openShop, test } from './site.ts';
+import { backToList, button, changePerson, check, goTo, isPhone, openShop, test } from './site.ts';
 
 const main = (page: Page) => page.getByRole('main');
 const debtOf = (s: State, id: string) => s.customers.find((c) => c.id === id)?.balance;
@@ -37,6 +37,23 @@ test.describe('the debts', () => {
     await expect.poll(() => debtOf(site.state(), 'c1')).toBe(0);
     await expect(button(page, 'كلّن')).toBeDisabled();
     expect(site.state().drawer.debts).toBe(owed + 200);
+  });
+
+  test('two payments in a row are of the same customer, also when another one owes more by then', async ({
+    page,
+    site,
+  }) => {
+    site.addDay(20);
+    const [first, second] = site.state().customers.toSorted((a, b) => b.balance - a.balance);
+    expect(first!.balance - 500).toBeLessThan(second!.balance);
+    await openShop(page, site);
+    await goTo(page, 'الدفتر');
+    if (isPhone(page)) await button(page, new RegExp(`^${first!.name}`)).click(); // a tablet shows them at once
+    await button(page, '$5').click();
+    await expect.poll(() => debtOf(site.state(), first!.id)).toBe(first!.balance - 500);
+    await button(page, '$5').click();
+    await expect.poll(() => debtOf(site.state(), first!.id)).toBe(first!.balance - 1000);
+    expect(debtOf(site.state(), second!.id)).toBe(second!.balance);
   });
 
   test('a new customer; the same name twice is not taken; and a name is put right', async ({

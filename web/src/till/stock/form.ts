@@ -1,7 +1,7 @@
 import type { Body, Category, Item, ItemInfo } from '../../domain/events.ts';
 import { MAX_ID, MAX_NAME } from '../../domain/limits.ts';
 import { sameCode } from '../scan/useScanner.ts';
-import { typedCents, typedCount, type Read } from '../kit/typed.ts';
+import { typedCents, typedCode, typedCount, type Read } from '../kit/typed.ts';
 
 /** An item as it stands in the boxes. */
 export interface ItemText {
@@ -65,7 +65,7 @@ function checked(typed: Partial<ItemText>, item: Item | null, items: readonly It
     cost: problemOf('cost', text.cost),
     stock: typed.stock === undefined ? undefined : problemOf('stock', typed.stock),
     min: problemOf('min', text.min),
-    barcode: wrongCode(text.barcode.trim(), item, items),
+    barcode: wrongCode(typedCode(text.barcode), item, items),
   };
   if (typed.stock?.trim() === '' && item?.stock != null) all.stock = 'اكتب كم وحدة باقية';
   return Object.fromEntries(Object.entries(all).filter(([, problem]) => problem)) as Wrong;
@@ -90,7 +90,7 @@ const infoOf = (id: string, text: ItemText): ItemInfo => ({
   price: numberIn('price', text),
   cost: numberIn('cost', text),
   min: numberIn('min', text),
-  barcode: text.barcode.trim(),
+  barcode: typedCode(text.barcode),
 });
 
 /** What to write for what was typed, or what is wrong and at which box. The count is written only when typed. */

@@ -42,6 +42,8 @@ function split(text: string, separator: string): string[][] {
   return rows;
 }
 
+/** What turns the direction of a text around. A barcode with one of them inside looks right and is never found. */
+const UNSEEN = /[\ufeff\0\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 /** The first line that Excel writes in some countries: `sep=;` */
 const SAYS = /^sep=(.)\n/i;
 
@@ -50,7 +52,7 @@ const SAYS = /^sep=(.)\n/i;
  * person sees in Excel.
  */
 export function readTable(raw: string): string[][] {
-  const text = raw.replace(/^\ufeff|\0/g, '').replace(/\r\n?/g, '\n');
+  const text = raw.replace(UNSEEN, '').replace(/\r\n?/g, '\n');
   const said = SAYS.exec(text)?.[1];
   const body = said ? text.replace(SAYS, '\n') : text;
   const rows = split(body, said ?? separatorOf(body.split('\n')));

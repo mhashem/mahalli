@@ -199,3 +199,43 @@ describe('a file', () => {
     expect(decode(bytes(0xd0, 0xcf, 0x11, 0xe0, 0))).toBeNull();
   });
 });
+
+const codeOf = (code: string) => first(`barcode\tالاسم\tالسعر\n${code}\tشوكولا\t1`).barcode;
+describe('sheets out of other programs', () => {
+  it('do not lose goods without a barcode, whatever stands in its place', () => {
+    const marks = ['0', '0', '-', '-', 'N/A', 'n/a', 'لا يوجد', 'لا يوجد', '000', 'بلا'];
+    const { ready, unread } = understood(
+      ['barcode\tالاسم\tالسعر', ...marks.map((m, i) => `${m}\tغرض ${i}\t1`)].join('\n'),
+    );
+    expect(unread).toEqual([]);
+    expect(ready.map((r) => r.item.barcode)).toEqual(marks.map(() => ''));
+  });
+  it('give the barcode as a scanner reads it: no hidden marks, Latin digits, its own letters', () => {
+    expect(codeOf('\u202a5281000009999\u202c')).toBe('5281000009999');
+    expect(codeOf('٥٢٨١٠٠٠٠٠٩٩٩٩')).toBe('5281000009999');
+    expect(codeOf('ABC-12')).toBe('ABC-12');
+  });
+  it('find the goods of the shop also when the name has hidden marks', () =>
+    expect(first('الاسم\tالسعر\n\u200fكولا\u200f\t2').id).toBe('cola'));
+  it.each([
+    ['0,500', 50],
+    ['1.250,50', 125_050],
+    ['1,250.50', 125_050],
+    ['2,5', 250],
+  ])('mean %s as people there write it', (price, cents) =>
+    expect(first(`الاسم\tالسعر بالدولار\nشوكولا\t${price}`).price).toBe(cents),
+  );
+  it('are asked again about a number that can be more than one', () =>
+    expect(understood('الاسم\tالسعر بالدولار\nشوكولا\t12,34,56').unread).toHaveLength(1));
+  it('never write two goods over one of the shop', () => {
+    const [cola] = shop.items.filter((i) => i.id === 'cola').map((i) => ({ ...i, barcode: '' }));
+    const { rows, guess: g } = understand('الاسم\tالسعر\tbarcode\nكولا\t1\t111111\nكولا\t2\t222222');
+    const { ready } = plan(rows, g, [cola!], 89_500);
+    expect(ready.map((r) => [r.kind, r.item.barcode, r.item.price])).toEqual([
+      ['changed', '111111', 100],
+      ['new', '222222', 200],
+    ]);
+    const saved = toBodies(ready, [cola!], () => 'new').map((b) => b.type === 'itemSaved' && b.item.id);
+    expect(saved).toEqual(['cola', 'new']);
+  });
+});
