@@ -23,7 +23,7 @@ pub fn routes() -> Routes {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Device {
+pub struct Device {
     id: Uuid,
     name: String,
     number: i32,

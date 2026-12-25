@@ -21,10 +21,24 @@ jobs:
       - run: rustup toolchain install 1.100.1 --profile minimal -c clippy,rustfmt && rustup default 1.100.1
       - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
         with: { workspaces: backend }
+      - name: PostgreSQL tools of the same version as the server
+        run: |
+          sudo apt-get update -q && sudo apt-get install -qy postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -qy postgresql-client-16
+          echo /usr/lib/postgresql/16/bin >>"$GITHUB_PATH"
       - run: ./gate.sh backend
   web:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
+    # the browser tests run against the real server
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: mahalli, POSTGRES_PASSWORD: mahalli, POSTGRES_DB: mahalli }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U mahalli" --health-interval 2s --health-retries 20
+    env: { DATABASE_URL: "postgres://mahalli:mahalli@localhost:5432/mahalli" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -35,7 +49,28 @@ jobs:
       - run: ./gate.sh web
       - run: npx playwright install --with-deps chromium
         working-directory: web
+      - run: rustup toolchain install 1.100.1 --profile minimal && rustup default 1.100.1
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+        with: { workspaces: backend }
+      - run: cargo build --locked -p mahalli-server
+        working-directory: backend
       - run: ./gate.sh e2e
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with: { name: playwright, path: web/test-results }
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: shellcheck gate.sh scripts/*.sh deploy/*.sh
+      - run: docker compose build
+        env: { DOMAIN: localhost, DB_PASSWORD: unused, VERSION: test }
+      - run: ./scripts/test-compose.sh
+      - name: Known vulnerabilities that have a fix
+        run: |
+          docker save mahalli:test --output /tmp/image.tar
+          docker run --rm -v /tmp/image.tar:/image.tar:ro \
+            anchore/grype:v0.124.0@sha256:4a04a5aa499cf7b31034a7a64adc098d642ab35b76535db878503dfacf8e9a77 \
+            docker-archive:/image.tar --only-fixed --fail-on medium

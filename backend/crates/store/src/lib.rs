@@ -5,26 +5,30 @@
 //! steps of a larger transaction take the open connection instead and stay inside the crate.
 pub mod accounts;
 mod actor;
+pub mod admins;
 pub mod attempts;
-mod audit;
+pub mod audit;
 pub mod branches;
+mod connection;
 pub mod credentials;
 pub mod devices;
 mod error;
 pub mod events;
+pub mod payments;
+pub mod plans;
+pub mod platform;
+pub mod read_tables;
+pub mod reports;
 pub mod sessions;
 pub mod subscriptions;
+pub mod sync;
 pub mod users;
 
 pub use actor::Actor;
+pub use connection::{answers, migrate, pool};
 pub use error::{Error, Result};
 pub use sqlx::PgPool;
+pub use sqlx::migrate::MigrateError;
+pub use sqlx::postgres::PgConnectOptions;
 
 pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!();
-
-/// Connects and brings the database up to date.
-pub async fn connect(url: &str) -> std::result::Result<PgPool, sqlx::Error> {
-    let db = PgPool::connect(url).await?;
-    MIGRATOR.run(&db).await?;
-    Ok(db)
-}

@@ -62,6 +62,32 @@ async fn select(db: impl PgExecutor<'_>, actor: &Actor, only: Option<Uuid>) -> R
     Ok(users)
 }
 
+/// Someone who can sign in at the tills of a branch. Salt and hash are lower-case hex.
+#[derive(Debug, sqlx::FromRow)]
+pub struct TillUser {
+    pub id: Uuid,
+    pub name: String,
+    #[sqlx(try_from = "String")]
+    pub role: Role,
+    pub pin_salt: String,
+    pub pin_hash: String,
+}
+
+/// The active users of a branch who have a pin, oldest first.
+pub async fn at_till(db: &PgPool, branch_id: Uuid) -> Result<Vec<TillUser>> {
+    let users = sqlx::query_as(
+        "select u.id, u.name, u.role, encode(u.pin_salt, 'hex') as pin_salt, encode(u.pin_hash, 'hex') as pin_hash
+         from branches b join users u on u.account_id = b.account_id
+         where b.id = $1 and u.active and u.pin_hash is not null
+           and (u.role = 'owner' or exists (select from user_branches g where g.user_id = u.id and g.branch_id = b.id))
+         order by u.created_at, u.id",
+    )
+    .bind(branch_id)
+    .fetch_all(db)
+    .await?;
+    Ok(users)
+}
+
 pub async fn create(db: &PgPool, actor: &Actor, new: &NewUser) -> Result<User> {
     let mut tx = db.begin().await?;
     let id = sqlx::query_scalar(

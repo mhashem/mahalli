@@ -7,6 +7,7 @@ use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Request, header};
+use axum::response::Response;
 use mahalli_api::{AppState, Clock};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -19,6 +20,8 @@ pub static PASSWORD: LazyLock<String> = LazyLock::new(made_up);
 pub static WRONG: LazyLock<String> = LazyLock::new(made_up);
 /// What a password is changed to.
 pub static NEXT: LazyLock<String> = LazyLock::new(made_up);
+
+pub const ADMIN_PHONE: &str = "03 900 001";
 
 const START: OffsetDateTime = datetime!(2026-01-01 08:00 UTC);
 
@@ -100,6 +103,26 @@ impl Server {
         self.guest().with_cookie(&reply)
     }
 
+    /// Makes a platform admin and signs them in.
+    pub async fn admin(&self) -> Client<'_> {
+        mahalli_api::create_admin(&self.db, "نور", ADMIN_PHONE, &PASSWORD)
+            .await
+            .unwrap();
+        let reply = self.guest().admin_login(ADMIN_PHONE, &PASSWORD).await;
+        assert_eq!(reply.status, 200, "{}", reply.body);
+        self.guest().with_cookie(&reply)
+    }
+
+    /// Keeps admins signed in through a test that passes months.
+    pub async fn admins_stay(&self) {
+        self.run("update admin_sessions set expires_at = '2030-01-01'")
+            .await;
+    }
+
+    pub async fn run(&self, sql: &'static str) {
+        sqlx::raw_sql(sql).execute(&self.db).await.unwrap();
+    }
+
     pub async fn count(&self, sql: &'static str) -> i64 {
         sqlx::query_scalar(sql).fetch_one(&self.db).await.unwrap()
     }
@@ -174,11 +197,38 @@ impl Client<'_> {
             .await
     }
 
+    pub async fn admin_login(&self, phone: &str, password: &str) -> Reply {
+        self.post("/admin/login", json!({ "phone": phone, "password": password }))
+            .await
+    }
+
+    /// The account this owner has.
+    pub async fn account(&self) -> String {
+        self.get("/me").await.id_at("/account/id")
+    }
+
     pub async fn call(&self, method: &str, path: &str, body: &Value) -> Reply {
         self.send(method, path, Body::from(body.to_string())).await
     }
 
     pub async fn send(&self, method: &str, path: &str, body: Body) -> Reply {
+        let (parts, body) = self.open(method, path, body).await.into_parts();
+        let bytes = to_bytes(body, usize::MAX).await.unwrap();
+        let body = if bytes.is_empty() {
+            Value::Null
+        } else {
+            // A file is given as its text.
+            serde_json::from_slice(&bytes).unwrap_or_else(|_| String::from_utf8(bytes.into()).unwrap().into())
+        };
+        Reply {
+            status: parts.status.as_u16(),
+            headers: parts.headers,
+            body,
+        }
+    }
+
+    /// The answer before its body is read.
+    pub async fn open(&self, method: &str, path: &str, body: Body) -> Response {
         let mut request = Request::builder().method(method).uri(format!("/api/v1{path}"));
         for (name, value) in &self.headers {
             request = request.header(*name, value);
@@ -188,19 +238,7 @@ impl Client<'_> {
             .extension(ConnectInfo(SocketAddr::new(self.address, 1)))
             .body(body)
             .unwrap();
-        let response = self.server.router.clone().oneshot(request).await.unwrap();
-        let (parts, body) = response.into_parts();
-        let bytes = to_bytes(body, usize::MAX).await.unwrap();
-        let body = if bytes.is_empty() {
-            Value::Null
-        } else {
-            serde_json::from_slice(&bytes).unwrap()
-        };
-        Reply {
-            status: parts.status.as_u16(),
-            headers: parts.headers,
-            body,
-        }
+        self.server.router.clone().oneshot(request).await.unwrap()
     }
 
     /// The id of the first branch this user sees.

@@ -1,7 +1,10 @@
 //! Everything that happens in a shop, in the same JSON as `web/src/domain/events.ts`.
 
 use serde::{Deserialize, Serialize};
+use thiserror::Error;
 use uuid::Uuid;
+
+use crate::money::round_div;
 
 /// `id` is made on the device, so sending twice is safe. `by` is the user's id.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -94,6 +97,23 @@ pub struct Sold {
     pub back_l: i64,
 }
 
+impl Sold {
+    /// What each line brought after the discount. They add up to `total` exactly: a cent that rounding leaves over goes
+    /// to the line that reaches it.
+    #[must_use]
+    pub fn line_totals(&self) -> Vec<i64> {
+        let due = |full: i64| round_div(full * (100 - self.discount), 100);
+        let mut full = 0;
+        let mut totals = Vec::with_capacity(self.lines.len());
+        for line in &self.lines {
+            let before = due(full);
+            full += line.qty * line.price;
+            totals.push(due(full) - before);
+        }
+        totals
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Line {
@@ -111,6 +131,35 @@ pub enum Pay {
     Lbp,
     Card,
     Debt,
+}
+
+impl Pay {
+    /// The name in JSON and in the database.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Usd => "usd",
+            Self::Lbp => "lbp",
+            Self::Card => "card",
+            Self::Debt => "debt",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+#[error("not a way to pay")]
+pub struct NotAPay;
+
+/// For reading it from a database row.
+impl TryFrom<String> for Pay {
+    type Error = NotAPay;
+
+    fn try_from(name: String) -> Result<Self, NotAPay> {
+        [Self::Usd, Self::Lbp, Self::Card, Self::Debt]
+            .into_iter()
+            .find(|pay| pay.as_str() == name)
+            .ok_or(NotAPay)
+    }
 }
 
 /// What people edit about an item. How many are left is counted from events.
@@ -134,6 +183,21 @@ pub enum Category {
     Food,
     Clean,
     Other,
+}
+
+impl Category {
+    /// The name in JSON and in the database.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Bakery => "bakery",
+            Self::Dairy => "dairy",
+            Self::Drinks => "drinks",
+            Self::Food => "food",
+            Self::Clean => "clean",
+            Self::Other => "other",
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

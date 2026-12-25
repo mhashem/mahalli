@@ -5,6 +5,7 @@ use axum::http::{HeaderMap, header};
 use axum::middleware::Next;
 use axum::response::Response;
 use mahalli_domain::access::Role;
+use mahalli_store::admins::{self, Admin};
 use mahalli_store::{Actor, devices, sessions};
 use uuid::Uuid;
 
@@ -13,6 +14,7 @@ use crate::secrets::{TokenHash, hash_token};
 use crate::state::AppState;
 
 pub const SESSION_COOKIE: &str = "mahalli_session";
+pub const ADMIN_COOKIE: &str = "mahalli_admin";
 pub const SESSION_SECONDS: i64 = 30 * 24 * 60 * 60;
 
 /// An owner or manager with a live session.
@@ -46,6 +48,24 @@ impl FromRequestParts<AppState> for Owner {
         } else {
             Err(ApiError::NOT_YOURS)
         }
+    }
+}
+
+/// A platform admin with a live session. Sessions of users are in another table and never fit here.
+pub struct Platform {
+    pub admin: Admin,
+    pub session: TokenHash,
+}
+
+impl FromRequestParts<AppState> for Platform {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, app: &AppState) -> Result<Self> {
+        let session = hash_token(cookie(&parts.headers, ADMIN_COOKIE).ok_or(ApiError::SIGN_IN)?);
+        let admin = admins::find_session(&app.db, &session, app.clock.now())
+            .await?
+            .ok_or(ApiError::SIGN_IN)?;
+        Ok(Self { admin, session })
     }
 }
 

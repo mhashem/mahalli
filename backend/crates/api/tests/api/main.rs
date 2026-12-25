@@ -3,11 +3,21 @@
 #![allow(clippy::unwrap_used)]
 
 mod accounts;
+mod admin_accounts;
+mod admin_billing;
+mod admin_privacy;
+mod admin_sign_in;
+mod attention;
 mod branches;
 mod devices;
 mod login_limit;
+mod reports;
+mod reports_csv;
 mod requests;
 mod route_table;
 mod secrets;
 mod support;
+mod sync;
+mod sync_rules;
+mod till;
 mod users;

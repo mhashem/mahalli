@@ -14,6 +14,8 @@ pub enum Auth {
     Open,
     /// A user with a session cookie.
     User,
+    /// A platform admin with a session cookie of their own.
+    Admin,
     /// A till with a bearer token.
     Device,
 }

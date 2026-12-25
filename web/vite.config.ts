@@ -4,7 +4,7 @@ import { defineConfig } from 'vitest/config';
 
 /** Code of the three doors goes in folders of its own, so a till can leave out what is not for it. */
 const doorOf = (files: string[]) =>
-  ['till', 'owner', 'admin'].find((door) => files.some((f) => f.includes(`/src/${door}/`)));
+  ['till', 'owner', 'admin'].find((door) => files.some((f) => `/${f}`.includes(`/src/${door}/`)));
 const folder = (door?: string) => (door ? `assets/${door}/[name]-[hash]` : 'assets/[name]-[hash]');
 
 export default defineConfig({

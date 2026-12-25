@@ -1,31 +1,64 @@
-use std::env;
-use std::net::SocketAddr;
+//! mahalli: the program. It reads its settings, wires the parts together and stops cleanly.
+mod admin;
+mod app;
+mod caller;
+mod config;
+mod database;
+mod headers;
+mod health;
+mod jobs;
+mod metrics;
+mod rebuild;
+mod requests;
+mod run;
+mod web;
 
-use anyhow::Context;
-use mahalli_api::{AppState, Clock};
-use tokio::net::TcpListener;
+use std::env;
+use std::process::ExitCode;
+
+use config::Config;
+use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
-async fn main() -> anyhow::Result<()> {
-    tracing_subscriber::fmt().json().init();
-    let database_url = env::var("DATABASE_URL").context("DATABASE_URL is not set")?;
-    let listen = env::var("LISTEN").unwrap_or_else(|_| "0.0.0.0:8080".into());
+async fn main() -> ExitCode {
+    let done = match env::args().nth(1).as_deref() {
+        None => serve().await,
+        Some("health") => ask_health().await,
+        Some("admin") => admin::run().await.map_err(|error| format!("{error:#}")),
+        Some("rebuild") => rebuild::run().await.map_err(|error| format!("{error:#}")),
+        Some(_) => Err("usage: mahalli [health | admin create | rebuild]".into()),
+    };
+    match done {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(why) => {
+            eprintln!("{why}");
+            ExitCode::FAILURE
+        }
+    }
+}
 
-    let db = mahalli_store::connect(&database_url)
-        .await
-        .context("cannot prepare the database")?;
-    let behind_proxy = env::var("BEHIND_PROXY").is_ok_and(|v| v == "true");
-    let app = mahalli_api::app(AppState {
-        db,
-        clock: Clock::system(),
-        behind_proxy,
-    });
+async fn serve() -> Result<(), String> {
+    let config =
+        Config::read(setting).map_err(|wrong| format!("Wrong settings:\n  {}", wrong.join("\n  ")))?;
+    let level = EnvFilter::try_from_env("RUST_LOG").unwrap_or_else(|_| EnvFilter::new("info"));
+    tracing_subscriber::fmt()
+        .json()
+        .with_span_list(false)
+        .with_env_filter(level)
+        .init();
+    run::run(config).await.map_err(|error| {
+        tracing::error!(error = format!("{error:#}"), "cannot go on");
+        format!("mahalli stopped: {error:#}")
+    })
+}
 
-    let listener = TcpListener::bind(&listen)
-        .await
-        .with_context(|| format!("cannot listen on {listen}"))?;
-    tracing::info!(%listen, "ready");
-    // The address of the caller is what the login limit counts by.
-    axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await?;
-    Ok(())
+/// For the health check of the container, whose image has nothing else that could ask.
+async fn ask_health() -> Result<(), String> {
+    let address = config::internal_address(setting)?;
+    health::ask(address).await.map_err(|error| error.to_string())
+}
+
+/// Compose passes a setting that nobody filled in as an empty one.
+fn setting(name: &str) -> Option<String> {
+    env::var(name).ok().filter(|value| !value.is_empty())
 }
