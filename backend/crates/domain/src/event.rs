@@ -1,6 +1,7 @@
 //! Everything that happens in a shop, in the same JSON as `web/src/domain/events.ts`.
 
 use serde::{Deserialize, Serialize};
+use thiserror::Error;
 use uuid::Uuid;
 
 use crate::money::round_div;
@@ -142,6 +143,22 @@ impl Pay {
             Self::Card => "card",
             Self::Debt => "debt",
         }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+#[error("not a way to pay")]
+pub struct NotAPay;
+
+/// For reading it from a database row.
+impl TryFrom<String> for Pay {
+    type Error = NotAPay;
+
+    fn try_from(name: String) -> Result<Self, NotAPay> {
+        [Self::Usd, Self::Lbp, Self::Card, Self::Debt]
+            .into_iter()
+            .find(|pay| pay.as_str() == name)
+            .ok_or(NotAPay)
     }
 }
 

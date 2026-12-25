@@ -48,6 +48,7 @@ const NO_IDS: &[(&str, &str)] = &[
     ("POST", "/me/password"),
     ("GET", "/branches"),
     ("GET", "/users"),
+    ("GET", "/reports/attention"),
     // the branch comes from the till's token
     ("POST", "/sync"),
 ];
@@ -84,6 +85,18 @@ const AIMED: &[Aimed] = &[
     Aimed {
         route: ("DELETE", "/devices/{id}"),
         call: |t| (format!("/devices/{}", t.device), Value::Null),
+    },
+    Aimed {
+        route: ("GET", "/reports/summary"),
+        call: |t| (format!("/reports/summary?branch={}", t.branch), Value::Null),
+    },
+    Aimed {
+        route: ("GET", "/reports/invoices"),
+        call: |t| (format!("/reports/invoices?branch={}", t.branch), Value::Null),
+    },
+    Aimed {
+        route: ("GET", "/reports/invoices.csv"),
+        call: |t| (format!("/reports/invoices.csv?branch={}", t.branch), Value::Null),
     },
 ];
 

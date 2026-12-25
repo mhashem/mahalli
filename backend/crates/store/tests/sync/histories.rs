@@ -12,10 +12,14 @@ use crate::world::{START, World, item, undone};
 const HISTORIES: u64 = 60;
 const CALLS: usize = 14;
 
-struct Dice(StdRng);
+pub struct Dice(StdRng);
 
 impl Dice {
-    fn int(&mut self, from: i64, to: i64) -> i64 {
+    pub fn new(seed: u64) -> Self {
+        Self(StdRng::seed_from_u64(seed))
+    }
+
+    pub fn int(&mut self, from: i64, to: i64) -> i64 {
         self.0.random_range(from..=to)
     }
     fn chance(&mut self, percent: i64) -> bool {
@@ -108,7 +112,7 @@ impl Dice {
     }
 
     /// What a till sends next: new events, mostly followed by taking the last one back, and some it sent before.
-    fn call(&mut self, world: &World, sent: &mut Vec<ShopEvent>) -> Vec<ShopEvent> {
+    pub fn call(&mut self, world: &World, sent: &mut Vec<ShopEvent>) -> Vec<ShopEvent> {
         let mut call = Vec::new();
         for _ in 0..self.int(1, 7) {
             let event = if self.chance(8) && !sent.is_empty() {
@@ -133,7 +137,7 @@ impl Dice {
 }
 
 async fn live(world: &World, seed: u64) {
-    let mut dice = Dice(StdRng::seed_from_u64(seed));
+    let mut dice = Dice::new(seed);
     let mut tills: Vec<(Till, Vec<ShopEvent>)> = Vec::new();
     for _ in 0..3 {
         tills.push((world.till().await, Vec::new()));
@@ -170,7 +174,7 @@ async fn read_tables_say_what_the_events_add_up_to(db: PgPool) {
 
 #[test]
 fn a_random_sale_is_one_the_server_takes() {
-    let mut dice = Dice(StdRng::seed_from_u64(1));
+    let mut dice = Dice::new(1);
     for _ in 0..2000 {
         let mut sale = dice.sale();
         sale["id"] = json!(uuid::Uuid::nil());
