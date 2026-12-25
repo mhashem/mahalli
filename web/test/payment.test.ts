@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { Body, ShopEvent } from '../src/domain/events.ts';
 import { refusal } from '../src/domain/limits.ts';
 import { toLira, usd, worth } from '../src/domain/money.ts';
-import { inDollars, liraOf, pay, spend } from '../src/domain/payment.ts';
+import { inDollars, left, liraOf, notesText, pay, spend } from '../src/domain/payment.ts';
 import { report, toCsv } from '../src/domain/report.ts';
 import { expected, fold, lastUndoable } from '../src/domain/state.ts';
+import { dice } from './histories.ts';
 
 const RATE = 89_500;
 const NOW = new Date(2026, 0, 5, 12).getTime();
@@ -24,6 +25,65 @@ const paid = (due: number, u: number, l: number, rate = RATE): Body => {
   const payment = pay(due, { u, l }, rate);
   return { type: 'debtPaid', customerId: 'c1', ...payment };
 };
+
+/** Any debt at any rate, half of them at one that there really is, and dollars that do not pay all of it. */
+function* debts(count: number) {
+  const r = dice(46);
+  for (let i = 0; i < count; i++) {
+    const rate = r.chance(50) ? r.int(80_000, 100_000) : r.int(1, 10 ** r.int(1, 7));
+    const due = r.int(1, 10 ** r.int(1, 7));
+    yield {
+      due,
+      rate,
+      u: r.chance(20) ? 0 : r.int(0, due - 1),
+      some: r.int(1, 99) / 100,
+      more: r.int(1, 80),
+    };
+  }
+}
+const NOTHING_BACK = { backU: 0, backL: 0 };
+describe('what the till shows for the rest', () => {
+  it('is all it takes: those lira leave nothing and bring nothing back, for a customer and a supplier', () => {
+    for (const { due, rate, u } of debts(50_000)) {
+      const about = `${due} cents at ${rate}, ${u} given`;
+      const rest = left(due, { u, l: 0 }, rate);
+      const after = due - pay(due, { u, l: 0 }, rate).amount;
+      expect(rest, about).toEqual({ u: after, l: toLira(after, rate) });
+      const payment = pay(due, { u, l: rest.l }, rate);
+      expect(payment, about).toMatchObject({ amount: due, notes: NOTHING_BACK });
+      expect(refusal({ type: 'debtPaid', customerId: 'c', ...payment }), about).toBeNull();
+      expect(refusal({ type: 'supplierPaid', name: 'x', ...payment }), about).toBeNull();
+    }
+  });
+  it('stays right when a part of the lira is typed already', () => {
+    for (const { due, rate, u, some } of debts(50_000)) {
+      const l = Math.floor((toLira(due - u, rate) * some) / 1000) * 1000;
+      const about = `${due} cents at ${rate}, ${u} and ${l} given`;
+      const rest = left(due, { u, l }, rate);
+      const inLira = pay(due, { u, l: l + rest.l }, rate);
+      expect(inLira, about).toMatchObject({ amount: due, notes: NOTHING_BACK });
+      expect(refusal({ type: 'debtPaid', customerId: 'c', ...inLira }), about).toBeNull();
+      expect(pay(due, { u: u + rest.u, l }, rate), about).toMatchObject({ amount: due });
+    }
+  });
+  it('is what the change is counted from', () => {
+    for (const { due, rate, u, more } of debts(50_000)) {
+      const over = more * 1000;
+      if (over >= rate) continue; // then dollars go back too
+      const { l } = left(due, { u, l: 0 }, rate);
+      const payment = pay(due, { u, l: l + over }, rate);
+      expect(payment, `${due} at ${rate}, ${u}`).toMatchObject({
+        amount: due,
+        notes: { backU: 0, backL: over },
+      });
+    }
+  });
+  it('is nothing once all of it is there', () => {
+    expect(left(1234, { u: 1200, l: 30_000 }, 89_700)).toEqual({ u: 0, l: 0 });
+    expect(left(1234, { u: 1200, l: 0 }, 89_700)).toEqual({ u: 34, l: 30_000 });
+    expect(left(1234, { u: 5000, l: 0 }, 89_700)).toEqual({ u: 0, l: 0 });
+  });
+});
 
 describe('paying a debt', () => {
   it('in lira, at its rounded price, leaves nothing over, for any debt and rate', () => {
@@ -61,6 +121,22 @@ describe('paying a debt', () => {
   });
 });
 
+it('a move says which notes were paid, also those of a till that knew only dollars', () => {
+  const { state } = shop(before(5000), paid(5000, 2500, 2_237_500), before(1117), paid(1117, 2000, 0), {
+    type: 'debtPaid',
+    customerId: 'c1',
+    amount: 300,
+  });
+  const said = state.customers[0]!.moves.map((m) => m.notes && notesText(m.notes));
+  expect(said).toEqual([
+    undefined,
+    '\u2066$25\u2069 و\u20662,237,500\u2069 ل.ل',
+    undefined,
+    '\u2066$20\u2069، ورجع \u2066$8\u2069 و\u206674,000\u2069 ل.ل',
+    '\u2066$3\u2069',
+  ]);
+});
+
 it('a debt from before is not a sale and does not touch the drawer', () => {
   const { state } = shop(before(0, 1_000_000));
   expect(state.customers[0]).toMatchObject({ balance: 1117, moves: [{ text: 'من قبل', rate: RATE }] });
@@ -75,7 +151,13 @@ it('an expense and a supplier in lira count in dollars, and the lira leave the d
     { type: 'supplierPaid', name: 'الفرن', ...pay(1000, { u: 0, l: 895_000 }, RATE) },
   );
   expect(report(state, 'day', NOW).spent).toBe(559);
-  expect(state.suppliers).toEqual([{ name: 'الفرن', owed: 0 }]);
+  const at = expect.any(Number);
+  const notes = { paidU: 0, paidL: 895_000, backU: 0, backL: 0, rate: RATE };
+  const moves = [
+    { text: 'فاتورة', amount: 1000, at, rate: RATE },
+    { text: 'دفعة', amount: -1000, at, rate: RATE, notes },
+  ];
+  expect(state.suppliers).toEqual([{ name: 'الفرن', owed: 0, moves }]);
   expect(expected(state.drawer)).toEqual({ u: 10_000, l: 3_000_000 - 500_000 - 895_000 });
 });
 

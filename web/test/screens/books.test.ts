@@ -4,7 +4,7 @@ import { report } from '../../src/domain/report.ts';
 import { fold } from '../../src/domain/state.ts';
 import { pay, inDollars } from '../../src/domain/payment.ts';
 import { debtors, KEYS, outside } from '../../src/till/debts/debts.ts';
-import { drawerRows, gap, gapText, seesNumbers, takenText } from '../../src/till/drawer/count.ts';
+import { drawerRows, gap, gapText, seesNumbers, shortage, takenText } from '../../src/till/drawer/count.ts';
 import { suppliersFirst, today } from '../../src/till/expenses/expenses.ts';
 import { giveBack, invoices } from '../../src/till/invoices/list.ts';
 import { kpis, lists } from '../../src/till/reports/view.ts';
@@ -77,7 +77,9 @@ describe('expenses', () => {
     expect(today(spent, now)).toMatchObject({ sum: 200, lira: 300_000 });
   });
   it('suppliers who wait for money come first', () =>
-    expect(suppliersFirst([{ name: 'الفرن', owed: 0 }, ...shop.suppliers]).at(-1)?.name).toBe('الفرن'));
+    expect(suppliersFirst([{ name: 'الفرن', owed: 0, moves: [] }, ...shop.suppliers]).at(-1)?.name).toBe(
+      'الفرن',
+    ));
 });
 
 describe('the drawer', () => {
@@ -102,6 +104,13 @@ describe('the drawer', () => {
     const rows = drawerRows({ ...drawer, ...moved });
     expect(rows.at(-1)?.value).toBe(`${usd(100)} و\u20663,500\u2069 ل.ل`);
     expect(rows.find((r) => r.label === 'سحب من الصندوق')?.value).toBe(`${usd(-40)} و\u2066-1,000\u2069 ل.ل`);
+  });
+  it('says how much is short in the notes that go out, and never of the other currency', () => {
+    const there = { u: 4200, l: -2000 };
+    expect(shortage(there, { u: 50_000, l: 0 })).toEqual({ u: 45_800, l: 0 });
+    expect(shortage(there, { u: 4200, l: 0 })).toEqual({ u: 0, l: 0 });
+    expect(shortage(there, { u: 0, l: 1000 })).toEqual({ u: 0, l: 3000 });
+    expect(shortage({ u: 0, l: 0 }, { u: -500, l: 0 })).toEqual({ u: 0, l: 0 });
   });
   it('a closed shift says what was taken out of it', () => {
     expect(takenText({ takenU: 5000, takenL: 2_000_000 })).toBe('\u2066$50\u2069 و\u20662,000,000\u2069 ل.ل');

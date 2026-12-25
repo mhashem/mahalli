@@ -1,5 +1,6 @@
 import type { Body, Category, Notes, Role, ShopEvent } from '../src/domain/events.ts';
 import { payOff, toLira, worth, type Cash } from '../src/domain/money.ts';
+import { left, pay } from '../src/domain/payment.ts';
 import { cartTotal, newCart, sell, type Cart, type Method } from '../src/domain/sale.ts';
 import { fold, type State } from '../src/domain/state.ts';
 
@@ -14,7 +15,7 @@ export interface History {
 }
 
 /** mulberry32: small, and the same on every machine. */
-function dice(seed: number) {
+export function dice(seed: number) {
   let a = seed;
   const next = () => {
     a = (a + 0x6d2b79f5) | 0;
@@ -55,6 +56,11 @@ function cash(r: Dice, due: number, rate: number): Cash {
 /** Notes for what is due or for a part of it. None now and then: events from before tills wrote them stay in the log. */
 function payment(r: Dice, due: number, rate: number): { amount: number; notes?: Notes } {
   if (r.chance(30)) return { amount: due };
+  if (r.chance(30)) {
+    // some dollars, and the lira that the till shows for the rest
+    const u = r.int(0, due - 1);
+    return pay(due, { u, l: left(due, { u, l: 0 }, rate).l }, rate);
+  }
   const paid = r.chance(30) ? { u: r.int(0, due), l: r.int(0, 900) * 1000 } : cash(r, due, rate);
   const { amount, back } = payOff(due, paid, rate);
   return { amount, notes: { paidU: paid.u, paidL: paid.l, backU: back.u, backL: back.l, rate } };

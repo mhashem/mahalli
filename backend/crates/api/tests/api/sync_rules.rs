@@ -257,6 +257,11 @@ async fn what_belongs_to_something_that_waits_waits_too(db: PgPool) {
         ),
         event(
             &server,
+            json!({ "type": "debtBefore", "customerId": "c", "amount": 800, "owedU": 800, "owedL": 0,
+                    "rate": 89500 }),
+        ),
+        event(
+            &server,
             json!({ "type": "stockCounted", "itemId": "new", "qty": 9 }),
         ),
         event(
@@ -295,7 +300,7 @@ async fn what_belongs_to_something_that_waits_waits_too(db: PgPool) {
     assert_eq!((&answer["retry"], &answer["rejected"]), (&json!([]), &json!([])));
     assert_eq!(
         server.count("select balance from customers where id = 'c'").await,
-        -500
+        300
     );
     assert_eq!(server.count("select count(*) from sales where refunded").await, 2);
 }

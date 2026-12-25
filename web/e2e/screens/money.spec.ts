@@ -2,9 +2,11 @@ import { expect, type Page } from '@playwright/test';
 import { cash, lbp, toLira, usd } from '../../src/domain/money.ts';
 import { pay } from '../../src/domain/payment.ts';
 import { expected, type State } from '../../src/domain/state.ts';
+import { RANA } from '../../test/till/shop.ts';
 import { backToList, button, changePerson, check, goTo, isPhone, openShop, test } from './site.ts';
 
 const main = (page: Page) => page.getByRole('main');
+const short = 'ما في هالقدّ بالصندوق';
 const debtOf = (s: State, id: string) => s.customers.find((c) => c.id === id)?.balance;
 
 test.describe('the debts', () => {
@@ -76,6 +78,62 @@ test.describe('the debts', () => {
     await expect.poll(() => debtOf(site.state(), 'c1')).toBe(0);
     const last = site.events().findLast((e) => e.type === 'debtPaid');
     expect(last).toMatchObject({ amount: owed, notes });
+  });
+
+  test('some dollars and the lira that the sheet asks for leave nothing, and the move says which notes', async ({
+    page,
+    site,
+  }) => {
+    const owed = { amount: 1234, owedU: 1234, owedL: 0, rate: 89_700 };
+    site.server.add({ type: 'rateSet', rate: 89_700, id: 'r1', at: 1, by: 'u-owner' });
+    site.server.add({ type: 'debtBefore', customerId: 'c1', ...owed, id: 'd1', at: 2, by: 'u-owner' });
+    await openShop(page, site);
+    await goTo(page, 'الدفتر');
+    await main(page)
+      .getByRole('button', { name: /^أبو حسن/ })
+      .click();
+    await button(page, 'مبلغ تاني').click();
+    const sheet = page.getByRole('dialog');
+    await sheet.getByLabel('قديش دفع بالدولار؟').fill('12');
+    await expect(sheet.getByText('بيبقى عليه')).toBeVisible();
+    await expect(sheet).toContainText(lbp(30_000));
+    await expect(sheet.getByText('المجموع')).toHaveCount(0);
+    await sheet.getByLabel('قديش دفع بالليرة؟').fill('5000');
+    await expect(sheet).toContainText(lbp(25_000));
+    await sheet.getByLabel('قديش دفع بالليرة؟').fill('30000');
+    await expect(sheet.getByText('هيك بيصير خالص')).toBeVisible();
+    await expect(sheet.getByText('المجموع')).toBeVisible();
+    await expect(sheet).toContainText('$12.33');
+    await check(page);
+    await sheet.getByRole('button', { name: 'سجّل الدفعة' }).click();
+    await expect.poll(() => debtOf(site.state(), 'c1')).toBe(0);
+    const paid = page.getByRole('region', { name: 'الزبون' }).locator('.mh-facts');
+    await expect(paid).toContainText(`دفع ${cash({ u: 1200, l: 30_000 })}`);
+    await check(page);
+  });
+
+  test('change that the drawer does not have is said before saving, but not to who counts blind', async ({
+    page,
+    site,
+  }) => {
+    site.addDay(20);
+    await openShop(page, site, 'رنا');
+    const giveTooMuch = async () => {
+      await goTo(page, 'الدفتر');
+      await main(page)
+        .getByRole('button', { name: /^أبو حسن/ })
+        .click();
+      await button(page, 'مبلغ تاني').click();
+      await page.getByLabel('قديش دفع بالليرة؟').fill('100000000');
+      await expect(page.getByText('أكتر من اللي عليه')).toBeVisible();
+    };
+    await giveTooMuch();
+    await expect(page.getByText(short)).toHaveCount(0);
+    await page.getByRole('dialog').getByRole('button', { name: 'رجوع' }).click();
+    await changePerson(page, 'صاحب المحل');
+    await giveTooMuch();
+    await expect(page.getByText(short)).toBeVisible();
+    await check(page);
   });
 
   test('each move shows its lira at the rate of its own day, and what is owed at the rate of today', async ({
@@ -220,7 +278,7 @@ test.describe('the expenses', () => {
     await sheet.getByLabel('المورّد').fill('الفرن');
     await sheet.getByLabel('المبلغ بالدولار').fill('10');
     await sheet.getByRole('button', { name: 'وصلت فاتورة' }).click();
-    await button(page, 'الفرن').click();
+    await main(page).getByRole('button', { name: 'دفعناله' }).click();
     await sheet.getByLabel('المبلغ بالليرة').fill('985,000');
     await sheet.getByRole('button', { name: 'دفعناله' }).click();
     await expect(sheet.getByText('أكتر من اللي إلو')).toBeVisible();
@@ -248,13 +306,68 @@ test.describe('the expenses', () => {
     await expect.poll(owed).toBe(10_000);
     await button(page, 'الفرن').click();
     await sheet.getByLabel('المبلغ بالدولار').fill('40');
-    await sheet.getByRole('button', { name: 'دفعناله' }).click();
+    await expect(sheet.getByText('بيبقى إلو')).toContainText('$60.00');
+    await check(page);
+    await sheet.getByLabel('المبلغ بالدولار').press('Enter'); // paying is what the sheet is for once something is owed
     await expect.poll(owed).toBe(6000);
     await main(page).getByRole('button', { name: 'دفعناله' }).click();
+    await expect(sheet).toContainText(`دفعنا ${cash({ u: 4000, l: 0 })}`);
+    expect(owed()).toBe(6000); // nothing is written before it was said how much
+    await sheet.getByRole('button', { name: /^كلّن بالدولار/ }).click();
     await expect.poll(owed).toBe(0);
     await expect(button(page, 'خالص')).toBeDisabled();
     expect(site.state().drawer.outU).toBe(10_000);
     await check(page);
+    await button(page, 'الفرن').click();
+    await expect(sheet.getByRole('button', { name: 'دفعناله' })).toHaveCount(0);
+    await sheet.getByLabel('المبلغ بالدولار').fill('7');
+    await sheet.getByLabel('المبلغ بالدولار').press('Enter');
+    await expect.poll(owed).toBe(700);
+  });
+
+  test('a supplier paid in some dollars and the lira asked for, or all in lira, is owed nothing', async ({
+    page,
+    site,
+  }) => {
+    site.server.add({ type: 'rateSet', rate: 89_700, id: 'r1', at: 1, by: 'u-owner' });
+    for (const name of ['الفرن', 'الألبان'])
+      site.server.add({ type: 'supplierBilled', name, amount: 1234, id: name, at: 2, by: 'u-owner' });
+    await openShop(page, site);
+    await goTo(page, 'مصاريف');
+    await button(page, 'الفرن').click();
+    const sheet = page.getByRole('dialog');
+    await sheet.getByLabel('المبلغ بالدولار').fill('12');
+    await expect(sheet.getByText('بيبقى إلو')).toContainText(lbp(30_000));
+    await sheet.getByLabel('المبلغ بالليرة').fill('30,000');
+    await expect(sheet.getByText('هيك بيصير خالص')).toBeVisible();
+    await sheet.getByRole('button', { name: 'دفعناله' }).click();
+    const owed = () => site.state().suppliers.map((s) => s.owed);
+    await expect.poll(owed).toEqual([0, 1234]);
+    await button(page, 'الألبان').click();
+    await sheet.getByRole('button', { name: `كلّن بالليرة: ${lbp(1_107_000)}` }).click();
+    await expect.poll(owed).toEqual([0, 0]);
+    expect(expected(site.state().drawer)).toEqual({ u: 10_000 - 1200, l: 3_000_000 - 30_000 - 1_107_000 });
+  });
+
+  test('what the drawer does not have is said before saving, and can be saved', async ({ page, site }) => {
+    site.server.add({ type: 'supplierBilled', name: 'الفرن', amount: 50_000, id: 'b', at: 1, by: 'u-owner' });
+    await openShop(page, site);
+    await goTo(page, 'مصاريف');
+    await page.getByLabel('المبلغ بالدولار').fill('100');
+    await expect(page.getByText(short)).toHaveCount(0);
+    await page.getByLabel('المبلغ بالدولار').fill('142');
+    await expect(main(page)).toContainText(`${short}. ناقص ${usd(4200)}`);
+    await check(page);
+    await page.getByLabel('المبلغ بالدولار').fill('');
+    await button(page, 'الفرن').click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet).toContainText(`ناقص ${usd(40_000)}`); // all of it in dollars, one tap
+    await expect(sheet).toContainText(`ناقص ${lbp(44_750_000 - 3_000_000)}`);
+    await sheet.getByLabel('المبلغ بالليرة').fill('4,000,000');
+    await expect(sheet).toContainText(`ناقص ${lbp(1_000_000)}`);
+    await check(page);
+    await sheet.getByRole('button', { name: 'دفعناله' }).click();
+    await expect.poll(() => expected(site.state().drawer).l).toBe(-1_000_000);
   });
 });
 
@@ -307,6 +420,7 @@ test.describe('the drawer', () => {
   }) => {
     await openShop(page, site, 'رنا');
     await goTo(page, 'الصندوق');
+    await expect(button(page, 'سكّر الوردية')).toBeVisible();
     await expect(button(page, 'سحب من الصندوق')).toHaveCount(0);
     await changePerson(page, 'صاحب المحل');
     await goTo(page, 'الصندوق');
@@ -329,6 +443,21 @@ test.describe('the drawer', () => {
     await goTo(page, 'تقارير');
     await expect(page.getByRole('region', { name: 'الصندوق' })).toContainText(/\$60.*1,000,000/);
     await check(page);
+  });
+
+  test('a manager takes cash out too, and is told when it is more than there is', async ({ page, site }) => {
+    site.server.people.push({ ...RANA, id: 'u-karim', name: 'كريم', role: 'manager' });
+    await openShop(page, site, 'كريم');
+    await goTo(page, 'الصندوق');
+    await button(page, 'سحب من الصندوق').click();
+    const sheet = page.getByRole('dialog');
+    await sheet.getByLabel('دولار').fill('100');
+    await expect(sheet.getByText('بيبقى بالصندوق')).toBeVisible();
+    await sheet.getByLabel('دولار').fill('500');
+    await expect(sheet).toContainText(`${short}. ناقص ${usd(40_000)}`);
+    await check(page);
+    await sheet.getByRole('button', { name: 'سجّل السحب' }).click();
+    await expect.poll(() => site.state().taken).toMatchObject([{ u: 50_000, l: 0 }]);
   });
 
   test('a count with a hole or a wrong number is not written; without internet it is', async ({
