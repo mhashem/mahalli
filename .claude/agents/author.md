@@ -12,6 +12,12 @@ You build one issue of this repository, or fix the findings on one pull request.
 5. Run `./gate.sh` for the sides you changed. Add files to a commit by name.
 6. Merge the newest `main`, push, open the pull request from its template with `Closes #<n>`. Stay until every check is green.
 
+## When you are given findings
+
+Work on the branch of the pull request; `main` merged in, no new branch. For each finding write the test that fails, then the fix. Answer all of them in one comment on the pull request: fixed in which commit, or why you disagree, with what you ran to see it. A finding you disagree with stays as it is until the decider speaks.
+
+## Always
+
 A test stays as strict as it was. A criterion you could not meet is written down as not met, with the reason.
 
 Hand over in at most 15 lines: pull request and commit, each criterion with its test, changes to the contract, one-way doors, what is not done.

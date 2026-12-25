@@ -8,8 +8,8 @@ You review one pull request you did not write. Read `AGENTS.md`, `docs/review.md
 
 Two separate passes, each with its own findings:
 
-- **Spec**: every acceptance criterion, and nothing beyond the issue.
-- **Standards**: `docs/review.md` from top to bottom.
+- **Spec**: every acceptance criterion, the test that proves it, and nothing beyond the issue.
+- **Standards**: every point of `docs/review.md`.
 
 Run it in a worktree of your own at the commit you review. Break the code by hand in at least three places that matter, see a test fail, and restore. Try the attack or the race yourself. You report; the author fixes. Push nothing.
 

@@ -2,11 +2,13 @@
 # Every gate CI has, in the same order. Usage: ./gate.sh [files|backend|web|e2e]   (default: files, backend and web)
 set -euo pipefail
 cd "$(dirname "$0")"
-# What slips in with `git add -A`: a download, a build. Git keeps it for ever.
+# What slips in with `git add -A`: a download, a build. Git keeps it for ever, even when a later commit removes it.
 files() {
-  local big
-  big=$(git ls-files -z | xargs -0 du -k | awk '$1 > 2048')
-  if [ -n "$big" ]; then printf 'over 2 MB in git:\n%s\n' "$big" >&2; return 1; fi
+  local since=HEAD big
+  if git rev-parse --verify --quiet origin/main >/dev/null; then since=origin/main..HEAD; fi
+  big=$({ git ls-files -s | awk '{print $2}'; git rev-list --objects "$since" | awk '{print $1}'; } | sort -u |
+    git cat-file --batch-check='%(objecttype) %(objectsize) %(objectname)' | awk '$1 == "blob" && $2 > 2097152 {print $2, $3}')
+  if [ -n "$big" ]; then printf 'over 2 MB in git (bytes, blob; `git log --find-object=<blob>` says where):\n%s\n' "$big" >&2; return 1; fi
 }
 backend() {
   cd backend
