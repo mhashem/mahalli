@@ -19,6 +19,7 @@ const QUESTION: &str = r#"{"entry":[{"changes":[{"value":{"metadata":{"phone_num
 fn with_keys(settings: Settings) -> Settings {
     settings
         .set("WHATSAPP_PHONE_NUMBER_ID", "1000001")
+        .set("WHATSAPP_PHONE_NUMBER", "+961 1 000 000")
         .set("WHATSAPP_TOKEN", "made-up-token")
         .set("WHATSAPP_APP_SECRET", "key")
         .set("WHATSAPP_VERIFY_TOKEN", "made-up-verify")
@@ -122,6 +123,7 @@ fn half_of_the_keys_is_a_mistake_that_is_named() {
     for name in [
         "WHATSAPP_APP_SECRET",
         "WHATSAPP_VERIFY_TOKEN",
+        "WHATSAPP_PHONE_NUMBER",
         "WHATSAPP_PHONE_NUMBER_ID",
         "WHATSAPP_API_VERSION",
     ] {
