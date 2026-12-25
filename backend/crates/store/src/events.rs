@@ -164,10 +164,7 @@ pub(crate) async fn end_of_part(
         "select seq, seq < (select last_seq from branches where id = $1)
          from (
            select seq, sum(size) over (order by seq rows unbounded preceding) - size as before
-           from (
-             select seq, octet_length(body::text) as size from events
-             where branch_id = $1 and seq > $2 order by seq limit $3
-           ) next
+           from (select seq, size from events where branch_id = $1 and seq > $2 order by seq limit $3) next
          ) part
          where before < $4 order by seq desc limit 1",
     )
