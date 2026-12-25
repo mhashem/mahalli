@@ -35,6 +35,10 @@ const PAGES: NavItem<Page>[] = [
   { id: 'reports', label: 'تقارير', icon: 'reports' },
   { id: 'settings', label: 'إعدادات', icon: 'settings' },
 ];
+const WIDE: NavItem<'home' | 'shops'>[] = [
+  { id: 'home', label: 'نظرة عامة', icon: 'reports', count: 4 },
+  { id: 'shops', label: 'المحلات', icon: 'shop' },
+];
 function Places() {
   const [page, setPage] = useState<Page | 'more'>('sell');
   const title = PAGES.find((p) => p.id === page)?.label ?? 'المزيد';
@@ -45,6 +49,10 @@ function Places() {
         <div className="show__page">
           <p className="mh-title">{title}</p>
         </div>
+      </div>
+      <div className="mh-app show__app">
+        <Nav title="الإدارة" items={WIDE} current="home" onGo={nothing} />
+        <div className="show__page">مع عنوان، الكلمة بتصير حدّ الأيقونة. والرقم قديش في ناطرين.</div>
       </div>
     </Show>
   );

@@ -138,6 +138,8 @@ Every route but the login needs the admin's own session cookie; a user's session
 | PATCH /accounts/{id}/subscription | `{planId?, discountPct?, discountUntil?}` -> `Detail`. What is left out stays. A discount needs both its fields the first time; `discountPct: 0` ends it |
 | POST /accounts/{id}/payments | `{id?, amountCents, months, note}` -> 201 `Detail`. `id` is a UUID made by the caller: sent again, it is the same payment and counts once. `months` is 1 to 60, `note` may be empty |
 | GET /accounts/{id}/payments | -> `[{id, amountCents, months, note, at, paidUntil, by}]`, newest first |
+| GET /offer | -> `{used, limit, discountPct, months}`, the launch offer |
+| PATCH /offer | `{limit?, discountPct?, months?}` -> the same, written in the audit as `offer_changed` with an empty (all zero) `target`. What is left out stays; it holds for first payments from then on. `limit` below `used`: `conflict` |
 | GET /audit?account=&cursor=&limit= | -> page of `{id, at, action, target, account:{id, name}?, by:{name, admin}?, details?}`, newest first. No `by`: a command on the server. `details` is there only for what admins changed: the rest is the shop's own business |
 
 `Account = {id, name, phone, active, branches, users, lastSeenAt, pending, attention, subscription:{status, until, plan:{id, name}?, discount:{pct, until}?, monthlyCents?}}`. `phone` is the first active owner's. `branches` and `users` count the active ones, `lastSeenAt` is the latest and `pending` the sum over tills in use: not revoked, in an active branch. Without a plan there is no `monthlyCents`.
@@ -150,7 +152,7 @@ A page has at most `limit` rows, 1 to 200, 50 when left out. No admin answer hol
 
 `monthly = base + perBranch * active branches + perUser * active users`, less `discountPct` until `discountUntil`, rounded half up to the cent. Status: `trial` until `trialEnds`, `active` until `paidUntil`, then `late`. A payment moves `paidUntil` on by calendar months, from the latest of now, `trialEnds` and `paidUntil`: paying early loses nothing, and late days are not owed.
 
-A launch offer (how many accounts, what percent, how many months) lives in the one row of `launch_offer`: an account takes a place with its first payment, atomically, until places run out, and its discount runs from where that payment's months begin. An account with a discount still running keeps its own and takes no place. All amounts and limits are data, not code; the offer starts with no places and there is no plan until an admin makes one.
+A launch offer (how many accounts, what percent, how many months) lives in the one row of `launch_offer`: an account takes a place with its first payment, atomically, until places run out, and its discount runs from where that payment's months begin. An account with a discount still running keeps its own and takes no place. All amounts and limits are data, not code; the offer starts with no places, and there is no plan, until an admin sets them.
 
 ## WhatsApp
 

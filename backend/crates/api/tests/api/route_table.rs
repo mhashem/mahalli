@@ -36,6 +36,8 @@ const ADMIN: &[(&str, &str)] = &[
     ("GET", "/admin/plans"),
     ("POST", "/admin/plans"),
     ("PATCH", "/admin/plans/{id}"),
+    ("GET", "/admin/offer"),
+    ("PATCH", "/admin/offer"),
     ("GET", "/admin/audit"),
 ];
 
