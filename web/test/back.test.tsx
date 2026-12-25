@@ -36,6 +36,7 @@ const move = async (by: number) => {
 const shown = () => screen.queryAllByText(/./).flatMap((e) => (e.tagName === 'P' ? [e.textContent] : []));
 
 beforeEach(() => {
+  history.pushState(null, '', '/before'); // one Back too many ends here
   history.pushState(null, '', '/start');
   render(<Screen />);
 });

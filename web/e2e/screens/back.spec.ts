@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { barcodeOf } from '../../test/screens/shop.ts';
+import { RANA } from '../../test/till/shop.ts';
 import {
   button,
   enroll,
@@ -132,6 +133,68 @@ test('an invoice outlives the app being closed, and is gone once it is sold', as
   await signIn(last);
   await expect(tile(last, 'خبز عربي')).toBeVisible();
   await expect(last.getByText(/بالفاتورة$/)).toHaveCount(0);
+});
+
+test('two fast Backs close the sheet and the payment, and stay in the till', async ({ page, site }) => {
+  await openShop(page, site);
+  await pay(page);
+  await button(page, 'اكتب المبلغ أو صحّحه').click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.evaluate(() => {
+    history.back();
+    history.back();
+  });
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(paying(page)).toBeHidden();
+  await expect(tile(page, 'حليب')).toContainText('1 بالفاتورة');
+});
+
+test('Back and Forward after the lock never open the screen of the person before', async ({ page, site }) => {
+  await openShop(page, site);
+  await goTo(page, 'تقارير');
+  await page.getByTitle('قفّل الشاشة').click();
+  await signIn(page, RANA.name);
+  const reports = page.getByRole('heading', { level: 1, name: 'تقارير' });
+  await expect(shelf(page)).toBeVisible();
+  await back(page);
+  await page.evaluate(() => history.forward());
+  await page.waitForTimeout(300);
+  await expect(reports).toBeHidden();
+  await expect(shelf(page)).toBeVisible();
+});
+
+test('a second tab that is selling gets the invoice of the first when that is closed', async ({
+  page,
+  site,
+  context,
+}) => {
+  await openShop(page, site);
+  await fill(page);
+  const second = await context.newPage();
+  await second.goto(site.url);
+  await signIn(second);
+  await expect(second.getByText(/بالفاتورة$/)).toHaveCount(0);
+  await page.close();
+  await expect(tile(second, 'خبز عربي')).toContainText('2 بالفاتورة');
+  await tile(second, 'كولا').click();
+  await expect(tile(second, 'خبز عربي')).toContainText('2 بالفاتورة');
+});
+
+test('an invoice that a copy of the tab sold is not sold again', async ({ page, site }) => {
+  await openShop(page, site);
+  await pay(page);
+  const opened = page.waitForEvent('popup');
+  await page.evaluate(() => void window.open(location.href)); // takes the invoice along, as a doubled tab does
+  const copy = await opened;
+  await signIn(copy);
+  await expect(paying(copy)).toBeVisible();
+  await button(page, 'تمّت البيعة').click();
+  await expect.poll(() => site.events().filter((e) => e.type === 'sold')).toHaveLength(1);
+  await copy.waitForTimeout(500); // it hears of the sale from the other tab
+  await button(copy, 'تمّت البيعة').click();
+  await expect(copy.getByRole('heading', { name: 'تمّت البيعة' })).toBeVisible();
+  await copy.waitForTimeout(500);
+  expect(site.events().filter((e) => e.type === 'sold')).toHaveLength(1);
 });
 
 test('a scan on the PIN screen is not a wrong PIN', async ({ page, site }) => {

@@ -5,7 +5,7 @@ import type { Cash } from '../../domain/money.ts';
 import type { State } from '../../domain/state.ts';
 import * as flow from './flow.ts';
 import type { Flow, SoldEvent, Step } from './flow.ts';
-import { keep, kept } from './kept.ts';
+import { keep, kept, onBrought } from './kept.ts';
 
 const words = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -27,6 +27,10 @@ function useFlow(branchId: string, state: () => State): Kept {
     latest.current = next;
     setNow(next);
   }, []);
+  useEffect(
+    () => onBrought((of, brought) => of === branchId && put(flow.settled(state(), brought))),
+    [branchId, put, state],
+  );
   const tap = useCallback<Tap>(
     (act) => {
       const before = latest.current;
@@ -82,12 +86,15 @@ function useBooks({ now, latest, put }: Kept) {
     async (how: How) => {
       // the second of two quick taps finds nothing left to pay
       if (writing.current || latest.current.step !== 'pay') return;
+      // another tab with a copy of this invoice may have sold it
+      const sold = flow.settled(newest(), latest.current);
+      if (sold !== latest.current) return put(sold);
       const body = flow.toSell(newest(), latest.current, how);
       if (typeof body === 'string') return say(body);
       writing.current = true;
       try {
-        const sold = (await record(body)) as SoldEvent;
-        put(flow.finished(latest.current, sold).flow);
+        const done = (await record(body)) as SoldEvent;
+        put(flow.finished(latest.current, done).flow);
       } catch (e) {
         say(words(e)); // nothing was written, and the invoice is still here
       } finally {

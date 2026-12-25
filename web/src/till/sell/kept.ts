@@ -29,12 +29,26 @@ const ours = new Set<string>();
 function copy(branchId: string, flow: Flow): void {
   if (!ours.has(branchId)) return;
   const left = unsold(flow);
-  if (nothingIn(left)) localStorage.removeItem(key(branchId));
-  else localStorage.setItem(key(branchId), JSON.stringify({ at: Date.now(), flow: left } satisfies Copy));
+  // first, so that no old invoice stays behind when there is no room for this one
+  localStorage.removeItem(key(branchId));
+  if (nothingIn(left)) return;
+  try {
+    localStorage.setItem(key(branchId), JSON.stringify({ at: Date.now(), flow: left } satisfies Copy));
+  } catch {
+    // a full disk costs the copy and not the sale: the tab still has the invoice
+  }
 }
 export function keep(branchId: string, flow: Flow): void {
   sessionStorage.setItem(key(branchId), JSON.stringify(flow));
   copy(branchId, flow);
+}
+
+type Hear = (branchId: string, flow: Flow) => void;
+const hearing = new Set<Hear>();
+/** Tells a selling screen that is already drawn what a closed page left: its next tap would write over it. */
+export function onBrought(hear: Hear): () => void {
+  hearing.add(hear);
+  return () => void hearing.delete(hear);
 }
 
 function takeOver(branchId: string): void {
@@ -42,8 +56,10 @@ function takeOver(branchId: string): void {
   const { at = 0, flow } = read<Copy>(localStorage, branchId);
   const fresh = Math.abs(Date.now() - at) < HOUR;
   const mine = kept(branchId);
-  if (flow && fresh && nothingIn(mine)) keep(branchId, { ...newFlow(), ...flow });
-  else copy(branchId, mine);
+  if (!flow || !fresh || !nothingIn(mine)) return copy(branchId, mine);
+  const brought = { ...newFlow(), ...flow };
+  keep(branchId, brought);
+  hearing.forEach((hear) => hear(branchId, brought));
 }
 
 const asked = new Set<string>();

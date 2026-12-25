@@ -79,3 +79,15 @@ it('a second page does not get the invoice of one that is still open', async () 
   close();
   expect(second.kept('b1')).toEqual(making);
 });
+
+it('a full disk does not stop the till, and leaves no older invoice behind', async () => {
+  const page = await open();
+  page.keep('b1', making);
+  const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage) {
+    if (this === localStorage) throw new DOMException('full', 'QuotaExceededError');
+  });
+  expect(() => page.keep('b1', { ...making, open: false })).not.toThrow();
+  full.mockRestore();
+  close();
+  expect((await open()).kept('b1')).toEqual(newFlow());
+});

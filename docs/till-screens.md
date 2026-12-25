@@ -53,7 +53,7 @@ Things that are not in the code of a screen:
 `sell/flow.ts` is the whole sale as plain functions: a tap in, the next state and perhaps a word to say out. `useSale` keeps it (`sell/kept.ts`) in `sessionStorage`, so an invoice outlives a reload, the lock and other screens.
 
 - No key pressed means that the customer gave the exact amount in dollars: from a phone's shelf to a finished sale is then 3 taps.
-- A copy in `localStorage` brings the invoice back when the app was closed, for an hour. Only one open page writes and reads it, the one that holds a Web Lock, so two tabs never get the same invoice; a second tab keeps its own only in the tab until the first is closed.
+- A copy in `localStorage` brings the invoice back when the app was closed, for an hour. Only one open page writes and reads it, the one that holds a Web Lock, so two tabs never get the same invoice; a second tab keeps its own only in the tab until the first is closed, and then gets the invoice of the first if it has none, also while it sells.
 - Back goes from the money to the invoice, on a phone from the invoice to the shelf, and from a finished sale to the next one.
 - The shelf draws 60 tiles first and the rest right after, so a big shop does not wait after the PIN.
 - An undo opens the invoice again, with another `saleId`.
