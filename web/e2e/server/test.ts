@@ -1,5 +1,4 @@
 import { test as base, type APIRequestContext } from '@playwright/test';
-import { fakeMeta, type FakeMeta } from './meta.ts';
 import { build, PASSWORD, realServer, type RealServer } from './server.ts';
 
 /** Someone who calls the api without a browser, to prepare what a test needs. It keeps its cookie. */
@@ -25,9 +24,8 @@ interface Shop {
   phone: string;
 }
 interface Fixtures {
-  /** `test.use({ whatsapp: true })` turns WhatsApp on in the server. */
-  whatsapp: boolean;
-  meta: FakeMeta;
+  /** More settings of the server, for a test that needs them */
+  settings: Record<string, string>;
   server: RealServer;
   /** A caller without a session yet */
   guest: () => Promise<Caller>;
@@ -47,16 +45,10 @@ export const test = base.extend<Fixtures, { built: void }>({
     },
     { scope: 'worker', auto: true, timeout: 15 * 60_000 },
   ],
-  whatsapp: [false, { option: true }],
-  // oxlint-disable-next-line no-empty-pattern -- as above
-  meta: async ({}, use) => {
-    const meta = await fakeMeta();
-    await use(meta);
-    meta.end();
-  },
+  settings: [{}, { option: true }],
   server: [
-    async ({ whatsapp, meta }, use) => {
-      const server = await realServer(whatsapp ? meta.settings : {});
+    async ({ settings }, use) => {
+      const server = await realServer(settings);
       await use(server);
       await server.end();
     },

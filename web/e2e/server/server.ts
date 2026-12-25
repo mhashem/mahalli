@@ -45,8 +45,8 @@ export interface RealServer {
   end: () => Promise<void>;
 }
 
-/** The real program on a port and a database of its own, with more settings if a test needs them. The web app must be built first. */
-export async function realServer(settings: Record<string, string> = {}): Promise<RealServer> {
+/** The real program on a port and a database of its own. The web app must be built first. `more` are settings of docs/deploy.md. */
+export async function realServer(more: Record<string, string> = {}): Promise<RealServer> {
   const name = `mahalli_e2e_${randomUUID().replaceAll('-', '')}`;
   await psql(DATABASE, `create database ${name}`);
   const database = Object.assign(new URL(DATABASE), { pathname: `/${name}` }).href;
@@ -60,7 +60,7 @@ export async function realServer(settings: Record<string, string> = {}): Promise
     INTERNAL_LISTEN: `127.0.0.1:${await freePort()}`,
     WEB_DIR: resolve(import.meta.dirname, '../../dist'),
     PUBLIC_URL: url,
-    ...settings,
+    ...more,
   };
   let program: ChildProcess | null = null;
 
