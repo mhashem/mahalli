@@ -19,18 +19,39 @@ describe('recording', () => {
   it('gives the invoice the next number of this till, whatever the screen thought', async () => {
     const till = await newTill(new FakeServer());
     const sold = await Promise.all([1, 2, 3].map(() => till.record(saleOf())));
-    expect(sold.map((e) => e.type === 'sold' && e.no)).toEqual([1001, 1002, 1003]);
-    expect(till.view.state.sales.map((x) => x.no)).toEqual([1001, 1002, 1003]);
+    expect(sold.map((e) => e.type === 'sold' && e.no)).toEqual([1_001_001, 1_001_002, 1_001_003]);
+    expect(till.view.state.sales.map((x) => x.no)).toEqual([1_001_001, 1_001_002, 1_001_003]);
   });
 
-  it('goes on after the numbers that other tills gave', async () => {
+  it('counts its own invoices, whatever other tills gave, with a network and without', async () => {
     const server = new FakeServer();
-    const [a, b] = [await newTill(server), await newTill(server, { token: 't2' })];
-    await a.record(saleOf());
-    await a.record(saleOf());
-    await a.syncNow();
-    await b.syncNow();
-    expect(await b.record(saleOf())).toMatchObject({ no: 1003 });
+    const [a, b] = [await newTill(server), await newTill(server, { token: 't2', number: 2 })];
+    server.down = true;
+    for (const till of [a, b, a]) await till.record(saleOf());
+    server.down = false;
+    for (const till of [a, b, a]) await till.syncNow();
+    const numbers = a.view.state.sales.map((x) => x.no);
+    expect(numbers.toSorted((x, y) => x - y)).toEqual([1_001_001, 1_001_002, 2_001_001]);
+    expect(await b.record(saleOf())).toMatchObject({ no: 2_001_002 });
+  });
+
+  it('goes on in its own series after the numbers from before there was one', async () => {
+    const server = new FakeServer();
+    const till = await newTill(server, { number: 2 });
+    server.add({ ...saleOf(), no: 1003, id: 'old', at: 1, by: RANA.id });
+    await till.syncNow();
+    expect(await till.record(saleOf())).toMatchObject({ no: 2_001_001 });
+  });
+
+  it('after a new number, goes on after the highest of that series in the log', async () => {
+    const server = new FakeServer();
+    const till = await newTill(server);
+    await till.record(saleOf());
+    server.add({ ...saleOf(), no: 3_001_007, id: 'of3', at: 1, by: RANA.id });
+    await till.syncNow();
+    server.enroll('t3');
+    await till.enroll({ id: 'd3', name: 'كاشير', number: 3, branchId: 'b1', token: 't3' });
+    expect(await till.record(saleOf())).toMatchObject({ no: 3_001_008 });
   });
 
   it('refuses a sale that a full disk cannot keep, says so, and works again when there is room', async () => {
@@ -45,7 +66,7 @@ describe('recording', () => {
     });
     expect(till.view.state.sales).toHaveLength(1);
     put.mockRestore();
-    expect(await till.record(saleOf())).toMatchObject({ no: 1002 });
+    expect(await till.record(saleOf())).toMatchObject({ no: 1_001_002 });
   });
 
   it('asks the browser to keep the data, and says whether it will', async () => {
@@ -165,7 +186,7 @@ describe('taking back', () => {
     expect(till.view.state.items[0]?.stock).toBe(10);
     expect(till.view.undoable).toBeNull();
     expect(await till.undo()).toBe(false);
-    expect(await till.record(saleOf())).toMatchObject({ no: 1002 });
+    expect(await till.record(saleOf())).toMatchObject({ no: 1_001_002 });
   });
 
   it('never takes back something newer than what the person saw', async () => {
@@ -210,7 +231,7 @@ describe('moving a till', () => {
     await till.syncNow();
     expect(till.view.state.sales).toEqual([]);
     await till.signIn(RANA.id, '1234');
-    expect(await till.record(saleOf())).toMatchObject({ no: 1001 });
+    expect(await till.record(saleOf())).toMatchObject({ no: 1_001_001 });
     await till.syncNow();
     expect([server.events('b1').length, server.events('b2').length]).toEqual([1, 1]);
   });

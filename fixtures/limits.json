@@ -39,5 +39,7 @@
   {"name": "an expense with a long kind", "body": {"type": "spent", "kind": "ااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااا", "amount": 1}, "refused": "kind"},
   {"name": "a rate over ten million", "body": {"type": "rateSet", "rate": 10000001}, "refused": "rate"},
   {"name": "a drawer counted under zero", "body": {"type": "shiftClosed", "countedU": -1, "countedL": 0}, "refused": "countedU"},
-  {"name": "a refund", "body": {"type": "refunded", "saleId": "s1"}, "refused": null}
+  {"name": "a refund", "body": {"type": "refunded", "saleId": "s1"}, "refused": null},
+  {"name": "the last invoice of till 9999", "body": {"type": "sold", "saleId": "s1", "no": 9999999999, "lines": [{"itemId": "bread", "name": "خبز", "qty": 2, "price": 75, "cost": 60}, {"itemId": "milk", "name": "لبنة", "qty": 1, "price": 190, "cost": 155}], "discount": 5, "total": 323, "rate": 89500, "pay": "usd", "customerId": null, "paidU": 2000, "paidL": 0, "backU": 1600, "backL": 69000}, "refused": null},
+  {"name": "an invoice number of eleven digits", "body": {"type": "sold", "saleId": "s1", "no": 10000000000, "lines": [{"itemId": "bread", "name": "خبز", "qty": 2, "price": 75, "cost": 60}, {"itemId": "milk", "name": "لبنة", "qty": 1, "price": 190, "cost": 155}], "discount": 5, "total": 323, "rate": 89500, "pay": "usd", "customerId": null, "paidU": 2000, "paidL": 0, "backU": 1600, "backL": 69000}, "refused": "no"}
 ]

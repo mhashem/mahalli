@@ -45,7 +45,7 @@ test('two tabs of one till give each number once and send each sale once', async
   );
   await expect.poll(() => site.server.events().length).toBe(80);
   const numbers = site.server.events().map((x) => (x.type === 'sold' ? x.no : 0));
-  expect(numbers).toEqual(Array.from({ length: 80 }, (_, i) => 1001 + i));
+  expect(numbers).toEqual(Array.from({ length: 80 }, (_, i) => 1_001_001 + i));
   expect(new Set(site.server.branch().sent.values())).toEqual(new Set([1]));
   const states = () => Promise.all(tabs.map((t) => t.evaluate(() => window.shop.till.view.state)));
   await expect.poll(async () => (await states()).map((s) => s.sales.length)).toEqual([80, 80]);
@@ -97,7 +97,7 @@ test('a full disk refuses the sale with a clear message and keeps the others', a
         ),
       ),
     )
-    .toBe(1001 + sold);
+    .toBe(1_001_001 + sold);
   await page.evaluate(() => window.shop.till.syncNow());
   expect(site.server.events()).toHaveLength(sold + 1);
 });

@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { invoiceLabel } from '../../src/domain/invoice.ts';
 import { change } from '../../src/domain/money.ts';
 import { barcodeOf } from '../../test/screens/shop.ts';
 import { button, check, fill, isPhone, openInvoice, openShop, signIn, test, tile } from './site.ts';
@@ -309,11 +310,22 @@ test('the receipt is on the paper alone, and can be sent', async ({ page, site }
   await button(page, 'تمّت البيعة').click();
   await button(page, 'اطبع الوصل').click();
   await button(page, 'ابعته للزبون').click();
-  expect(await seen()).toMatchObject({ printed: 1, shared: expect.stringContaining('فاتورة 1001') });
+  expect(await seen()).toMatchObject({
+    printed: 1,
+    shared: expect.stringContaining(`فاتورة ${invoiceLabel(1_001_001)}`),
+  });
   await page.emulateMedia({ media: 'print' });
   await expect(page.locator('#root')).toBeHidden();
   const paper = page.getByRole('article');
-  for (const text of ['فاتورة 1001', 'خبز عربي × 2', '$6.65', '595,000', '$10.00', '31,000', '89,500'])
+  for (const text of [
+    `فاتورة ${invoiceLabel(1_001_001)}`,
+    'خبز عربي × 2',
+    '$6.65',
+    '595,000',
+    '$10.00',
+    '31,000',
+    '89,500',
+  ])
     await expect(paper).toContainText(text);
 });
 

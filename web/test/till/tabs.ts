@@ -30,12 +30,18 @@ export async function closeTab(till: Till): Promise<void> {
 /** A new till that is enrolled, has synced once, and where Rana has signed in. */
 export async function newTill(
   server: FakeServer,
-  { token = 't1', branchId = 'b1', disk = newDisk(), limits = undefined as Limits | undefined } = {},
+  {
+    token = 't1',
+    number = 1,
+    branchId = 'b1',
+    disk = newDisk(),
+    limits = undefined as Limits | undefined,
+  } = {},
 ): Promise<Till> {
   if (!server.people.length) server.people = [RANA];
   server.enroll(token, branchId);
   const till = await openTab(server, disk, limits);
-  await till.enroll({ id: `d-${token}`, name: 'كاشير', number: 1, branchId, token });
+  await till.enroll({ id: `d-${token}`, name: 'كاشير', number, branchId, token });
   await till.syncNow();
   await till.signIn(RANA.id, '1234');
   return till;
