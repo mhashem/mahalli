@@ -28,8 +28,8 @@ It builds everything, starts it at <https://localhost> and fills a demo shop: tw
 | Owner's portal: branches, people, tills, reports, CSV | |
 | WhatsApp: today, yesterday, low stock and a daily summary, tested against a made-up Meta. Off until it has keys ([how](docs/whatsapp.md)) | A try with the real Meta |
 | Platform admin: accounts, plans, payments, launch offer, audit | |
-| Backup, restore, update | |
-| A browser test of a whole day in two shops; 200 tills at once ([numbers](docs/performance.md)) | |
+| Backup, restore, update | After a restore: events of a lost till, and the order between tills (#21) |
+| A browser test of a whole day in two shops; 200 tills at once for 3 minutes ([numbers](docs/performance.md)) | The load test at its full 5 minutes with safe database settings (#14) |
 
 The [issues](https://github.com/mhashem/mahalli/issues) say what is being worked on.
 
