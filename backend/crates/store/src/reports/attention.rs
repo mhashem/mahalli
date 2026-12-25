@@ -166,7 +166,8 @@ async fn low_stock(conn: &mut PgConnection, branches: &[Uuid]) -> Result<Alert<L
 }
 
 /// `settled` is the last move after which the customer owed nothing. It takes all their moves to find, so it comes
-/// after the quick look at the last payment, which leaves few customers.
+/// after the quick look at the last payment, which leaves few customers. That one is only the last to arrive: a till
+/// that was offline sends older ones after it, so the latest by its own time is found with the rest.
 async fn debts(
     conn: &mut PgConnection,
     branches: &[Uuid],
@@ -174,24 +175,24 @@ async fn debts(
 ) -> Result<Alert<Debt>> {
     let query = sqlx::query_as(
         "select count(*) over () as total, b.id as branch_id, b.name as branch_name, c.id, c.name, c.balance,
-           greatest(paid.at, owes.at) as since
+           greatest(owes.paid_at, owes.at) as since
          from branches b join customers c on c.branch_id = b.id
            left join lateral (
              select at from customer_moves where branch_id = b.id and customer_id = c.id and amount < 0
              order by seq desc limit 1
            ) paid on true
            cross join lateral (
-             select min(at) as at
+             select min(at) filter (where seq > coalesce(settled, 0)) as at, max(at) filter (where amount < 0) as paid_at
              from (
-               select at, seq, max(seq) filter (where balance <= 0) over () as settled
+               select at, seq, amount, max(seq) filter (where balance <= 0) over () as settled
                from (
-                 select at, seq, sum(amount) over (order by seq) as balance
+                 select at, seq, amount, sum(amount) over (order by seq) as balance
                  from customer_moves where branch_id = b.id and customer_id = c.id
                ) each_move
              ) with_settled
-             where seq > coalesce(settled, 0)
            ) owes
-         where b.id = any($1) and c.balance > 0 and (paid.at is null or paid.at <= $3) and owes.at <= $3
+         where b.id = any($1) and c.balance > 0 and (paid.at is null or paid.at <= $3)
+           and greatest(owes.paid_at, owes.at) <= $3
          order by c.balance desc, b.id, c.seq limit $2",
     );
     read(conn, query.bind(branches).bind(NAMED).bind(unpaid_since)).await

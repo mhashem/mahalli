@@ -67,7 +67,7 @@ Login limit, over 15 minutes: 5 failures for a phone, then `too_many` even with 
 - A `name` of a person is null when the account does not know them (see `by` above).
 - A page of invoices has at most `limit` rows, 1 to 200, 50 when left out. `cursor` is the `next` of the page before; keep the other parameters the same.
 
-`Summary`: refunded sales and those taken back do not count anywhere in it. `days`, `hours`, `pay`, `users`, `branches`, and `top` with `others`, each add up to `sales`.
+`Summary`: refunded sales and those taken back do not count anywhere in it. A sale belongs to the day it was sold, also when it is refunded on another: that day goes down, now and for good, and the day of the refund stays as it was, on the till too. So a day that is over can still change; the money that left the drawer is in the closing of the day it left. `days`, `hours`, `pay`, `users`, `branches`, and `top` with `others`, each add up to `sales`.
 
 ```json
 {
@@ -117,7 +117,7 @@ The file is UTF-8 with a mark that Excel knows it by, separated by commas: branc
 - `offline`: a till in use was not seen for 24 hours, or was enrolled that long ago and never came (`lastSeenAt` null). Longest first.
 - `short_drawer`: a closing of the last 7 days where less was counted than expected, in dollars or in lira. `diffU` (cents) and `diffL` (lira) are counted less expected. Latest first.
 - `low_stock`: a counted item with `stock` at or under its `min`, as on the till. Those furthest under first.
-- `debt`: a customer owes, and nothing was taken off the debt for 21 days. `since` is the last time something was, or when they began to owe if that is later. Biggest first.
+- `debt`: a customer owes, and nothing was taken off the debt for 21 days. `since` is the last time something was, or when they began to owe if that is later. Times are those of the tills, whatever came first. Biggest first.
 
 ## Platform admin (`/api/v1/admin`)
 

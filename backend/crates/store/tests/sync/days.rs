@@ -1,10 +1,11 @@
 //! Where one day ends and the next begins.
 use mahalli_store::reports::{self, Days};
+use serde_json::{Value, json};
 use sqlx::PgPool;
 use time::macros::{date, datetime};
 use time::{Date, OffsetDateTime};
 
-use crate::world::{World, sale};
+use crate::world::{START, World, sale, undone};
 
 /// Sells once at each of these moments, and gives the days and the hours that have a sale.
 async fn sold_on(
@@ -113,4 +114,35 @@ async fn today_is_a_day_of_the_branch(db: PgPool) {
         today(datetime!(2026-07-01 21:00 UTC)).await,
         date!(2026 - 07 - 02)
     );
+}
+
+/// As on the till: a sale counts on the day it was sold or not at all, whenever it is given back. The day of the refund
+/// does not go down, and undoing the refund brings the sale back to its own day.
+#[sqlx::test]
+async fn a_refund_on_another_day_takes_the_sale_off_the_day_it_was_sold(db: PgPool) {
+    const DAY: i64 = 86_400_000;
+    let world = World::new(db).await;
+    let till = world.till().await;
+    let days = Days {
+        from: date!(2026 - 01 - 02),
+        to: date!(2026 - 01 - 03),
+    };
+    let sales = async || {
+        let got = reports::summary(&world.db, &world.actor, None, days)
+            .await
+            .unwrap();
+        let top: i64 = got.top.iter().map(|x| x.sales).sum();
+        assert_eq!((top, got.count * 100), (got.sales, got.sales));
+        got.days.iter().map(|x| x.1).collect::<Vec<_>>()
+    };
+    let refund = world.event_at(START + DAY, json!({ "type": "refunded", "saleId": "s1" }));
+    let send = async |at: i64, body: Value| world.send(till, &[world.event_at(at, body)]).await;
+    send(START, sale("s1", &["a"], None)).await;
+    send(START, sale("s2", &["a"], None)).await;
+    send(START + DAY, sale("s3", &["a"], None)).await;
+    assert_eq!(sales().await, [200, 100]);
+    world.send(till, std::slice::from_ref(&refund)).await;
+    assert_eq!(sales().await, [100, 100]);
+    send(START + DAY, undone(&refund)).await;
+    assert_eq!(sales().await, [200, 100]);
 }
