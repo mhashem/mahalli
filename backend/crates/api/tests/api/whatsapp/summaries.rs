@@ -5,8 +5,8 @@ use mahalli_whatsapp::Message;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::world::{World, sell};
-use crate::support::{Client, PASSWORD, branch, manager};
+use super::world::{OUR_PHONE, World, sell};
+use crate::support::{Client, PASSWORD, Server, branch, manager};
 
 const HOUR: Duration = Duration::from_secs(3600);
 
@@ -43,7 +43,7 @@ async fn it_goes_out_once_a_day_at_the_hour_that_each_chose(db: PgPool) {
     sell(&world.server, &owner, &second, 70_000, 0).await;
     owner.create("/users", manager("03 000 002", &[&first])).await;
     let manager = world.server.sign_in("03 000 002", &PASSWORD).await;
-    let none = json!({ "hour": null, "waitingForMessage": false });
+    let none = json!({ "hour": null, "waitingForMessage": false, "ourPhone": OUR_PHONE });
     assert_eq!(owner.get("/me/summary").await.body, none);
     world.greet("9613000001").await;
     world.greet("9613000002").await;
@@ -201,8 +201,8 @@ async fn a_night_that_changes_the_clock_has_one_summary(db: PgPool) {
 #[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
 async fn only_a_phone_that_wrote_to_us_gets_it(db: PgPool) {
     let world = World::new(db);
-    let waiting = json!({ "hour": 8, "waitingForMessage": true });
-    let ready = json!({ "hour": 8, "waitingForMessage": false });
+    let waiting = json!({ "hour": 8, "waitingForMessage": true, "ourPhone": OUR_PHONE });
+    let ready = json!({ "hour": 8, "waitingForMessage": false, "ourPhone": OUR_PHONE });
     // Before anyone had this phone here, so it says nothing about who signs up with it.
     world.greet("9613000001").await;
     let owner = world.server.owner("03 000 001").await;
@@ -232,4 +232,14 @@ async fn only_a_phone_that_wrote_to_us_gets_it(db: PgPool) {
     }
     world.greet("9613000001").await;
     assert_eq!(world.round().await.len(), 1);
+}
+
+#[sqlx::test(migrator = "mahalli_store::MIGRATOR")]
+async fn without_whatsapp_there_is_no_hour_to_choose(db: PgPool) {
+    let server = Server::new(db);
+    let owner = server.owner("03 000 001").await;
+    assert_eq!(owner.get("/me/summary").await.status, 404);
+    let reply = owner.patch("/me/summary", json!({ "hour": 8 })).await;
+    assert_eq!(reply.status, 404);
+    assert_eq!(server.guest().get("/me/summary").await.status, 401);
 }

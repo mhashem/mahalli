@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use anyhow::Context;
 use mahalli_api::{Clock, WhatsApp};
+use mahalli_domain::phone::Phone;
 use mahalli_whatsapp::{Assistant, Claude, Keys, MetaMessenger, MetaSettings};
 
 use crate::config::Reader;
@@ -16,6 +17,8 @@ const TIMEOUT: Duration = Duration::from_secs(10);
 const AT_ONCE: usize = 3;
 
 pub struct Settings {
+    /// The phone that people write to.
+    phone: String,
     app_secret: String,
     verify_token: String,
     meta: MetaSettings,
@@ -24,8 +27,9 @@ pub struct Settings {
 }
 
 /// Any of them turns WhatsApp on, and then it needs all.
-const KEYS: [&str; 4] = [
+const KEYS: [&str; 5] = [
     "WHATSAPP_PHONE_NUMBER_ID",
+    "WHATSAPP_PHONE_NUMBER",
     "WHATSAPP_TOKEN",
     "WHATSAPP_APP_SECRET",
     "WHATSAPP_VERIFY_TOKEN",
@@ -36,8 +40,9 @@ pub fn read<F: Fn(&str) -> Option<String>>(settings: &mut Reader<F>) -> Option<O
     if KEYS.iter().all(|name| (settings.setting)(name).is_none()) {
         return Some(None);
     }
-    let [id, token, app_secret, verify_token] = KEYS;
+    let [id, our_phone, token, app_secret, verify_token] = KEYS;
     let sender_id = settings.take(id, None, number);
+    let our_phone = settings.take(our_phone, None, phone);
     let token = settings.take(token, None, text);
     let app_secret = settings.take(app_secret, None, text);
     let verify_token = settings.take(verify_token, None, text);
@@ -48,6 +53,7 @@ pub fn read<F: Fn(&str) -> Option<String>>(settings: &mut Reader<F>) -> Option<O
     let model = settings.take("ASSISTANT_MODEL", Some("claude-haiku-5-5"), text);
     let assistant = (settings.setting)("ANTHROPIC_API_KEY");
     Some(Some(Settings {
+        phone: our_phone?,
         app_secret: app_secret?,
         verify_token: verify_token?,
         meta: MetaSettings {
@@ -76,6 +82,12 @@ fn number(value: &str) -> Result<String, String> {
     is_number(value).then(|| value.to_owned()).ok_or(why.into())
 }
 
+fn phone(value: &str) -> Result<String, String> {
+    Phone::parse(value)
+        .map(|phone| phone.as_str().to_owned())
+        .ok_or("must be a phone with its country, like +961 1 000 000".into())
+}
+
 fn version(value: &str) -> Result<String, String> {
     let parts = value.strip_prefix('v').and_then(|v| v.split_once('.'));
     let fits = parts.is_some_and(|(a, b)| is_number(a) && is_number(b));
@@ -93,6 +105,7 @@ fn address(value: &str) -> Result<String, String> {
 pub fn build(settings: Settings, database: &Database) -> anyhow::Result<WhatsApp> {
     let keys = Keys {
         phone_number_id: settings.meta.sender_id.clone(),
+        phone: settings.phone,
         app_secret: settings.app_secret,
         verify_token: settings.verify_token,
     };

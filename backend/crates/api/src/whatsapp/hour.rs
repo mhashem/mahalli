@@ -23,13 +23,16 @@ pub struct Choice {
     hour: Option<i16>,
     /// Nothing comes until they write to our number from their phone.
     waiting_for_message: bool,
+    our_phone: String,
 }
 
 pub async fn get(State(app): State<AppState>, who: SignedIn) -> Result<Json<Choice>> {
+    let whatsapp = app.whatsapp.ok_or(ApiError::NotFound)?;
     let summaries::Choice { hour, wrote } = summaries::choice(&app.db, &who.actor).await?;
     Ok(Json(Choice {
         hour,
         waiting_for_message: hour.is_some() && !wrote,
+        our_phone: whatsapp.0.keys.phone.clone(),
     }))
 }
 
@@ -38,6 +41,9 @@ pub async fn set(
     who: SignedIn,
     Input(chosen): Input<Hour>,
 ) -> Result<Json<Choice>> {
+    if app.whatsapp.is_none() {
+        return Err(ApiError::NotFound);
+    }
     if chosen.hour.is_some_and(|hour| !(0..24).contains(&hour)) {
         return Err(ApiError::BadRequest("اختار ساعة من 0 لـ 23"));
     }

@@ -5,6 +5,7 @@ import { useToast } from '../app/ToastHost.tsx';
 import { useSending } from '../app/useSending.ts';
 import { Button, Card, Facts, Field, Sheet } from '../ui/index.ts';
 import { Page } from './Page.tsx';
+import { SummaryHour } from './SummaryHour.tsx';
 import { ROLES, subscription } from './text.ts';
 import type { Me } from './types.ts';
 
@@ -30,6 +31,7 @@ export function Account() {
             <p>{text}</p>
           </Card>
         )}
+        <SummaryHour />
         <Button kind="white" onClick={() => setChanging(true)}>
           غيّر كلمة السر
         </Button>

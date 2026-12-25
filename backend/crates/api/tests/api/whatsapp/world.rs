@@ -14,6 +14,7 @@ use crate::support::{Client, Reply, Server};
 use crate::till::{Till, event};
 
 pub const OUR_NUMBER: &str = "1000001";
+pub const OUR_PHONE: &str = "+9611000000";
 const SECRET: &str = "a made up app secret";
 pub const VERIFY: &str = "a made up verify token";
 
@@ -109,6 +110,7 @@ pub fn text_of(message: &Message) -> String {
 fn keys() -> Keys {
     Keys {
         phone_number_id: OUR_NUMBER.into(),
+        phone: OUR_PHONE.into(),
         app_secret: SECRET.into(),
         verify_token: VERIFY.into(),
     }
