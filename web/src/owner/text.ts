@@ -76,3 +76,11 @@ export function daysOf(query: URLSearchParams, zone: string): { from: Day; to: D
   if (range === 'days') return { from: chosen('from', addDays(today, -6)), to: chosen('to', today) };
   return { from: addDays(today, back[range]), to: range === 'yesterday' ? addDays(today, -1) : today };
 }
+
+/** «9 المسا» */
+export function hourName(hour: number): string {
+  if (hour === 0) return '12 نص الليل';
+  if (hour === 12) return '12 الضهر';
+  const part = hour < 5 ? 'بالليل' : hour < 12 ? 'الصبح' : hour < 17 ? 'بعد الضهر' : 'المسا';
+  return `${hour % 12} ${part}`;
+}

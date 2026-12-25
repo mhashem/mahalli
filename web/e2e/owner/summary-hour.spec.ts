@@ -62,7 +62,7 @@ test.describe('with WhatsApp', () => {
     await addManager(owner, [(await branchesOf(owner))[0]!.id]);
     await signIn(page, MANAGER.phone, '/owner/account');
     await page.getByLabel('أي ساعة نبعتلك ياه؟').selectOption({ label: '8 الصبح' });
-    await expect(page.getByText('عن مبارح')).toBeVisible();
+    await expect(page.getByText('باقي خطوة')).toBeVisible();
     expect((await owner.get<Choice>('/me/summary')).hour).toBeNull();
   });
 });

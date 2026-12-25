@@ -17,6 +17,7 @@ anyhow = "1.0.105"
 axum = "0.8.9"
 ipnet = "2.12.3"
 mahalli-api = { version = "0.1.0", path = "../api" }
+mahalli-domain = { version = "0.1.0", path = "../domain" }
 mahalli-store = { version = "0.1.0", path = "../store" }
 mahalli-whatsapp = { version = "0.1.0", path = "../whatsapp" }
 metrics = "0.25.1"

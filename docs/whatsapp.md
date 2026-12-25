@@ -1,6 +1,6 @@
 # WhatsApp
 
-Owners and managers ask their shop by WhatsApp and get the numbers of the portal. Who may ask what, and the rules of sending: `docs/api.md`. Everything here is off until the four keys below are set.
+Owners and managers ask their shop by WhatsApp and get the numbers of the portal. Who may ask what, and the rules of sending: `docs/api.md`. Everything here is off until the five keys below are set.
 
 **Not checked yet.** The shapes of Meta's requests, its error codes and the steps below were written from memory. They were tested only against a stand-in on our own machine, never against Meta's documentation of today or its service. Names of buttons may have changed. Go through the list at the end before owners use it.
 
@@ -8,7 +8,7 @@ Owners and managers ask their shop by WhatsApp and get the numbers of the portal
 
 1. **Business.** At business.facebook.com make a business portfolio and verify it. Verification can take days, so begin with it.
 2. **App.** At developers.facebook.com make an app of type Business in that portfolio and add the product WhatsApp. This makes a WhatsApp Business Account.
-3. **Phone.** In WhatsApp > API Setup add the number that owners will write to. It must not be in use in the WhatsApp app. Copy its *Phone number ID*, which is not the number itself. Add a way to pay: Meta charges for template messages.
+3. **Phone.** In WhatsApp > API Setup add the number that owners will write to. It must not be in use in the WhatsApp app. Copy its *Phone number ID*, which is not the number itself, and the number. Add a way to pay: Meta charges for template messages.
 4. **Token.** In the settings of the portfolio make a system user, give it the app and the WhatsApp account, and generate a token without an end, with the permissions `whatsapp_business_messaging` and `whatsapp_business_management`. The token on the API Setup page ends after about a day.
 5. **Secret.** In the app, Settings > Basic, copy the *App secret*.
 6. **Settings.** Write in `.env`, which is never committed, and start the server again with `docker compose up -d --wait`:
@@ -16,6 +16,7 @@ Owners and managers ask their shop by WhatsApp and get the numbers of the portal
    | Setting | What |
    | --- | --- |
    | `WHATSAPP_PHONE_NUMBER_ID` | from step 3 |
+   | `WHATSAPP_PHONE_NUMBER` | the number itself, from step 3, with its country: `+961 1 000 000`. The portal opens WhatsApp on it |
    | `WHATSAPP_TOKEN` | from step 4 |
    | `WHATSAPP_APP_SECRET` | from step 5 |
    | `WHATSAPP_VERIFY_TOKEN` | make one up: `openssl rand -hex 24` |
@@ -23,7 +24,7 @@ Owners and managers ask their shop by WhatsApp and get the numbers of the portal
    | `WHATSAPP_TEMPLATE`, `WHATSAPP_TEMPLATE_LANGUAGE` | only if the template below got another name or language; `daily_summary` and `ar` when left out |
    | `ANTHROPIC_API_KEY`, `ASSISTANT_MODEL` | optional, see below |
 
-   One of the four keys without the others stops the server, which names what is missing.
+   One of the five keys without the others stops the server, which names what is missing.
 7. **Webhook.** In WhatsApp > Configuration set the callback URL `https://your.domain/api/v1/webhook/whatsapp` and the verify token from step 6. Meta calls at once, so the server must be running. Then subscribe to the field `messages`, and to nothing else.
 8. **Template.** In WhatsApp Manager > Message templates make the one below and wait for its approval.
 9. **Live.** Switch the app from development to live. Before that it speaks only with the test phones you list.
@@ -42,7 +43,7 @@ Name `daily_summary`, category *Utility*, language *Arabic* (`ar`), body only:
 
 Meta asks for an example of each: `سامي`, `2026-01-31`, `$1,250.00`, `48`, `الفرع الأول: $900.00، فرع البحر: $350.00`. The server fills the places in this order (`summary` in `backend/crates/api/src/whatsapp/answer.rs`), so a change to one is a change to both.
 
-Nobody gets it before they chose an hour (`PATCH /me/summary`) and wrote to our number from their phone, any word will do. Meta wants people to have asked for what they are sent, and nobody can make us write to the phone of someone else. A user whose phone changes writes again from the new one. The portal has no screen for it yet; it must say this while `waitingForMessage` is true.
+Nobody gets it before they chose an hour (`PATCH /me/summary`) and wrote to our number from their phone, any word will do. Meta wants people to have asked for what they are sent, and nobody can make us write to the phone of someone else. A user whose phone changes writes again from the new one. The portal asks for both under «حسابي», and opens WhatsApp with the message ready.
 
 ## The assistant
 

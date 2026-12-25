@@ -21,6 +21,8 @@ pub use meta::{MetaMessenger, MetaSettings};
 pub struct Keys {
     /// Ours at Meta: an id, not a phone.
     pub phone_number_id: String,
+    /// The phone that people write to, as E.164.
+    pub phone: String,
     /// Meta signs each call with it.
     pub app_secret: String,
     /// Ours to make up. Meta says it once, when the webhook is set.

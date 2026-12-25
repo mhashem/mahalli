@@ -19,6 +19,12 @@ export interface Me {
   branches: Branch[];
   subscription: { status: Status; until: number };
 }
+export interface SummaryHour {
+  /** By the clock of their first branch. Null: none */
+  hour: number | null;
+  waitingForMessage: boolean;
+  ourPhone: string;
+}
 export interface User {
   id: string;
   name: string;
