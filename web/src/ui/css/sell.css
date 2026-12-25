@@ -36,6 +36,11 @@
   font-weight: 600;
   line-height: 1.35;
   overflow-wrap: anywhere;
+  /* one long name must not stretch its whole row */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
 }
 .mh-tile__foot {
   display: flex;
