@@ -20,7 +20,7 @@ use crate::events::{self, Stored};
 use tally::Tally;
 use touched::Touched;
 
-/// How many events are in memory as JSON at once while a branch is added up.
+/// The most events in memory as JSON at once while a branch is added up; fewer when they are large.
 const PART: i64 = 5000;
 
 /// Every branch, oldest first.
@@ -36,7 +36,7 @@ pub async fn rebuild(db: &PgPool, branch_id: Uuid) -> Result<()> {
     let mut tx = db.begin().await?;
     events::lock(&mut tx, branch_id).await?;
     sales::clear(&mut tx, branch_id).await?;
-    let tally = add_up_all(&mut tx, branch_id).await?;
+    let tally = add_up_all(&mut tx, branch_id, |_| true).await?;
     let every_sale: Vec<&str> = tally.state.sales.keys().map(String::as_str).collect();
     sales::replace(&mut tx, branch_id, &every_sale, &tally).await?;
     tx.commit().await?;
@@ -56,7 +56,7 @@ pub(crate) async fn advance(
     new.iter().for_each(|(_, event)| touched.add(&event.body));
 
     let tally = if built_upon(conn, branch_id, &old).await? {
-        add_up_all(conn, branch_id).await?
+        add_up_all(conn, branch_id, |sale_id| touched.sales.contains(sale_id)).await?
     } else {
         let mut tally = load::load(conn, branch_id, &mut touched).await?;
         old.iter().for_each(|(_, event)| tally.take_out(event));
@@ -134,8 +134,13 @@ async fn built_upon(conn: &mut PgConnection, branch_id: Uuid, old: &[(i64, ShopE
     Ok(found)
 }
 
-/// Adds up the whole list and writes everything but the sales.
-async fn add_up_all(conn: &mut PgConnection, branch_id: Uuid) -> Result<Tally> {
+/// Adds up the whole list and writes everything but the sales. Of a sale that will not be written it keeps only what
+/// a refund needs: a branch can have very many.
+async fn add_up_all(
+    conn: &mut PgConnection,
+    branch_id: Uuid,
+    will_write: impl Fn(&str) -> bool,
+) -> Result<Tally> {
     let undone = sqlx::query_scalar(
         "select (body->>'eventId')::uuid from events where branch_id = $1 and type = 'undone'",
     )
@@ -154,6 +159,11 @@ async fn add_up_all(conn: &mut PgConnection, branch_id: Uuid) -> Result<Tally> {
         for stored in part {
             let (seq, event) = (stored.seq, stored.into_event());
             tally.add(seq, &event, undone.contains(&event.id));
+            if let Body::Sold(sold) = &event.body
+                && !will_write(&sold.sale_id)
+            {
+                tally.forget_names(&sold.sale_id);
+            }
         }
     }
     write::clear(conn, branch_id).await?;
@@ -162,13 +172,16 @@ async fn add_up_all(conn: &mut PgConnection, branch_id: Uuid) -> Result<Tally> {
 }
 
 async fn part_after(conn: &mut PgConnection, branch_id: Uuid, seq: i64) -> Result<Vec<Stored>> {
+    let Some((end, _)) = events::end_of_part(conn, branch_id, seq, PART).await? else {
+        return Ok(Vec::new());
+    };
     let part = sqlx::query_as(
         "select seq, id, (extract(epoch from at) * 1000)::bigint as at, by_user, body
-         from events where branch_id = $1 and seq > $2 order by seq limit $3",
+         from events where branch_id = $1 and seq > $2 and seq <= $3 order by seq",
     )
     .bind(branch_id)
     .bind(seq)
-    .bind(PART)
+    .bind(end)
     .fetch_all(conn)
     .await?;
     Ok(part)

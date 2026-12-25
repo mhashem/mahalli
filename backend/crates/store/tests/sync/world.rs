@@ -120,7 +120,7 @@ impl World {
 pub fn too_early(event: &ShopEvent) -> Incoming {
     Incoming {
         id: Some(event.id),
-        event: Err(Rejection::Ahead),
+        event: Err(Rejection::Ahead(Box::new(event.clone()))),
     }
 }
 

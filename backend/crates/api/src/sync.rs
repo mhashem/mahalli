@@ -20,7 +20,7 @@ use crate::router::{Auth, Routes};
 use crate::state::AppState;
 
 const MOST_UP: usize = 500;
-const MOST_DOWN: usize = 1000;
+const MOST_DOWN: i64 = 1000;
 const LONGEST_VERSION: usize = 40;
 
 pub fn routes() -> Routes {
@@ -94,13 +94,13 @@ async fn take(State(app): State<AppState>, device: Device, Input(sent): Input<Se
         return Err(ApiError::BadRequest("في شي ناقص أو مكتوب غلط"));
     }
     let now = app.clock.now();
-    let ids: Vec<Option<String>> = sent.events.iter().map(|e| id_of(e)).collect();
     let till = Till {
         device_id: device.device_id,
         branch_id: device.branch_id,
     };
     let after = sent.after;
-    let verdicts = sync::take(&app.db, till, &read(sent, &ids, now)).await?;
+    let (ids, call) = read(sent, now);
+    let verdicts = sync::take(&app.db, till, &call).await?;
     let page = events::page(&app.db, device.branch_id, after, MOST_DOWN).await?;
     let people = users::at_till(&app.db, device.branch_id).await?;
     let (name, paid) = subscriptions::at_till(&app.db, device.branch_id).await?;
@@ -125,20 +125,30 @@ fn id_of(event: &RawValue) -> Option<String> {
         .map(|named| named.id)
 }
 
-fn read(sent: Sent, ids: &[Option<String>], now: OffsetDateTime) -> Call {
-    let incoming = sent.events.iter().zip(ids).map(|(event, id)| Incoming {
-        id: id.as_deref().and_then(|id| id.parse().ok()),
-        event: check::read_text(event.get(), millis(now)),
-    });
+/// The call, and the id to name each of its events by.
+fn read(sent: Sent, now: OffsetDateTime) -> (Vec<Option<String>>, Call) {
+    let mut ids = Vec::with_capacity(sent.events.len());
+    let mut incoming = Vec::with_capacity(sent.events.len());
+    for text in &sent.events {
+        let event = check::read_text(text.get(), millis(now));
+        // JSON may say a key twice: then the event has the last one
+        let id = id_of(text).or_else(|| event.as_ref().ok().map(|e| e.id.to_string()));
+        incoming.push(Incoming {
+            id: id.as_deref().and_then(|id| id.parse().ok()),
+            event,
+        });
+        ids.push(id);
+    }
     let version = sent.version.chars().filter(|c| !c.is_control());
-    Call {
-        incoming: incoming.collect(),
+    let call = Call {
+        incoming,
         after: sent.after,
         after_mark: sent.after_mark,
         pending: i32::try_from(sent.pending.max(0)).unwrap_or(i32::MAX),
         version: version.take(LONGEST_VERSION).collect(),
         now,
-    }
+    };
+    (ids, call)
 }
 
 fn sort(ids: Vec<Option<String>>, verdicts: Vec<Verdict>) -> Verdicts {

@@ -1,5 +1,6 @@
 import type { Body, ShopEvent, User } from '../domain/events.ts';
 import { empty, lastUndoable, STATE_VERSION } from '../domain/state.ts';
+import { Waiting } from '../domain/waiting.ts';
 import { result, type Database, type StoreName } from './database.ts';
 import { TillError } from './errors.ts';
 import type { Checkpoint, Own, Stored } from './ledger.ts';
@@ -76,6 +77,16 @@ const write = <K extends keyof Meta>(tx: IDBTransaction, key: K, value: Meta[K])
   tx.objectStore('meta').put(value, key);
 const all = <T>(tx: IDBTransaction, store: StoreName, range?: IDBKeyRange): Promise<T[]> =>
   result(tx.objectStore(store).getAll(range) as IDBRequest<T[]>);
+
+/** What need not wait: neither put off itself, nor about something in one that is. */
+function freeOf(events: ShopEvent[], held: ReadonlySet<string>): ShopEvent[] {
+  const waiting = new Waiting();
+  return events.filter((e) => {
+    const free = !held.has(e.id) && !waiting.holds(e);
+    if (!free) waiting.add(e);
+    return free;
+  });
+}
 
 /** The first events that fit in one call. */
 function fitting(events: ShopEvent[], limit: number): ShopEvent[] {
@@ -170,14 +181,14 @@ export class TillStore {
 
   /**
    * What to send next, the oldest first. Null when this browser is not a till. `held` are the ids the server
-   * put off in this round: they must not stop what comes after them, except the taking back of one of them.
+   * put off in this round: they must not stop what comes after them, except what belongs to one of them.
    */
   batch(limit: number, held: ReadonlySet<string> = new Set()): Promise<Batch | null> {
     return this.db.run(['meta', 'outbox', 'log'], 'readonly', async (tx) => {
       const device = await read(tx, 'device');
       if (!device) return null;
       const unsent = (await all<Own>(tx, 'outbox')).filter((x) => !x.accepted).map((x) => x.event);
-      const free = unsent.filter((e) => !held.has(e.type === 'undone' ? e.eventId : e.id) && !held.has(e.id));
+      const free = freeOf(unsent, held);
       const events = fitting(free, limit);
       const after = (await read(tx, 'cursor')) ?? 0;
       const last = await result(tx.objectStore('log').get(after) as IDBRequest<Stored | undefined>);

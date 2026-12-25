@@ -116,3 +116,41 @@ async fn days_and_hours_are_those_of_the_branch_also_when_the_clock_changes(db: 
     assert_eq!(kept, expected);
     world.assert_adds_up("days").await;
 }
+
+#[sqlx::test]
+async fn a_day_of_the_largest_sales_still_has_its_sums(db: PgPool) {
+    let world = World::new(db).await;
+    let till = world.till().await;
+    let line = json!({ "itemId": "i", "name": "i", "qty": 1_000_000, "price": 0, "cost": 100_000_000 });
+    let events: Vec<_> = (0..200)
+        .map(|n| {
+            let mut sold = sale(&format!("s{n}"), &[], None);
+            sold["lines"] = json!(vec![line.clone(); 500]);
+            world.event(sold)
+        })
+        .collect();
+    world.send(till, &events).await;
+    assert_eq!(
+        world
+            .count("select count(*) from sales where branch_id = $1")
+            .await,
+        200
+    );
+    world.taken(till, undone(&events[0])).await;
+}
+
+/// Large events are read a few at a time.
+#[sqlx::test]
+async fn a_branch_that_takes_many_parts_to_read_adds_up(db: PgPool) {
+    let world = World::new(db).await;
+    let till = world.till().await;
+    for n in 0..60 {
+        let mut sold = sale(&format!("s{n}"), &[], None);
+        let line = json!({ "itemId": "i", "name": "\u{1}".repeat(200), "qty": 1, "price": 0, "cost": 0 });
+        sold["lines"] = json!(vec![line; 500]);
+        world.taken(till, sold).await;
+    }
+    let edit = world.taken(till, item("i", 100)).await;
+    world.taken(till, undone(&edit)).await;
+    world.assert_adds_up("large events").await;
+}

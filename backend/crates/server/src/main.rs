@@ -1,4 +1,5 @@
 //! mahalli: the program. It reads its settings, wires the parts together and stops cleanly.
+mod admin;
 mod app;
 mod caller;
 mod config;
@@ -23,8 +24,9 @@ async fn main() -> ExitCode {
     let done = match env::args().nth(1).as_deref() {
         None => serve().await,
         Some("health") => ask_health().await,
+        Some("admin") => admin::run().await.map_err(|error| format!("{error:#}")),
         Some("rebuild") => rebuild::run().await.map_err(|error| format!("{error:#}")),
-        Some(_) => Err("usage: mahalli [health | rebuild [branch-id]]".into()),
+        Some(_) => Err("usage: mahalli [health | admin create | rebuild]".into()),
     };
     match done {
         Ok(()) => ExitCode::SUCCESS,

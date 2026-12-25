@@ -26,6 +26,12 @@ curl https://your.domain/readyz      # ready
 
 The server makes its tables when it starts. Caddy gets the certificate by itself; if it does not, look at `docker compose logs caddy`: the domain does not point here yet, or port 80 is closed.
 
+Make yourself a platform admin, who signs in at `/admin`. It asks for a password twice:
+
+```sh
+docker compose exec server /mahalli admin create --name "Your name" --phone "03 123 456"
+```
+
 **To build elsewhere** (same kind of processor), run there `export VERSION=...`, `DOMAIN=- DB_PASSWORD=- docker compose build` and then `docker save mahalli:$VERSION | gzip | ssh machine 'gunzip | docker load'`.
 
 ## Backup

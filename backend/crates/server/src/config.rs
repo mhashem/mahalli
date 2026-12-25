@@ -52,6 +52,12 @@ pub fn internal_address(setting: impl Fn(&str) -> Option<String>) -> Result<Sock
         .map_err(|why| format!("INTERNAL_LISTEN: {why}"))
 }
 
+/// The database alone, for a command that needs nothing else.
+pub fn database_options(setting: impl Fn(&str) -> Option<String>) -> Result<PgConnectOptions, String> {
+    let url = setting("DATABASE_URL").ok_or("DATABASE_URL: is not set")?;
+    database(&url).map_err(|why| format!("DATABASE_URL: {why}"))
+}
+
 struct Settings<F> {
     setting: F,
     wrong: Vec<String>,

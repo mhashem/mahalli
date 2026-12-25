@@ -1,28 +1,25 @@
-//! `mahalli rebuild [branch-id]`: makes the tables that reports read again from the events. It can run while the
-//! server does.
+//! `mahalli rebuild [branch-id]`: makes the tables that reports read again from the events, for one branch or all.
+//! It can run while the server does; tills of the branch it is at try again a little later.
 use std::env;
 
 use anyhow::{Context, bail};
-use mahalli_store::{PgConnectOptions, read_tables};
-use uuid::Uuid;
+use mahalli_store::read_tables;
+
+use crate::{config, setting};
 
 pub async fn run() -> anyhow::Result<()> {
-    let arguments: Vec<String> = env::args().skip(2).collect();
-    let only: Option<Uuid> = match &arguments[..] {
+    let args: Vec<String> = env::args().skip(2).collect();
+    let one = match args.as_slice() {
         [] => None,
         [branch] => Some(branch.parse().context("not a branch id")?),
         _ => bail!("usage: mahalli rebuild [branch-id]"),
     };
-    let database: PgConnectOptions = env::var("DATABASE_URL")
-        .context("DATABASE_URL is not set")?
-        .parse()
-        .ok()
-        .context("DATABASE_URL must look like postgres://user:password@host:5432/name")?;
+    let database = config::database_options(setting).map_err(anyhow::Error::msg)?;
     let db = mahalli_store::pool(database, 1);
     mahalli_store::migrate(&db)
         .await
         .context("cannot prepare the database")?;
-    let branches = match only {
+    let branches = match one {
         Some(branch) => vec![branch],
         None => read_tables::branches(&db).await?,
     };

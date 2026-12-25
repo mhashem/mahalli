@@ -8,6 +8,9 @@ use uuid::Uuid;
 
 use crate::{Error, Result, read_tables};
 
+/// Bytes of events in memory at once, give or take one event. An event can be 600 KB.
+pub(crate) const MOST_BYTES: i64 = 4_000_000;
+
 /// An event as it is stored.
 #[derive(sqlx::FromRow)]
 pub(crate) struct Stored {
@@ -77,6 +80,15 @@ pub(crate) async fn lock(conn: &mut PgConnection, branch_id: Uuid) -> Result<i64
         .ok_or(Error::NotFound)
 }
 
+/// [`lock`] for a call that someone waits for. It stops with `Busy` after 2 seconds, because each call that waits
+/// holds one of the few connections that every shop shares.
+pub(crate) async fn lock_soon(conn: &mut PgConnection, branch_id: Uuid) -> Result<i64> {
+    sqlx::query("set local lock_timeout = '2s'")
+        .execute(&mut *conn)
+        .await?;
+    lock(conn, branch_id).await
+}
+
 /// Adds new events after `last_seq`, and brings the read tables up to date. The branch must be locked.
 pub(crate) async fn add(
     conn: &mut PgConnection,
@@ -110,20 +122,26 @@ pub(crate) async fn add(
     read_tables::advance(conn, branch_id, &numbered).await
 }
 
-/// Up to `limit` events after the one numbered `after`.
-pub async fn page(db: &PgPool, branch_id: Uuid, after: i64, limit: usize) -> Result<Page> {
+/// The events after the one numbered `after`: up to `limit`, and fewer when they are large.
+pub async fn page(db: &PgPool, branch_id: Uuid, after: i64, limit: i64) -> Result<Page> {
+    let mut conn = db.acquire().await?;
+    let Some((end, more)) = end_of_part(&mut conn, branch_id, after, limit).await? else {
+        return Ok(Page {
+            events: Vec::new(),
+            more: false,
+        });
+    };
     let rows: Vec<(i64, Uuid, Json<Box<RawValue>>)> = sqlx::query_as(
         "select seq, mark, body || jsonb_build_object(
            'id', id, 'by', by_user, 'at', (extract(epoch from at) * 1000)::bigint)
-         from events where branch_id = $1 and seq > $2 order by seq limit $3 + 1",
+         from events where branch_id = $1 and seq > $2 and seq <= $3 order by seq",
     )
     .bind(branch_id)
     .bind(after)
-    .bind(i64::try_from(limit).unwrap_or(i64::MAX - 1))
-    .fetch_all(db)
+    .bind(end)
+    .fetch_all(&mut *conn)
     .await?;
-    let more = rows.len() > limit;
-    let events = rows.into_iter().take(limit).map(|(seq, mark, event)| Numbered {
+    let events = rows.into_iter().map(|(seq, mark, event)| Numbered {
         seq,
         mark,
         event: event.0,
@@ -132,6 +150,31 @@ pub async fn page(db: &PgPool, branch_id: Uuid, after: i64, limit: usize) -> Res
         events: events.collect(),
         more,
     })
+}
+
+/// The number of the last event to read together with those after `after`, and whether others follow. None when
+/// nothing is after it. There is always at least one event in a part, however large.
+pub(crate) async fn end_of_part(
+    conn: &mut PgConnection,
+    branch_id: Uuid,
+    after: i64,
+    limit: i64,
+) -> Result<Option<(i64, bool)>> {
+    let end = sqlx::query_as(
+        "select seq, seq < (select last_seq from branches where id = $1)
+         from (
+           select seq, sum(size) over (order by seq rows unbounded preceding) - size as before
+           from (select seq, size from events where branch_id = $1 and seq > $2 order by seq limit $3) next
+         ) part
+         where before < $4 order by seq desc limit 1",
+    )
+    .bind(branch_id)
+    .bind(after)
+    .bind(limit)
+    .bind(MOST_BYTES)
+    .fetch_optional(conn)
+    .await?;
+    Ok(end)
 }
 
 /// Whether the row at `seq` of the branch's list is the one with this mark.

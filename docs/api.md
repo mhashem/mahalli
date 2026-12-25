@@ -33,9 +33,10 @@ Login limit, over 15 minutes: 5 failures for a phone, then `too_many` even with 
 | --- | --- | --- |
 | POST /sync | device | `{events:[ShopEvent], after:seq, afterMark, pending, version}` -> `{accepted:[id], rejected:[{id, reason}], retry:[id], events:[{seq, mark, event}], more, people:[TillUser], branch:{name}, subscription:{status}}` |
 
-- At most 500 events up and 1000 down per call; `more` says to call again.
+- At most 500 events up per call, and down 1000 or about 4 MB, whichever comes first; `more` says to call again.
+- While another call or a rebuild holds the branch for more than 2 seconds the answer is `too_many`: nothing is stored, and the till tries again.
 - An event id seen before counts as accepted and changes nothing. A rejected event is one the server can never take (bad shape, unknown type, amounts that do not add up); the till keeps it aside and goes on.
-- `retry` names events refused only for now, because their `at` is too far ahead of the server's clock. They stay in the till's queue, count as `pending` and are sent again with every sync; what comes after them is not held up. An `undone` whose event is in `retry` belongs there too.
+- `retry` names events refused only for now, because their `at` is too far ahead of the server's clock. They stay in the till's queue, count as `pending` and are sent again with every sync; what comes after them is not held up. What belongs to an event in `retry` waits with it, and is in `retry` too: an `undone` of it, and an event that names its sale, customer or item (a refund, a payment, a count, an edit, a sale of the item or on the customer's name). A till keeps these back itself when they would go in a later call than what they belong to, because the server only sees one call.
 - What the server refuses, from one event alone (`domain::check`). The till must keep to the same limits when people type, because a refused sale never reaches the reports:
   - amounts are whole numbers from 0 to 100,000,000 cents or 1,000,000,000,000 lira; a rate is a whole number from 1 to 10,000,000; a count is 0 to 1,000,000, and 1 or more on a sale's line; an invoice number is 1 to 1,000,000,000;
   - names and kinds have at most 200 characters, ids 1 to 64, barcodes at most 64, and none holds a zero character; an event's `id`, `by` and `eventId` are UUIDs;
@@ -120,24 +121,36 @@ The file is UTF-8 with a mark that Excel knows it by, separated by commas: branc
 
 ## Platform admin (`/api/v1/admin`)
 
-| Method and path | Answer |
-| --- | --- |
-| POST /login, POST /logout, GET /me | as for users, own cookie |
-| GET /overview | accounts, branches, devices online, trials, late, expected monthly amount, offer used and limit |
-| GET /accounts?q=&filter=attention,trial,late&cursor= | `[{id,name,phone,branches,users,lastSeenAt,pending,subscription}]` |
-| GET /accounts/{id} | the same with branches and devices |
-| PATCH /accounts/{id} | `{active}`: a stopped account cannot sign in; its tills go on selling and syncing |
-| GET, POST /plans, PATCH /plans/{id} | `Plan = {id,name,baseCents,perBranchCents,perUserCents,active}` |
-| PATCH /accounts/{id}/subscription | `{planId?, discountPct?, discountUntil?}` |
-| POST /accounts/{id}/payments | `{amountCents, months, note}` -> moves `paidUntil` on |
-| GET /accounts/{id}/payments | list |
-| GET /audit?account=&cursor= | who changed what |
+Every route but the login needs the admin's own session cookie; a user's session is nothing here, nor is an admin's outside. The login limit is the one above: phones are counted apart from the portal's, addresses together. Admins are made only on the server, by `mahalli admin create`.
 
-No admin answer holds a shop's sales, items, customers or debts. A test walks every admin response for this.
+| Method and path | Body -> answer |
+| --- | --- |
+| POST /login | `{phone, password}` -> `{id, name}` + cookie |
+| POST /logout | -> 204 |
+| GET /me | -> `{id, name}` |
+| GET /overview | -> `{accounts, branches, devices, devicesOnline, trials, late, attention, monthlyCents, offer:{used, limit}}`. Online: seen within the last hour. `monthlyCents` is the sum of `monthlyCents` over all accounts, those in trial, late or stopped too |
+| GET /accounts?q=&filter=&cursor=&limit= | -> page of `Account`, newest first. `q` is a part of the name or of a phone of its people; `filter` is `attention`, `trial` or `late` |
+| GET /accounts/{id} | -> `Detail` = `Account` and `branchList:[{id, name, area, active, devices:[Device]}]` |
+| PATCH /accounts/{id} | `{active}` -> `Detail`. A stopped account cannot sign in and its sessions stop at once; its tills go on selling and syncing |
+| GET /plans | -> `[Plan = {id, name, baseCents, perBranchCents, perUserCents, active}]` |
+| POST /plans | `{name, baseCents, perBranchCents, perUserCents}` -> 201 `Plan` |
+| PATCH /plans/{id} | any of those plus `active` -> `Plan`. New prices hold at once for the accounts that have it. A plan that is not active stays with them, and giving it to another is a `conflict` |
+| PATCH /accounts/{id}/subscription | `{planId?, discountPct?, discountUntil?}` -> `Detail`. What is left out stays. A discount needs both its fields the first time; `discountPct: 0` ends it |
+| POST /accounts/{id}/payments | `{id?, amountCents, months, note}` -> 201 `Detail`. `id` is a UUID made by the caller: sent again, it is the same payment and counts once. `months` is 1 to 60, `note` may be empty |
+| GET /accounts/{id}/payments | -> `[{id, amountCents, months, note, at, paidUntil, by}]`, newest first |
+| GET /audit?account=&cursor=&limit= | -> page of `{id, at, action, target, account:{id, name}?, by:{name, admin}?, details?}`, newest first. No `by`: a command on the server. `details` is there only for what admins changed: the rest is the shop's own business |
+
+`Account = {id, name, phone, active, branches, users, lastSeenAt, pending, attention, subscription:{status, until, plan:{id, name}?, discount:{pct, until}?, monthlyCents?}}`. `phone` is the first active owner's. `branches` and `users` count the active ones, `lastSeenAt` is the latest and `pending` the sum over tills in use: not revoked, in an active branch. Without a plan there is no `monthlyCents`.
+
+`attention` says why an account needs us, and is empty when it does not: `offline`, a till in use was not seen for 24 hours (or was enrolled that long ago and never came); `unsent`, a till has more than 50 `pending`; `late`, the subscription is.
+
+A page has at most `limit` rows, 1 to 200, 50 when left out. No admin answer holds a shop's sales, items, customers or debts. A test walks every admin response for this.
 
 ## Subscription maths
 
-`monthly = base + perBranch * active branches + perUser * active users`, less `discountPct` until `discountUntil`, rounded half up to the cent. Status: `trial` until `trialEnds`, `active` until `paidUntil`, then `late`. A launch offer (how many accounts, what percent, how many months) lives in a table: an account takes a place with its first payment, atomically, until places run out. All amounts and limits are data, not code; the seed holds only made-up ones.
+`monthly = base + perBranch * active branches + perUser * active users`, less `discountPct` until `discountUntil`, rounded half up to the cent. Status: `trial` until `trialEnds`, `active` until `paidUntil`, then `late`. A payment moves `paidUntil` on by calendar months, from the latest of now, `trialEnds` and `paidUntil`: paying early loses nothing, and late days are not owed.
+
+A launch offer (how many accounts, what percent, how many months) lives in the one row of `launch_offer`: an account takes a place with its first payment, atomically, until places run out, and its discount runs from where that payment's months begin. An account with a discount still running keeps its own and takes no place. All amounts and limits are data, not code; the offer starts with no places and there is no plan until an admin makes one.
 
 ## WhatsApp
 

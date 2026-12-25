@@ -6,8 +6,7 @@ use axum::response::IntoResponse;
 use mahalli_domain::access::Role;
 use mahalli_domain::subscription::{Status, status};
 use mahalli_store::accounts::{self, NewAccount};
-use mahalli_store::attempts::{self, Limit};
-use mahalli_store::credentials::{self, Credentials};
+use mahalli_store::credentials;
 use mahalli_store::subscriptions;
 use mahalli_store::{Actor, sessions};
 use serde::{Deserialize, Serialize};
@@ -18,14 +17,10 @@ use crate::auth::{SESSION_COOKIE, SESSION_SECONDS, SignedIn, set_cookie};
 use crate::branches::{Branch, BranchInput, millis};
 use crate::error::{ApiError, Result};
 use crate::extract::{ClientAddress, Input};
+use crate::login::Door;
 use crate::router::{Auth, Routes};
 use crate::state::AppState;
-use crate::{input, secrets};
-
-/// Failed sign-ins in 15 minutes. Phone networks here put many people behind one address, so an address
-/// gets more room than a phone.
-const FAILURES_PER_PHONE: i64 = 5;
-const FAILURES_PER_ADDRESS: i64 = 30;
+use crate::{input, login, secrets};
 
 pub fn routes() -> Routes {
     Routes::default()
@@ -58,14 +53,14 @@ struct AccountInMe {
 }
 
 #[derive(Serialize)]
-struct Subscription {
-    status: Status,
+pub struct Subscription {
+    pub status: Status,
     until: i64,
 }
 
 impl Subscription {
     /// Where it stands at `now` and until when; for a late one, since when.
-    fn at(terms: subscriptions::Subscription, now: i64) -> Self {
+    pub fn at(terms: subscriptions::Subscription, now: i64) -> Self {
         let trial_ends = millis(terms.trial_ends);
         let paid_until = terms.paid_until.map(millis);
         let status = status(trial_ends, paid_until, now);
@@ -134,42 +129,14 @@ async fn log_in(
 ) -> Result<impl IntoResponse> {
     let phone = input::phone(&body.phone)?;
     let found = credentials::by_phone(&app.db, phone.as_str()).await?;
-    let user = prove(&app, &address, phone.as_str(), body.password, found)
-        .await?
-        .ok_or(ApiError::Unauthorized("رقم التلفون أو كلمة السر غلط"))?;
+    let hash = found.as_ref().map(|c| c.password_hash.clone());
+    let right = login::prove(&app, &address, Door::Portal, phone.as_str(), body.password, hash).await?;
+    let user = found.filter(|_| right).ok_or(ApiError::WRONG_LOGIN)?;
     if !user.account_active {
         return Err(ApiError::Forbidden("الحساب موقّف، احكينا لنرجّعو"));
     }
     let cookie = start_session(&app, &user.actor, &user.password_hash).await?;
     Ok(([cookie], look_up_me(&app, &user.actor).await?))
-}
-
-/// Gives the credentials back when the password is theirs, and counts the failure when it is not.
-async fn prove(
-    app: &AppState,
-    address: &ClientAddress,
-    phone: &str,
-    password: String,
-    found: Option<Credentials>,
-) -> Result<Option<Credentials>> {
-    let by_phone = format!("phone:{phone}");
-    let limits = [
-        Limit {
-            key: by_phone.clone(),
-            most: FAILURES_PER_PHONE,
-        },
-        Limit {
-            key: format!("address:{}", address.0),
-            most: FAILURES_PER_ADDRESS,
-        },
-    ];
-    let attempt = attempts::begin(&app.db, &limits, app.clock.now()).await?;
-    let hash = found.as_ref().map(|c| c.password_hash.clone());
-    if !secrets::is_password(password, hash).await? {
-        return Ok(None);
-    }
-    attempts::forgive(&app.db, &attempt, &by_phone).await?;
-    Ok(found)
 }
 
 async fn start_session(app: &AppState, actor: &Actor, checked: &str) -> Result<(HeaderName, String)> {
@@ -212,10 +179,10 @@ async fn change_password(
 ) -> Result<StatusCode> {
     let next = input::new_password(&body.next)?;
     let own = credentials::of_actor(&app.db, &who.actor).await?;
-    let phone = own.phone.clone();
-    let own = prove(&app, &address, &phone, body.current, Some(own))
-        .await?
-        .ok_or(ApiError::Forbidden("كلمة السر الحالية غلط"))?;
+    let checked = Some(own.password_hash.clone());
+    if !login::prove(&app, &address, Door::Portal, &own.phone, body.current, checked).await? {
+        return Err(ApiError::Forbidden("كلمة السر الحالية غلط"));
+    }
     let hash = secrets::hash_password(next).await?;
     credentials::replace(&app.db, &who.actor, &own.password_hash, &hash, &who.session).await?;
     Ok(StatusCode::NO_CONTENT)

@@ -6,6 +6,9 @@ alter table events drop constraint events_by_user_fkey;
 -- only this shows a till that the list is not the one it pulled.
 alter table events add column mark uuid not null default gen_random_uuid();
 
+-- Bytes of the event as text, to read a part of the list that fits in memory without opening every event for it.
+alter table events add column size integer not null generated always as (octet_length(body::text)) stored;
+
 -- Finds what was taken back.
 create index events_undone on events (branch_id, ((body->>'eventId')::uuid)) where type = 'undone';
 
@@ -151,7 +154,8 @@ create table day_sales (
   by_user uuid not null,
   count bigint not null,
   sales bigint not null,
-  cost bigint not null,
+  -- Of any size: the costs of a day of the largest sales do not fit in a bigint.
+  cost numeric not null,
   primary key (branch_id, day, hour, pay, by_user)
 );
 
@@ -164,6 +168,6 @@ create table day_items (
   count bigint not null,
   qty bigint not null,
   sales bigint not null,
-  cost bigint not null,
+  cost numeric not null,
   primary key (branch_id, day, item_id, name)
 );
