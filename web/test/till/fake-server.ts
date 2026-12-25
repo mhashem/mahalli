@@ -1,4 +1,5 @@
 import type { ShopEvent, User } from '../../src/domain/events.ts';
+import { Waiting } from '../../src/domain/waiting.ts';
 
 interface Body {
   events: ShopEvent[];
@@ -95,10 +96,12 @@ export class FakeServer {
     const accepted: string[] = [];
     const rejected: { id: string; reason: string }[] = [];
     const retry: string[] = [];
+    const waiting = new Waiting();
     for (const event of body.events) {
       sent.set(event.id, (sent.get(event.id) ?? 0) + 1);
-      if (this.ahead(event) || (event.type === 'undone' && retry.includes(event.eventId))) {
+      if (this.ahead(event) || waiting.holds(event)) {
         retry.push(event.id);
+        waiting.add(event);
         continue;
       }
       const foreign = event.type === 'undone' && !this.mayTakeBack(token, event.eventId);

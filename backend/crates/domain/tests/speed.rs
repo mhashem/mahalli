@@ -1,8 +1,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)] // helpers outside #[test] count as code
 
 use mahalli_domain::event::ShopEvent;
-use mahalli_domain::state::fold;
-use serde_json::json;
+use mahalli_domain::state::{State, fold};
+use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 use uuid::Uuid;
 
@@ -38,15 +38,41 @@ fn year(count: u128) -> Vec<ShopEvent> {
         .collect()
 }
 
+fn assert_folds_within(events: &[ShopEvent], limit: Duration) -> State {
+    let start = Instant::now();
+    let state = fold(events);
+    let took = start.elapsed();
+    println!("fold of {} events: {took:?}", events.len());
+    assert!(took < limit, "{took:?}");
+    state
+}
+
 #[test]
 fn a_hundred_thousand_events_add_up_quickly() {
     let events = year(100_000);
-    let start = Instant::now();
-    let state = fold(&events);
-    let took = start.elapsed();
-    println!("fold of {} events: {took:?}", events.len());
+    let limit = if cfg!(debug_assertions) { 1000 } else { 200 };
+    let state = assert_folds_within(&events, Duration::from_millis(limit));
     // 8 of every 10 are sales and one of those is taken back; the opening stands in place of the first 3
     assert_eq!(state.sales.len(), 100_000 / 10 * 7 - 3);
-    let limit = if cfg!(debug_assertions) { 1000 } else { 200 };
-    assert!(took < Duration::from_millis(limit), "{took:?}");
+}
+
+#[test]
+fn fifty_thousand_items_are_removed_quickly() {
+    let event = |n: u32, body: Value| -> ShopEvent {
+        let mut body = body;
+        body["id"] = json!(Uuid::from_u128(n.into()));
+        body["by"] = json!(Uuid::nil());
+        body["at"] = json!(0);
+        serde_json::from_value(body).unwrap()
+    };
+    let item = |n: u32| json!({"id": format!("i{n}"), "name": "", "cat": "food", "price": 1, "cost": 1, "min": 0, "barcode": ""});
+    let saved = (0..50_000).map(|n| event(n, json!({"type": "itemSaved", "item": item(n)})));
+    let removed = (0..50_000).map(|n| {
+        event(
+            50_000 + n,
+            json!({"type": "itemRemoved", "itemId": format!("i{n}")}),
+        )
+    });
+    let state = assert_folds_within(&saved.chain(removed).collect::<Vec<_>>(), Duration::from_secs(1));
+    assert_eq!(state.items.values().count(), 0);
 }
