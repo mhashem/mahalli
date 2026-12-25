@@ -41,7 +41,7 @@ The [issues](https://github.com/mhashem/mahalli/issues) say what is being worked
 | `web/` | React: the till `/`, the owner's portal `/owner`, the platform admin `/admin` |
 | `design/` | Colours, type, logo, components and every screen |
 | `scripts/` | Start, backup, restore, and the measurements |
-| `docs/` | [Goals](docs/goals.md), [architecture](docs/architecture.md), [API](docs/api.md), [pictures of the screens](docs/screens.md), [deploy](docs/deploy.md), [how fast](docs/performance.md), [security](docs/security.md), [WhatsApp](docs/whatsapp.md), [review rules](docs/review.md) |
+| `docs/` | [Goals](docs/goals.md), [architecture](docs/architecture.md), [API](docs/api.md), [pictures of the screens](docs/screens.md), [deploy](docs/deploy.md), [how fast](docs/performance.md), [security](docs/security.md), [WhatsApp](docs/whatsapp.md), [how work happens](docs/agents/loop.md), [review rules](docs/review.md) |
 
 ## Check
 
