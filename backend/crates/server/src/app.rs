@@ -1,7 +1,7 @@
 //! Everything the public port answers: the API, the web app and the health checks.
 use axum::Router;
 use axum::middleware::{from_fn, from_fn_with_state};
-use mahalli_api::{AppState, Clock};
+use mahalli_api::{AppState, Clock, WhatsApp};
 use tower_http::compression::CompressionLayer;
 use tower_http::compression::predicate::{DefaultPredicate, NotForContentType, Predicate};
 
@@ -10,12 +10,13 @@ use crate::database::Database;
 use crate::{caller, database, headers, health, requests, web};
 
 /// The last layer added is the first to see a request.
-pub fn app(config: &Config, database: Database) -> Router {
+pub fn app(config: &Config, database: Database, whatsapp: Option<WhatsApp>) -> Router {
     let state = AppState {
         db: database.calls.clone(),
         clock: Clock::system(),
         // `caller::settle` leaves the header only when it can be believed.
         behind_proxy: true,
+        whatsapp,
     };
     let api = mahalli_api::app(state)
         .layer(from_fn_with_state(database.clone(), database::guard))

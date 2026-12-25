@@ -12,6 +12,7 @@ mod rebuild;
 mod requests;
 mod run;
 mod web;
+mod whatsapp;
 
 use std::env;
 use std::process::ExitCode;
