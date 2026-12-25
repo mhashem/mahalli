@@ -7,6 +7,7 @@ use serde::{Serialize, Serializer};
 use uuid::Uuid;
 
 use crate::event::{Body, ItemInfo, Options, Pay, ShopEvent, Sold};
+use crate::invoice::invoice_label;
 use crate::keyed::Keyed;
 
 /// Written as the till writes it: the maps become lists, in the order things were first seen.
@@ -264,7 +265,7 @@ impl State {
             refunded: false,
         };
         self.sales.insert(sold.sale_id.clone(), sale);
-        self.settle(sold, 1, format!("فاتورة {}", sold.no), event.at);
+        self.settle(sold, 1, format!("فاتورة {}", invoice_label(sold.no)), event.at);
     }
 
     fn refund(&mut self, sale_id: &str, at: i64) {
@@ -273,7 +274,7 @@ impl State {
         };
         sale.refunded = true;
         let sold = sale.sold.clone();
-        self.settle(&sold, -1, format!("رجّع {}", sold.no), at);
+        self.settle(&sold, -1, format!("رجّع {}", invoice_label(sold.no)), at);
     }
 
     /// Takes out a sale that was not refunded, with the money, stock and debt it moved. Right only when nothing after

@@ -1,13 +1,14 @@
+import { isInvoice } from '../../domain/invoice.ts';
 import { cash, lbp, usd } from '../../domain/money.ts';
 import { PAY_NAMES } from '../../domain/report.ts';
 import type { Sale } from '../../domain/state.ts';
 import { clock, day } from '../receipt/text.ts';
 import { plain } from '../sell/find.ts';
 
-/** Newest first. A number finds the invoices that begin with it, in any digits. */
+/** Newest first. A number finds the invoices that begin with it, with or without the till's, in any digits. */
 export function invoices(sales: readonly Sale[], query: string): Sale[] {
   const no = plain(query);
-  return sales.filter((s) => !no || String(s.no).startsWith(no)).toReversed();
+  return sales.filter((s) => !no || isInvoice(s.no, no)).toReversed();
 }
 
 /** When, how it was paid and by whom it was sold. The day only when it is not today. */

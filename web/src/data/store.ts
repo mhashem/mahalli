@@ -1,5 +1,6 @@
 import type { Body, ShopEvent, User } from '../domain/events.ts';
-import { empty, lastUndoable, STATE_VERSION } from '../domain/state.ts';
+import { lastOf } from '../domain/invoice.ts';
+import { lastUndoable, STATE_VERSION } from '../domain/state.ts';
 import { Waiting } from '../domain/waiting.ts';
 import { result, type Database, type StoreName } from './database.ts';
 import { TillError } from './errors.ts';
@@ -15,7 +16,7 @@ export interface Device {
 }
 /** Taken back only through `undo`, which knows what may be. */
 export type Recordable = Exclude<Body, { type: 'undone' }>;
-/** The last number this device gave to an event and to an invoice, and the last event it made. */
+/** The last number this device gave to an event, the highest invoice of its own, and the last event it made. */
 export interface Head {
   n: number;
   no: number;
@@ -66,7 +67,7 @@ export interface Answer {
   subscription: { status: string };
 }
 
-const NEW_HEAD: Head = { n: 0, no: empty().lastNo, last: null };
+const NEW_HEAD: Head = { n: 0, no: 0, last: null };
 export const NO_DIRECTORY: Directory = { people: [], branch: null, subscription: null, syncedAt: null };
 const MAX_BYTES = 1_500_000; // the server refuses a body over 2 MB
 
@@ -77,6 +78,9 @@ const write = <K extends keyof Meta>(tx: IDBTransaction, key: K, value: Meta[K])
   tx.objectStore('meta').put(value, key);
 const all = <T>(tx: IDBTransaction, store: StoreName, range?: IDBKeyRange): Promise<T[]> =>
   result(tx.objectStore(store).getAll(range) as IDBRequest<T[]>);
+
+const numbersIn = (events: readonly { event: ShopEvent }[]): number[] =>
+  events.flatMap(({ event }) => (event.type === 'sold' ? [event.no] : []));
 
 const headAfter = (head: Head, { n, event }: Own): Head => ({
   n,
@@ -126,9 +130,16 @@ export class TillStore {
         // by chance, so that a tab from before the disk was emptied sees that this is another log
         if (!old) write(tx, 'era', 1 + Math.floor(Math.random() * 2 ** 40));
         write(tx, 'device', device);
+        if (old && old.number !== device.number) await this.countAgain(tx, device.number);
       },
       'strict',
     );
+  }
+
+  /** With another number the till goes on in another series, which this log may know already. */
+  private async countAgain(tx: IDBTransaction, till: number): Promise<void> {
+    const head = (await read(tx, 'head')) ?? NEW_HEAD;
+    write(tx, 'head', { ...head, no: lastOf(till, numbersIn(await all<Stored>(tx, 'log'))) });
   }
 
   private async leaveBranch(tx: IDBTransaction): Promise<void> {
@@ -177,8 +188,10 @@ export class TillStore {
 
   private async headOf(tx: IDBTransaction, branchId: string): Promise<Head> {
     // another tab may have moved this till to another branch a moment ago
-    if ((await read(tx, 'device'))?.branchId !== branchId) throw new TillError('no_device');
-    return (await read(tx, 'head')) ?? NEW_HEAD;
+    const device = await read(tx, 'device');
+    if (device?.branchId !== branchId) throw new TillError('no_device');
+    const head = (await read(tx, 'head')) ?? NEW_HEAD;
+    return { ...head, no: lastOf(device.number, [head.no]) };
   }
 
   private next(tx: IDBTransaction, head: Head, by: string, body: Recordable): Own {
@@ -265,8 +278,8 @@ export class TillStore {
     }
     this.settle(tx, own, answer);
     const head = (await read(tx, 'head')) ?? NEW_HEAD;
-    const numbers = fresh.map(({ event }) => (event.type === 'sold' ? event.no : 0));
-    write(tx, 'head', { ...head, no: numbers.reduce((a, b) => Math.max(a, b), head.no) });
+    const till = (await read(tx, 'device'))?.number ?? 0;
+    write(tx, 'head', { ...head, no: lastOf(till, [head.no, ...numbersIn(fresh)]) });
     write(tx, 'cursor', fresh.at(-1)?.seq ?? cursor);
     const { people, branch, subscription } = answer;
     write(tx, 'directory', { people, branch, subscription, syncedAt: Date.now() });

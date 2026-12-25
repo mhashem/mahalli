@@ -1,3 +1,4 @@
+import { invoiceLabel } from './invoice.ts';
 import type { Cents, Lira } from './money.ts';
 import type { Item, Options, ShopEvent } from './events.ts';
 import { Keyed } from './keyed.ts';
@@ -149,13 +150,13 @@ const on: On = {
     if (d.sales.get(e.saleId)) return;
     const sale: Sale = { ...e, refunded: false };
     d.sales.set(sale);
-    settle(d, sale, 1, `فاتورة ${e.no}`, e.at);
+    settle(d, sale, 1, `فاتورة ${invoiceLabel(e.no)}`, e.at);
   },
   refunded: (d, e) => {
     const sale = d.sales.get(e.saleId);
     if (!sale || sale.refunded) return;
     d.sales.set({ ...sale, refunded: true });
-    settle(d, sale, -1, `رجّع ${sale.no}`, e.at);
+    settle(d, sale, -1, `رجّع ${invoiceLabel(sale.no)}`, e.at);
   },
   debtPaid: (d, e) => {
     move(d, e.customerId, { text: 'دفعة', amount: -e.amount, at: e.at });
@@ -202,7 +203,7 @@ export const undoneIds = (events: readonly ShopEvent[]): string[] =>
   events.flatMap((e) => (e.type === 'undone' ? [e.eventId] : []));
 
 /** Raise it whenever the same events would add up to something else, so tills drop the sums they kept. */
-export const STATE_VERSION = 1;
+export const STATE_VERSION = 2;
 
 /** Adds more events to a finished state. What `undone` names does not count; none of it may be in `s` already. */
 export function extend(s: State, events: readonly ShopEvent[], undone: ReadonlySet<string>): State {

@@ -1,3 +1,4 @@
+import { invoiceLabel } from '../../domain/invoice.ts';
 import type { ShopEvent } from '../../domain/events.ts';
 import { cash, lbp, usd } from '../../domain/money.ts';
 import { saleLira } from '../../domain/sale.ts';
@@ -36,7 +37,7 @@ export function receiptText(of: ReceiptOf): string {
   const { sale, shop } = of;
   return [
     shop,
-    `فاتورة ${sale.no}، ${day(sale.at)} ${clock(sale.at)}`,
+    `فاتورة ${invoiceLabel(sale.no)}، ${day(sale.at)} ${clock(sale.at)}`,
     '',
     ...sale.lines.map((l) => `${l.name} × ${l.qty}: ${usd(l.qty * l.price)}`),
     ...(sale.discount ? [`حسم ${sale.discount}%`] : []),
