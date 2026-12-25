@@ -18,6 +18,7 @@ mod secrets;
 mod state;
 mod sync;
 mod users;
+mod whatsapp;
 
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
@@ -26,6 +27,7 @@ pub use admin::create_admin;
 pub use error::ApiError;
 pub use router::{Auth, Route, Routes};
 pub use state::{AppState, Clock};
+pub use whatsapp::WhatsApp;
 
 const LARGEST_BODY: usize = 2 * 1024 * 1024;
 
@@ -39,6 +41,7 @@ pub fn routes() -> Routes {
         .merge(sync::routes())
         .merge(reports::routes())
         .merge(admin::routes())
+        .merge(whatsapp::routes())
 }
 
 pub fn app(state: AppState) -> Router {

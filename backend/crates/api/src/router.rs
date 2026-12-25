@@ -18,6 +18,8 @@ pub enum Auth {
     Admin,
     /// A till with a bearer token.
     Device,
+    /// Meta, which signs what it sends.
+    Meta,
 }
 
 #[derive(Debug, Clone)]
@@ -80,8 +82,8 @@ impl Routes {
         handler: H,
     ) -> Self {
         let mut route = on(filter, handler);
-        // A till sends a token, not a cookie, so no other site can make a browser speak for it.
-        if method != Method::GET && auth != Auth::Device {
+        // A till sends a token and Meta a signature, not a cookie, so no other site can make a browser speak for them.
+        if method != Method::GET && !matches!(auth, Auth::Device | Auth::Meta) {
             route = route.route_layer(from_fn(auth::require_our_header));
         }
         self.router = self.router.route(path, route);
